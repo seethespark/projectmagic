@@ -20,10 +20,10 @@
 
 		<h2>Who builds it</h2>
 		<p>
-			Project Magic is built by Nick Whiteley, in the UK. It began as the tool Nick needed to follow
-			several products being built by AI agents at once, without opening each repository or asking
-			each agent where things were. It is built with itself: its own backlog is a
-			<code>backlog.md</code> that Project Magic reads.
+			Project Magic is built by See THe Spark, in the UK. It began as the tool Nick, the founder,
+			needed to follow several products being built by AI agents at once, without opening each
+			repository or asking each agent where things were. It is built with itself: its own backlog is
+			a <code>backlog.md</code> that Project Magic reads.
 		</p>
 
 		<h2>Open source</h2>
