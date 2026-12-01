@@ -2,7 +2,7 @@
 	// The frame of the public pages (home, About, Privacy): brand, sign-in and the footer's links.
 	// Signed in, the app's own header is already there, so only the footer is added.
 	import { page } from '$app/state';
-	import { CONTACT, REPO } from '#lib/site.ts';
+	import { CONTACT } from '#lib/site.ts';
 	import type { Snippet } from 'svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -22,11 +22,10 @@
 	{@render children()}
 
 	<footer class="muted">
-		<span>Project Magic</span>
+		<span>Project Magic <a href="https://www.seethespark.com">by See The Spark</a></span>
 		<nav>
 			<a href="/about">About</a>
 			<a href="/privacy">Privacy</a>
-			<a href={REPO}>Source on GitHub</a>
 			<a href="mailto:{CONTACT}">{CONTACT}</a>
 		</nav>
 	</footer>
