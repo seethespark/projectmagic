@@ -91,7 +91,7 @@ function reset() {
 function change(path, n) {
 	const f = must(gh('GET', `/contents/${path}?ref=projectmagic`), 'read');
 	const text = Buffer.from(f.content, 'base64').toString() + `\nCase ${n}, ${Date.now()}.\n`;
-	must(
+	return must(
 		gh('PUT', `/contents/${path}`, {
 			message: `Backlog: case ${n}`,
 			content: Buffer.from(text).toString('base64'),
@@ -99,7 +99,7 @@ function change(path, n) {
 			branch: 'projectmagic'
 		}),
 		'commit'
-	);
+	).commit.sha;
 }
 
 async function run(n) {
@@ -118,8 +118,8 @@ async function run(n) {
 
 	const main = must(gh('GET', '/git/ref/heads/main'), 'main').object.sha;
 	must(gh('POST', '/git/refs', { ref: 'refs/heads/projectmagic', sha: main }), 'branch');
-	change('backlog.md', n);
-	if (c.also) change(c.also, n);
+	const ours = [change('backlog.md', n)];
+	if (c.also) ours.push(change(c.also, n));
 	const pr = must(
 		gh('POST', '/pulls', { title: `Case ${n}`, head: 'projectmagic', base: 'main' }),
 		'open'
@@ -136,7 +136,7 @@ async function run(n) {
 		must(
 			gh('POST', '/dispatches', {
 				event_type: 'projectmagic-edits',
-				client_payload: { pr: pr.number }
+				client_payload: { pr: pr.number, ours: ours.join(',') }
 			}),
 			'send the event'
 		);
@@ -162,7 +162,7 @@ async function run(n) {
 	const said = log
 		.split('\n')
 		.map((l) => l.split('\t').at(-1).replace(/^\S+Z /, ''))
-		.filter((l) => /^(Left for|Merged #|approve:|merge:|read the|list the)/.test(l))
+		.filter((l) => /^(Left for|Merged #|approve:|merge:|dismiss:|read the|list the)/.test(l))
 		.join(' | ');
 	const revs = must(gh('GET', `/pulls/${pr.number}/reviews`), 'reviews');
 	console.log(

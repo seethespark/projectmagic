@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { decide } from './decide.mjs';
 
 const [repo, ...only] = process.argv.slice(2);
 if (!repo?.endsWith('-test')) throw new Error('Give a scratch repository whose name ends in -test');
@@ -99,7 +100,10 @@ const CASES = {
 	H: { name: 'branch protection, App approves', protect: strict(), approve: true },
 	I: { name: 'and a code owner review', protect: strict({ require_code_owner_reviews: true }), approve: true },
 	J: { name: 'and a check that never starts', protect: { ...strict(), required_status_checks: { strict: false, contexts: ['never-starts'] } }, approve: true },
-	K: { name: 'App approves, Actions may not', protect: strict(), approve: true, noActions: true }
+	K: { name: 'App approves, Actions may not', protect: strict(), approve: true, noActions: true },
+	L: { name: 'someone else pushes, then we look', protect: strict(), approve: true, theirs: 'before' },
+	M: { name: 'someone else pushes after the approval', protect: strict(), approve: true, theirs: 'after' },
+	N: { name: 'and the approval was dismissed first', protect: strict(), approve: true, theirs: 'after', dismiss: true }
 };
 
 async function reset() {
@@ -124,7 +128,8 @@ async function run(n) {
 	await reset();
 	const main = must(await me('GET', '/git/ref/heads/main'), 'main').object.sha;
 	must(await me('POST', '/git/refs', { ref: 'refs/heads/projectmagic', sha: main }), 'branch');
-	must(await change(me, 'projectmagic', n), 'commit');
+	// As Project Magic would record it in edit_log.
+	const ours = [must(await change(me, 'projectmagic', n), 'commit').commit.sha];
 	const pr = must(
 		await me('POST', '/pulls', { title: `Case ${n}`, head: 'projectmagic', base: 'main' }),
 		'open'
@@ -152,18 +157,42 @@ async function run(n) {
 			out.ownMerge = own.ok ? 'MERGED' : own.message;
 		}
 		await sleep(3000);
+		if (c.theirs === 'before') must(await change(me, 'projectmagic', n), 'their commit');
 		if (c.approve) {
+			await sleep(3000);
+			const pull = `/pulls/${pr.number}`;
+			const answer = decide(
+				must(await me('GET', pull), 'read'),
+				must(await me('GET', `${pull}/files?per_page=100`), 'files'),
+				must(await me('GET', `${pull}/commits?per_page=100`), 'commits'),
+				{ paths: ['backlog.md'], ours }
+			);
+			out.decide = answer.ok ? 'ok' : answer.why;
+		}
+		if (c.approve && out.decide === 'ok') {
 			const a = await app('POST', `/pulls/${pr.number}/reviews`, {
 				event: 'APPROVE',
 				commit_id: pr.head.sha
 			});
 			out.approval = a.ok ? a.body.state : a.message;
-			await sleep(3000);
+			if (c.dismiss) {
+				const d = await app('PUT', `/pulls/${pr.number}/reviews/${a.body.id}/dismissals`, {
+					message: 'Withdrawn.',
+					event: 'DISMISS'
+				});
+				out.dismissal = d.ok ? d.body.state : d.message;
+			}
+			// Another person pushes to the branch, and merges what is there now.
+			if (c.theirs === 'after')
+				merge.sha = must(await change(me, 'projectmagic', n), 'their commit').commit.sha;
+			await sleep(4000);
 			const again = await me('PUT', `/pulls/${pr.number}/merge`, merge);
 			out.ownMergeAfter = again.ok ? 'MERGED' : again.message;
 		}
-		const r = await app('PUT', `/pulls/${pr.number}/merge`, merge);
-		out.appMerge = r.ok ? 'MERGED' : r.message;
+		if (!c.theirs) {
+			const r = await app('PUT', `/pulls/${pr.number}/merge`, merge);
+			out.appMerge = r.ok ? 'MERGED' : r.message;
+		}
 	}
 	const after = must(await me('GET', `/pulls/${pr.number}`), 'after');
 	console.log(JSON.stringify({ ...out, merged: after.merged, by: after.merged_by?.login ?? null }));
