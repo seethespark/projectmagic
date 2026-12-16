@@ -538,14 +538,13 @@ Put that in the tool, so it is repeatable, shared by the team and recorded. Prop
 - **Every acceptance is recorded**: who or which rule accepted the item, and when. A production bug
   traced to an item accepted by a rule names the rule.
 
-**Questions for Nick:**
+Decided with Nick on 2026-12-16:
 
-- What counts as approval when one account does everything? GitHub doesn't let an author approve
-  their own pull request, and the last 40 merged here were opened and merged by the same account,
-  with no approving review. Suggested: an approving review by default, with a project setting that
-  lets the merge count instead, for a project with one person.
-- Under `all`, should an item waiting on something specific, such as a lawyer's read, still wait?
-  Suggested: yes; only items waiting on a routine check are covered.
+- **What counts as approval**: an approving review on GitHub, by default. A project setting lets the
+  merge count instead, for a project with one person, since GitHub doesn't let an author approve
+  their own pull request. The setting is weaker: an agent using that person's account could merge too.
+- **Under `all`, an item waiting on something specific still waits**, such as a lawyer's read. Only
+  items waiting on a routine check are covered.
 
 ### PM42 Read other task formats
 **Status:** todo · **Size:** L · **Type:** feature · **For:** agent
@@ -592,14 +591,40 @@ reorder items, not only raise them.
   becomes the only limit, so a tenant admin turns the feature on, and giving a role is audited.
 - **Backlog and bugs files only.** Documents, `AGENTS.md`, `CLAUDE.md` and `.projectmagic.yml` still
   need a GitHub account, since they steer the agents and hold the acceptance policy (PM68).
-- **Branch protection still applies.** Where main needs a review, their edits show as pending.
+- **Branch protection still applies.** Where main needs a review, their edits show as pending until
+  PM71.
 
-**Questions for Nick:**
+- **Signing in** is with Slack if PM43 is built by then, otherwise by an email link, which needs
+  PM44's email sender.
+- **They may accept built items** (PM10), as a separate permission from editing.
 
-- How do they sign in: an email link, Google, Microsoft or Slack? Suggested: Slack first if PM43 is
-  built by then, otherwise an email link, which needs PM44's email sender.
-- May they also accept built items (PM10)? Suggested: yes, as accepting is often a business
-  analyst's job, with the role to do it given separately.
+### PM71 Edits land without a wait in repositories with branch protection
+**Status:** todo · **Size:** M · **Type:** feature · **For:** agent
+
+Raised by Nick on 2026-12-16. Where main needs a review or a status check, GitHub refuses the merge
+of the `projectmagic` pull request (`spec.md` §10.2), so edits sit as pending and main's backlog goes
+stale. The home page recommends a GitHub Action that merges straight away, but there isn't one to
+use. It matters more once people without GitHub accounts edit (PM70), as they can't merge by hand.
+
+Proposed: publish a GitHub Action that a repository adds as a workflow, and offer it in the pull
+request that sets a repository up. It approves and merges a pull request only when all of these hold:
+
+- **It comes from the `projectmagic` branch of the same repository**, never a fork. The branch name
+  alone proves nothing, since anyone who can push can use it, so the files are what is trusted.
+- **It changes only the backlog, bugs, epics and plan files.** Documents, `AGENTS.md`, `CLAUDE.md`,
+  workflows and `.projectmagic.yml`, which holds the acceptance policy (PM68), wait for a review.
+- **The workflow runs from main's copy** and never checks out or runs the pull request's code, so a
+  pull request can't change the rules it is judged by.
+
+To settle with a spike, on a repository with each kind of protection:
+
+- Whether an approval from the workflow's own token satisfies a required review. It needs the
+  repository's *Allow GitHub Actions to create and approve pull requests* setting, and a code
+  owner's review probably still needs a person.
+- Whether letting the Project Magic App bypass the rule, in a repository ruleset, is simpler. Edits
+  are merged with the person's token today, so the App would have to do the merge.
+- Required checks: a check that never runs on these pull requests blocks them, where a job skipped
+  by `if` passes (§10.4).
 
 ### PM43 A Slack app: digest to each person, and Accept from Slack
 **Status:** todo · **Size:** M–L · **Type:** feature · **For:** agent
