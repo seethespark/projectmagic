@@ -102,15 +102,18 @@ request that sets a repository up. It approves and merges a pull request only wh
 - **The workflow runs from main's copy** and never checks out or runs the pull request's code, so a
   pull request can't change the rules it is judged by.
 
-To settle with a spike, on a repository with each kind of protection:
+**Settled by a spike on 2026-12-16** (`spikes/0.4-branch-protection/RESULT.md`). The proposal above works,
+but needs a repository-wide setting that weakens reviews. Letting the **Project Magic App bypass a
+ruleset** is simpler and also works, with required reviews, code owners and required checks. Recommended:
 
-- Whether an approval from the workflow's own token satisfies a required review. It needs the
-  repository's *Allow GitHub Actions to create and approve pull requests* setting, and a code
-  owner's review probably still needs a person.
-- Whether letting the Project Magic App bypass the rule, in a repository ruleset, is simpler. Edits
-  are merged with the person's token today, so the App would have to do the merge.
-- Required checks: a check that never runs on these pull requests blocks them, where a job skipped
-  by `if` passes (§10.4).
+- **Build the bypass first.** When GitHub refuses the person's merge, Project Magic checks the pull
+  request by the rules above, then merges it as the App, naming the commit it checked. If the App isn't
+  on the bypass list, the edit stays pending, with a link to how to add it.
+- **Leave the Action out** unless a team that can't use rulesets asks for it. Older branch protection
+  refuses the App, so the guide says to use a ruleset.
+- **Clear the pending notice** when the pull request was merged or closed on GitHub: only Project
+  Magic's own merge clears it today.
+- Correct what the home page says (PM75), and test on an organisation's repository.
 
 ### PM70 Members without a GitHub account can edit and reorder the backlog
 **Status:** todo · **Size:** L · **Type:** feature · **For:** agent.claude.opus

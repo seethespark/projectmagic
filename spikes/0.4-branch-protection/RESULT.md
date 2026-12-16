@@ -1,8 +1,9 @@
 # Spike 0.4: merging edits where main is protected (PM71)
 
-**Passed, with one condition.** A workflow started by Project Magic can approve and merge its edits
-where main needs a review. The condition is a setting that weakens the repository's reviews (below),
-so the workflow must be a choice and not part of every set-up.
+**Passed, and the simpler way is the better one: the Project Magic App on a ruleset's bypass list.**
+It merges with no workflow, approval or repository-wide setting. It works only with rulesets. For
+older branch protection, a workflow can approve and merge, but it needs a setting that weakens the
+repository's reviews (below), so it should be a fallback that a team chooses, if it is built at all.
 
 Run on 2026-12-16 against a public scratch repository, with pull requests opened by its admin.
 
@@ -26,7 +27,36 @@ it, and `projectmagic-merge.yml` is the workflow a repository adds.
 | 8 | ruleset with admins on the bypass list | **merged**, with no workflow | not needed |
 | 9 | one review, `AGENTS.md` changed too | refused | left for a person |
 
-## What the build must do
+## The App on the bypass list
+
+```
+node --env-file=.env spikes/0.4-branch-protection/bypass.mjs <owner>/<repo>-test
+```
+
+The person opens the pull request, and the App merges it with its own installation token. Main has a
+ruleset needing one review, and the App is a bypass actor for pull requests only.
+
+| # | Case | Merge as the person | Merge as the App |
+| - | ---- | ------------------- | ---------------- |
+| A | App not on the bypass list | refused | refused |
+| B | App on the bypass list | refused | **merged** |
+| C | and a code owner's review | refused | **merged** |
+| D | and a required check that never starts | refused | **merged** |
+| E | branch protection, not a ruleset | not tried | refused |
+| F | App pushes straight to main | - | refused: a pull request is still needed |
+| G | the branch moved after it was checked | - | refused, because the merge names the commit |
+
+- **No new App permission is needed.** The commit on main still has the person as its author.
+- **GitHub no longer judges these merges, so Project Magic must.** Before using the App's token it
+  checks that the person may edit the project, that the pull request comes from `projectmagic` in the
+  same repository, and that only the backlog, bugs, epics and plan files changed (`decide.mjs`). It
+  names the commit it checked (case G). Anything else waits for a review, as now.
+- **The bypass covers every rule in that ruleset**, required checks included, and any pull request the
+  App merges. A fault in those checks would let a change past review, so they need thorough tests.
+- **A team turns it on** by adding the App to the ruleset's bypass list. Project Magic can't do it: it
+  has no administration permission, and shouldn't.
+
+## What the workflow would need
 
 - **Start it with `repository_dispatch`.** The first version used `pull_request_target`, which GitHub
   blocks on public repositories by default: every run was a `startup_failure`. Both run the default
@@ -44,16 +74,12 @@ it, and `projectmagic-merge.yml` is the workflow a repository adds.
   GitHub made it a setting.
 - **The backlog files lose their review**: anyone with write access can change them through the
   `projectmagic` branch, and agents act on what they say.
-- **A ruleset bypass avoids both**, since nothing needs to approve. It was shown to work for the
-  admin role (case 8). GitHub Actions can't be given one ("must be part of the ruleset source or
-  owner organization"); an installed App should be able to, and the Project Magic App would then
-  have to make the merge, after checking the files itself.
+- **The App on the bypass list avoids the setting**, though not the lost review of backlog files.
 
 ## Not settled
 
-- **The Project Magic App as the bypassing actor.** It wasn't installed on the scratch repository.
-  Test this before choosing, as it may be better than the workflow: no workflow file and no setting.
-- **Code owners.** The one code owner was also the author, who can't review their own pull request.
-  Try it with a different code owner before saying it works.
-- **The event sent with the App's own token.** It was sent with a person's here. GitHub's
-  documentation asks for contents write, which the App has.
+- **An organisation's repository.** Both parts ran on one owned by a person. Rulesets set for a whole
+  organisation, and branch protection's own bypass list there, weren't tried.
+- **Code owners, with the workflow.** The one code owner was also the author, who can't review their
+  own pull request. It doesn't matter to the App's bypass (case C).
+- **The workflow's event sent with the App's own token.** It was sent with a person's here.
