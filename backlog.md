@@ -187,15 +187,28 @@ request that sets a repository up. It approves and merges a pull request only wh
 - **The workflow runs from main's copy** and never checks out or runs the pull request's code, so a
   pull request can't change the rules it is judged by.
 
-To settle with a spike, on a repository with each kind of protection:
+**Settled by a spike on 2026-12-16** (`spikes/0.4-branch-protection/RESULT.md`). The proposal above works,
+but needs a repository-wide setting that weakens reviews. The **Project Magic App can do it itself**,
+with no workflow. Recommended:
 
-- Whether an approval from the workflow's own token satisfies a required review. It needs the
-  repository's *Allow GitHub Actions to create and approve pull requests* setting, and a code
-  owner's review probably still needs a person.
-- Whether letting the Project Magic App bypass the rule, in a repository ruleset, is simpler. Edits
-  are merged with the person's token today, so the App would have to do the merge.
-- Required checks: a check that never runs on these pull requests blocks them, where a job skipped
-  by `if` passes (§10.4).
+- **The App approves, then the person's merge goes ahead.** When GitHub refuses the merge for want of a
+  review, Project Magic checks the pull request by the rules above and approves the commit it checked.
+  This works on older branch protection, with the App's present permissions, and required checks must
+  still pass.
+- **Off until an admin of the repository turns it on**, because it answers a review the team asked for.
+  Keep the switch out of the files an edit can change.
+- **The ruleset bypass is the second choice**, for a team whose required checks never run on these pull
+  requests or whose code owners must review. The team adds the App to the bypass list; the App merges.
+- **Leave the Action out.**
+- **The rules, which replace GitHub's review** (`RESULT.md`, "The rules the build needs"; `decide.mjs`):
+  the person may edit the project; only the files named by `.projectmagic.yml` **on the default branch**
+  changed, not a fixed list; and Project Magic wrote **every** commit on the pull request, from
+  `edit_log.commit_oid`. Record its merges of main into the branch too, which aren't logged today.
+- **Never leave an approval behind.** If the merge is refused after the App approves, dismiss the
+  approval: otherwise it counts for whatever is pushed next.
+- **Clear the pending notice** when the pull request was merged or closed on GitHub: only Project
+  Magic's own merge clears it today.
+- Correct what the home page says (PM75), and test on an organisation's repository.
 
 ### PM70 Members without a GitHub account can edit and reorder the backlog
 **Status:** todo · **Size:** L · **Type:** feature · **For:** agent.claude.opus
