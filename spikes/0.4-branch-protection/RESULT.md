@@ -36,3 +36,7 @@ Case 8 uses GitHub Actions as the bypassing app, which stands in for the Project
   the test repository has to be public.
 - Anyone who can push can use the `projectmagic` branch, so adding the workflow means anyone with
   write access can change the backlog files without a review. A repository's owner must know that.
+- **Project Magic won't notice the merge.** `edit_state` is cleared only by its own merge
+  (`src/lib/server/edits.ts`), not by a sync, so the *Edits are waiting in PR #n* notice would stay
+  after the workflow merges it, until the next edit. From reading the code; the build needs the sync
+  to clear it when that pull request has closed. Merging by hand on GitHub has the same fault.
