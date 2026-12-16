@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto, refreshAll } from '$app/navigation';
 	import { navigating, page } from '$app/state';
+	import { pathOf, shownUrl } from '#lib/address.ts';
 	import { ago } from '#lib/format.ts';
+	import { sendInPlace } from '#lib/in-place.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
@@ -21,9 +23,28 @@
 	// Look again when a batch is due: loading the page is what saves it (PM25).
 	$effect(() => {
 		if (b.dueInMs === null) return;
-		const t = setTimeout(() => void invalidateAll(), b.dueInMs + 2000);
+		const t = setTimeout(() => void refreshAll(), b.dueInMs + 2000);
 		return () => clearTimeout(t);
 	});
+	// These buttons sit above every page, the forms included, so they answer without leaving it (BUG4).
+	const back = $derived(pathOf(shownUrl(page)));
+	let sending = $state<string | null>(null);
+	let note = $state<{ repo: string; text: string } | null>(null);
+	async function inPlace(e: SubmitEvent & { currentTarget: HTMLFormElement }) {
+		e.preventDefault();
+		if (sending) return;
+		const form = e.currentTarget;
+		const repo = p.param;
+		sending = form.getAttribute('action');
+		note = null;
+		try {
+			const text = await sendInPlace(form);
+			if (text) note = { repo, text };
+			await refreshAll();
+		} finally {
+			sending = null;
+		}
+	}
 	const going = $derived(navigating.to?.url.pathname ?? null);
 	const from = $derived(navigating.from?.url.pathname ?? null);
 	const busy = (href: string) =>
@@ -71,7 +92,11 @@
 				{/if}
 			</div>
 		</details>
-		<form method="POST" action="{base}/sync"><button class="button">Refresh</button></form>
+		<form method="POST" action="{base}/sync" onsubmit={inPlace}>
+			<button class="button" disabled={!!sending}
+				>{sending === `${base}/sync` ? 'Refreshing…' : 'Refresh'}</button
+			>
+		</form>
 	</div>
 </div>
 {#if p.syncFailure}<p class="error" role="alert">{p.syncFailure}</p>{/if}
@@ -84,7 +109,8 @@
 		{h.n === 1 ? 'it' : 'they'} can be saved as them.
 	</p>
 {/each}
-{#if page.url.searchParams.get('merge')}<p class="note">
+{#if note && note.repo === p.param}<p class="note" role="status">{note.text}</p>
+{:else if page.url.searchParams.get('merge')}<p class="note">
 		{page.url.searchParams.get('merge')}
 	</p>{/if}
 {#if p.edits}
@@ -96,7 +122,9 @@
 				and aren’t on {p.main} yet: {p.edits.detail}
 			</span>
 			{#if p.canMerge}
-				<form method="POST" action="{base}/edits/merge"><button class="button">Merge</button></form>
+				<form method="POST" action="{base}/edits/merge" onsubmit={inPlace}>
+					<button class="button" disabled={!!sending}>Merge</button>
+				</form>
 			{/if}
 		{:else if p.edits.state === 'edits-not-merged'}
 			<span><strong>Edits not merged.</strong> {p.edits.detail}</span>
@@ -124,16 +152,17 @@
 		</span>
 		<span class="acts">
 			{#if b.pending.length}
-				<form method="POST" action="{base}/pending">
-					<input type="hidden" name="back" value={page.url.pathname + page.url.search} />
-					<button class="button">Save now</button>
+				<form method="POST" action="{base}/pending" onsubmit={inPlace}>
+					<input type="hidden" name="back" value={back} />
+					<button class="button" disabled={!!sending}>Save now</button>
 				</form>
 			{/if}
-			<form method="POST" action="/settings/batch" class="batch-toggle">
+			<form method="POST" action="/settings/batch" class="batch-toggle" onsubmit={inPlace}>
 				<input type="hidden" name="on" value={b.mine ? '0' : '1'} />
-				<input type="hidden" name="back" value={page.url.pathname + page.url.search} />
+				<input type="hidden" name="back" value={back} />
 				<button
 					class="button"
+					disabled={!!sending}
 					title="Hold your edits and save them as one commit, instead of one commit each"
 					>Batch edits: {b.mine ? 'on' : 'off'}</button
 				>
@@ -150,11 +179,11 @@
 								· unsaved</span
 							>{/if}
 					</span>
-					<form method="POST" action="{base}/pending">
+					<form method="POST" action="{base}/pending" onsubmit={inPlace}>
 						<input type="hidden" name="do" value="discard" />
 						<input type="hidden" name="id" value={e.id} />
-						<input type="hidden" name="back" value={page.url.pathname + page.url.search} />
-						<button class="button">Discard</button>
+						<input type="hidden" name="back" value={back} />
+						<button class="button" disabled={!!sending}>Discard</button>
 					</form>
 				</li>
 			{/each}

@@ -31,3 +31,29 @@ token before it expires: one it has only just issued, or one it revoked while an
 still had it cached. The user client treated any 401 as fatal. Now `userClient` in
 `src/lib/server/user-token.ts` drops the cached token on a 401, waits a second and tries once more with a
 fresh one. If GitHub refuses that one as well, it asks the person to sign in again instead of returning a 500.
+
+### BUG4 Refreshing a project clears the filters and loses a half-written item
+**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **For:** agent
+
+Reported by Nick on 2026-12-16: when the backlog syncs, the page redraws, filters are removed and
+what was typed into a new item can be lost. PM66 fixed one cause, the batch timer's reload, and is
+live. Later that day, opening an item to edit while a
+refresh ran took Nick back to the list.
+
+The causes, reproduced in a small SvelteKit app:
+
+- The project header's buttons (*Refresh*, *Save now*, *Discard*, *Batch edits*, *Merge*) were plain
+  form posts on every project page. The whole page reloaded when the answer came, to where the button
+  was pressed, even if the person had since opened an item or was typing.
+- Refresh went back without the filters. The other buttons never had them: filters are set with a
+  shallow `goto`, which changes the address bar but not `page.url`.
+- For the same reason a second filter replaced the first in the address.
+
+Built: the buttons send from the page and reload its data in place, and the address keeps every
+filter. Checked in a browser with the real header and made-up data: a refresh that finishes after an
+item is opened leaves it open with its text, and filters survive. Also, a background reload no longer
+resets who a comment is for, and the document editor keeps the base it opened with, so a change on
+main meanwhile is a conflict and not overwritten; those two have no browser check.
+
+Not covered: *Accept* on the Overview is still a plain post, and saving an item then moving on before
+it finishes still takes you to the saved item. There is no warning on leaving a half-written item.

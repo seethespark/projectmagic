@@ -5,6 +5,7 @@
 	import EpicFilter from '#lib/components/EpicFilter.svelte';
 	import FilterBar from '#lib/components/FilterBar.svelte';
 	import ItemRow from '#lib/components/ItemRow.svelte';
+	import { shownUrl } from '#lib/address.ts';
 	import { assigneeFilter, assigneeMatches } from '#lib/core/assignee.ts';
 	import { dragHandlers, type MoveState } from '#lib/move.ts';
 	import { plural, STATUS_ORDER } from '#lib/format.ts';
@@ -37,14 +38,14 @@
 		else if (key === 'epic') epic = value;
 		else if (key === 'type') type = value;
 		else assignee = value;
-		const u = new URL(page.url.href);
+		const u = shownUrl(page);
 		if (value) u.searchParams.set(key, value);
 		else u.searchParams.delete(key);
 		goto(u.href, { replace: true, shallow: true });
 	}
 	function toggleDone(on: boolean) {
 		showDone = on;
-		const u = new URL(page.url.href);
+		const u = shownUrl(page);
 		if (on) u.searchParams.set('done', '1');
 		else u.searchParams.delete('done');
 		goto(u.href, { replace: true, shallow: true });

@@ -7,7 +7,11 @@
 	// svelte-ignore state_referenced_locally
 	let text = $state(form?.text ?? data.text);
 	// The text the box opened with, to notice a change on main since (a conflict returns the new one).
-	const base = $derived(form?.base ?? data.text);
+	// Not `data.text` itself: a background reload brings main's newer text, and using that as the base
+	// would save over the change without a warning (BUG4).
+	// svelte-ignore state_referenced_locally
+	const opened = data.text;
+	const base = $derived(form?.base ?? opened);
 	let saving = $state(false);
 </script>
 
