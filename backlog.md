@@ -503,6 +503,54 @@ far it got; `syncNow()` returns `failed`; a run with a failed step answers 500 f
 failed project or digest is its own problem (PM50, PM54) rather than failing its step, so nothing is
 reported twice. Suspended installations are skipped. *Run the cron now* is on the Operations tab.
 
+### PM68 Acceptance rules: accept built items in bulk or automatically
+**Status:** todo · **Size:** M · **Type:** feature · **For:** agent
+
+Raised by Nick on 2026-12-16. Agents finish items faster than one person can accept them. Nick
+already clears the queue by asking an agent in chat, and what he asks for depends on the stage:
+
+- **Rapid early development, before release**: mark every built item as done.
+- **Later stages**: mark every built item that isn't customer-facing as done. Customer-facing
+  changes still wait for a person.
+
+Put that in the tool, so it is repeatable, shared by the team and recorded. Proposed:
+
+- **A policy in `.projectmagic.yml`**, such as `accept: none`, `internal` or `all`. The default is
+  `none`, which is today's behaviour. `all` and `internal` are the two stages above.
+- **Accept in bulk first.** A button on *Waiting on you* lists the built items the policy covers; a
+  person can untick any, then accepts the rest as one commit. Automatic acceptance comes second,
+  as a separate switch, using the same rules.
+- **Say what is customer-facing** on the item, with a new meta key that agents set. An item that
+  doesn't say counts as customer-facing, so a missing key never skips a person's check.
+- **The policy is read from main**, never from a branch, so an agent can't loosen the rule that
+  judges its own work in the same pull request.
+- **Evidence for automatic acceptance** (PM39): the item's pull request is merged and its CI
+  passed. Missing evidence leaves the item waiting.
+- **Every acceptance is recorded**: who or which rule accepted the item, and when. A production bug
+  traced to an item accepted by a rule names the rule.
+
+**Questions for Nick:**
+
+- Under `all`, should an item waiting on something specific, such as a lawyer's read, still wait?
+  Suggested: yes; only items waiting on a routine check are covered.
+- Should changes to sign-in, permissions, billing or migrations always wait for a person under
+  `internal`, even when they aren't customer-facing? Suggested: yes, as a list of paths.
+
+### PM42 Read other task formats
+**Status:** todo · **Size:** L · **Type:** feature · **For:** agent
+
+From the critical review of 2026-10-21. Moved up on 2026-12-16: a team should see value before
+adopting the conventions.
+
+- **First, a Backlog.md folder, read-only**: one markdown file per task, with its metadata as YAML
+  at the top. Its tasks go through the same status engine as `backlog.md` items and appear in the
+  same views, for people who won't install a tool or clone a repository.
+- **Then editing those tasks** from Project Magic, changing only the part of the file that was
+  edited, as §10 does for `backlog.md`.
+- **Later**: Spec Kit or Kiro `tasks.md`, and GitHub Issues.
+
+Inferred status (PM3) is the starting point for a repository with none.
+
 ### PM41 A read-only MCP server for agents
 **Status:** todo · **Size:** M · **Type:** feature · **For:** agent
 
@@ -522,6 +570,23 @@ gets **Accept** and **Send back** buttons. Needs: a link between a Slack user an
 user, and an interactivity endpoint that checks Slack's request signature. That endpoint makes
 the edit with the person's own stored GitHub token, the same path as the Board. Distribution to
 other workspaces is unlisted at first; a Slack Marketplace listing needs Slack's review.
+
+### PM69 Raise an item from Slack
+**Status:** todo · **Size:** M · **Type:** feature · **For:** agent
+
+Raised by Nick on 2026-12-16. Follows PM43, whose Slack app it needs. Product managers, business
+analysts and support raise bugs, chores and ideas, and many of them have no GitHub account. From
+Slack, a command or a message's menu opens a short form: project, type, title and detail. It
+commits the item to `backlog.md`, or `bugs.md` for a bug, and replies with a link to it.
+
+- **New items go to a triage section**, not into the priority order. A person moves them up.
+- **The item names who raised it**, and links to the Slack message it came from.
+- **Message text is untrusted**: agents read these files, so the text is stored as a quoted report,
+  and triage comes before an agent acts on it.
+
+**Question for Nick:** edits are commits made as the person (§10), which needs a GitHub account.
+For someone without one, may the GitHub App make the commit and name them in the item? Suggested:
+yes, for raising items only.
 
 ### PM44 Email digest
 **Status:** todo · **Size:** M · **Type:** feature · **For:** agent
@@ -828,14 +893,6 @@ Add a branch switcher so a user can make changes and see items and bugs on a bra
 Should we have an MCP server or API so that agents can make changes to the *main* version of the backlog?
 It degrades the imperative to keep all code and project dics completely aligned but for future tasks or discussions it may be beneficial.
 Discuss this.
-
-### PM42 Read other task formats
-**Status:** todo · **Size:** L · **Type:** feature · **For:** agent
-
-From the critical review of 2026-10-21. Low priority: it widens the market, not Nick's own use.
-Read a Backlog.md folder, Spec Kit or Kiro `tasks.md`, and GitHub Issues into the same status
-engine, so a team sees value before adopting the conventions. Inferred status (PM3) is the
-starting point for a repository with none.
 
 ### PM58 The home page sells the hosted service and what is built since v0.1
 **Status:** done · **Size:** M · **Type:** feature · **Branch:** `feat/pm58-home-page` · **For:** agent
