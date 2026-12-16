@@ -604,13 +604,13 @@ export function assembleState(raw: StateInput): ProjectState {
 				const problem = v.assignee ? assigneeProblem(v.assignee) : null;
 				return problem ? [`${v.id}: For ${v.assignee} ${problem}`] : [];
 			}),
-			changes: views.flatMap((v) =>
-				v.changeRaw != null && !isChangeKind(v.changeRaw)
-					? [
-							`${v.id}: Change ${v.changeRaw ? `“${v.changeRaw}”` : '(empty)'} isn't customer, reviewed or routine; counted as customer`
-						]
-					: []
-			)
+			changes: views.flatMap((v) => {
+				if (v.changeRaw == null || isChangeKind(v.changeRaw)) return [];
+				const shown = v.changeRaw.trim();
+				return [
+					`${v.id}: Change ${shown ? `“${shown}”` : '(empty)'} isn't customer, reviewed or routine; counted as customer`
+				];
+			})
 		},
 		lastCommit: latest
 			? { branch: latest.name, at: latest.committedAt, message: latest.message }

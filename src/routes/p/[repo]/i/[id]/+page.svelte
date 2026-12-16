@@ -151,7 +151,8 @@
 			{#if it.changeRaw != null || data.accept !== 'none'}
 				<p class="muted small">
 					Change: {it.change}{#if it.changeAssumed}
-						(assumed: {#if it.changeRaw}“{it.changeRaw}” isn’t a known kind{:else}no Change key{/if}){/if}.
+						(assumed: {#if it.changeRaw === ''}(empty){:else if it.changeRaw != null}“{it.changeRaw}”
+							isn’t a known kind{:else}no Change key{/if}){/if}.
 					{#if it.change === 'customer'}Customers will notice it.{/if}
 					{#if it.change === 'reviewed'}Internal, but a person approves the pull request.{/if}
 					{#if it.change === 'routine'}Internal; its pull request needs no person’s review.{/if}
