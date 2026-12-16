@@ -115,6 +115,12 @@ with no workflow. Recommended:
 - **The ruleset bypass is the second choice**, for a team whose required checks never run on these pull
   requests or whose code owners must review. The team adds the App to the bypass list; the App merges.
 - **Leave the Action out.**
+- **The rules, which replace GitHub's review** (`RESULT.md`, "The rules the build needs"; `decide.mjs`):
+  the person may edit the project; only the files named by `.projectmagic.yml` **on the default branch**
+  changed, not a fixed list; and Project Magic wrote **every** commit on the pull request, from
+  `edit_log.commit_oid`. Record its merges of main into the branch too, which aren't logged today.
+- **Never leave an approval behind.** If the merge is refused after the App approves, dismiss the
+  approval: otherwise it counts for whatever is pushed next.
 - **Clear the pending notice** when the pull request was merged or closed on GitHub: only Project
   Magic's own merge clears it today.
 - Correct what the home page says (PM75), and test on an organisation's repository.

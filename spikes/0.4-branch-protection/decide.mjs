@@ -1,16 +1,17 @@
 // Spike 0.4 (PM71): may this pull request be approved and merged without a person?
 // Pure, so every rule can be tested without GitHub. Anything unexpected is a no.
 
-export const DEFAULT_PATHS = ['backlog.md', 'bugs.md', 'epics.md', 'PROGRESS.md'];
-
 /**
- * @param {{state: string, draft: boolean, changed_files: number, head: {ref: string, repo: {full_name: string} | null},
+ * @param {{state: string, draft: boolean, changed_files: number, commits: number, head: {ref: string, repo: {full_name: string} | null},
  *   base: {ref: string, repo: {full_name: string, default_branch: string}}}} pr
  * @param {{filename: string, status: string}[]} files
- * @param {string[]} paths the files an edit may change, from the workflow on the default branch
+ * @param {{sha: string}[]} commits every commit on the pull request
+ * @param {{paths: string[], ours: string[]}} known `paths`: the project's backlog, bugs, epics and plan
+ *   files, from `.projectmagic.yml` on the default branch, never the pull request's copy, which could
+ *   name any file. `ours`: the commits Project Magic recorded when it wrote them.
  * @returns {{ok: true} | {ok: false, why: string}}
  */
-export function decide(pr, files, paths = DEFAULT_PATHS) {
+export function decide(pr, files, commits, { paths, ours }) {
 	const no = (why) => ({ ok: false, why });
 	if (pr.state !== 'open') return no('the pull request is not open');
 	if (pr.draft) return no('the pull request is a draft');
@@ -25,5 +26,12 @@ export function decide(pr, files, paths = DEFAULT_PATHS) {
 		// Not removed or renamed: an edit never does either.
 		if (f.status !== 'modified' && f.status !== 'added') return no(`${f.filename} was ${f.status}`);
 	}
+	// Every commit, not only the head: the next edit goes on top of whatever is on the branch, so
+	// someone else's commit can sit under one of ours.
+	if (!commits.length) return no('it has no commits');
+	if (commits.length !== pr.commits) return no('the list of commits is incomplete');
+	if (commits.at(-1).sha !== pr.head.sha) return no('the branch has moved');
+	const other = commits.find((c) => !ours.includes(c.sha));
+	if (other) return no(`${other.sha.slice(0, 7)} was not written by Project Magic`);
 	return { ok: true };
 }

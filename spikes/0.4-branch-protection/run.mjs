@@ -1,8 +1,10 @@
 // Spike 0.4 (PM71): the action's steps. Runs in the workflow, from the default branch's copy.
-// Env: GITHUB_TOKEN, GITHUB_REPOSITORY, PR, PATHS (optional, comma-separated), APPROVE (yes or no).
-import { decide, DEFAULT_PATHS } from './decide.mjs';
+// Env: GITHUB_TOKEN, GITHUB_REPOSITORY, PR, PATHS and OURS (comma-separated), APPROVE (yes or no).
+// OURS comes with the event, and anyone who can push can send one, so here it guards against mistakes
+// and not people. In Project Magic it comes from its own record, `edit_log.commit_oid`.
+import { decide } from './decide.mjs';
 
-const { GITHUB_TOKEN, GITHUB_REPOSITORY: repo, PR, PATHS, APPROVE = 'yes' } = process.env;
+const { GITHUB_TOKEN, GITHUB_REPOSITORY: repo, PR, PATHS, OURS, APPROVE = 'yes' } = process.env;
 async function gh(method, path, body) {
 	const res = await fetch(`https://api.github.com/repos/${repo}${path}`, {
 		method,
@@ -35,13 +37,16 @@ for (let page = 1; page <= 30; page++) {
 	files.push(...got);
 	if (got.length < 100) break;
 }
-const answer = decide(pr, files, PATHS ? PATHS.split(',').map((p) => p.trim()) : DEFAULT_PATHS);
+const commits = must(await gh('GET', `/pulls/${PR}/commits?per_page=100`), 'list the commits');
+const list = (s) => (s ?? '').split(',').map((p) => p.trim()).filter(Boolean);
+const answer = decide(pr, files, commits, { paths: list(PATHS), ours: list(OURS) });
 if (!answer.ok) {
 	console.log(`Left for a person: ${answer.why}.`);
 	process.exit(0);
 }
+let review = null;
 if (APPROVE === 'yes')
-	must(
+	review = must(
 		await gh('POST', `/pulls/${PR}/reviews`, {
 			event: 'APPROVE',
 			commit_id: pr.head.sha,
@@ -49,5 +54,15 @@ if (APPROVE === 'yes')
 		}),
 		'approve'
 	);
-must(await gh('PUT', `/pulls/${PR}/merge`, { merge_method: 'squash', sha: pr.head.sha }), 'merge');
+const merged = await gh('PUT', `/pulls/${PR}/merge`, { merge_method: 'squash', sha: pr.head.sha });
+// An approval left behind would count towards whatever is pushed next. DELETE is only for a review that
+// hasn't been submitted; a submitted one is dismissed.
+if (merged.status >= 300 && review) {
+	const gone = await gh('PUT', `/pulls/${PR}/reviews/${review.id}/dismissals`, {
+		message: 'GitHub refused the merge, so this approval is withdrawn.',
+		event: 'DISMISS'
+	});
+	console.log(`dismiss: ${gone.status} ${gone.body?.state ?? gone.body?.message}`);
+}
+must(merged, 'merge');
 console.log(`Merged #${PR}.`);

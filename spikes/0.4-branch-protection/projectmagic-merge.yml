@@ -20,3 +20,5 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PR: ${{ github.event.client_payload.pr }}
+          PATHS: backlog.md,bugs.md,epics.md,PROGRESS.md
+          OURS: ${{ github.event.client_payload.ours }}
