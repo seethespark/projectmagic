@@ -6,6 +6,155 @@ Magic can read its own backlog.
 
 ## After v0.1
 
+### PM72 Read the acceptance setting and each item's kind of change
+**Status:** todo · **Size:** S · **Type:** feature · **For:** agent.mistral
+
+The first step of PM68, split out because it only reads and shows two values. Nothing is accepted by
+this item: no button, no edit and no change to how a status is worked out.
+
+**1. A setting, `accept`, in `.projectmagic.yml`.** One of `none`, `internal` or `all`; the default is
+`none`. Follow `stall_hours` in `src/lib/core/config.ts`: the type, the default, the list of known
+keys and the check, where a bad value falls back to the default with a warning. Add it to the
+commented example in `src/lib/core/scaffold.ts` in the same way.
+
+**2. A key on the item's meta line, `Change`.** One of:
+
+- `customer`: customers will notice it;
+- `reviewed`: internal, but a person must approve the pull request: design, sign-in, permissions,
+  billing or migrations;
+- `routine`: any other internal change.
+
+Follow `Found` in `src/lib/core/meta.ts` and `src/lib/core/state.ts`. **A missing or unknown value
+counts as `customer`**, so a mistake never skips a person's check. Keep what was written, and list an
+unknown value in the project's health panel as other bad values are. Show the value on the item page,
+and say there when it is assumed.
+
+**3. Documents.** Add the setting to `spec.md` §4 and `README.md`, and the key to the table in
+`spec.md` §5.1 and to `specs/conventions.md`.
+
+**Done when:**
+
+- [ ] Unit tests cover each value, a missing one and a bad one, for the setting and the key.
+- [ ] A backlog with no `Change` keys gives the same statuses as before; the golden tests still pass.
+- [ ] `npm run check`, `npm run lint` and `npx vitest --run` pass.
+
+Stop and comment on the item, rather than deciding, if something here doesn't fit the code.
+
+### PM68 Acceptance rules: accept built items in bulk or automatically
+**Status:** todo · **Size:** M · **Type:** feature · **For:** agent.claude.opus
+
+Raised by Nick on 2026-12-16. Agents finish items faster than one person can accept them. Nick
+already clears the queue by asking an agent in chat, and what he asks for depends on the stage:
+
+- **Rapid early development, before release**: mark every built item as done.
+- **Later stages**: mark every built item that isn't customer-facing as done. Customer-facing
+  changes still wait for a person.
+
+Put that in the tool, so it is repeatable, shared by the team and recorded. PM72 is the first step:
+it reads the setting and the item's kind of change. This item is what acts on them. Proposed:
+
+- **A policy in `.projectmagic.yml`**, such as `accept: none`, `internal` or `all`. The default is
+  `none`, which is today's behaviour. `all` and `internal` are the two stages above.
+- **Accept in bulk first.** A button on *Waiting on you* lists the built items the policy covers; a
+  person can untick any, then accepts the rest as one commit. Automatic acceptance comes second,
+  as a separate switch, using the same rules.
+- **Say what kind of change it is** on the item, with a new meta key that agents set. There are two
+  kinds of internal change (Nick, 2026-12-16):
+  - **customer-facing**: a person accepts it once it is built. An item that doesn't say counts as
+    this, so a missing key never skips a person's check.
+  - **internal, reviewed**: design items, and changes to sign-in, permissions, billing or
+    migrations. A person approves it on GitHub before it merges, so it needs no second check to be
+    marked done.
+  - **internal, routine**: everything else. It needs no approval from a person at either point.
+- **`internal` covers both internal kinds.** For a reviewed item, Project Magic checks that the
+  approval happened; without it, the item keeps waiting and says why. GitHub enforces the approval
+  itself, through branch protection.
+- **The policy is read from main**, never from a branch, so an agent can't loosen the rule that
+  judges its own work in the same pull request.
+- **Evidence for automatic acceptance** (PM39): the item's pull request is merged and its CI
+  passed. Missing evidence leaves the item waiting.
+- **Every acceptance is recorded**: who or which rule accepted the item, and when. A production bug
+  traced to an item accepted by a rule names the rule.
+
+Decided with Nick on 2026-12-16:
+
+- **What counts as approval**: an approving review on GitHub, by default. A project setting lets the
+  merge count instead, for a project with one person, since GitHub doesn't let an author approve
+  their own pull request. The setting is weaker: an agent using that person's account could merge too.
+- **Under `all`, an item waiting on something specific still waits**, such as a lawyer's read. Only
+  items waiting on a routine check are covered.
+
+### PM71 Edits land without a wait in repositories with branch protection
+**Status:** todo · **Size:** M · **Type:** feature · **For:** agent.claude.opus
+
+Raised by Nick on 2026-12-16. Where main needs a review or a status check, GitHub refuses the merge
+of the `projectmagic` pull request (`spec.md` §10.2), so edits sit as pending and main's backlog goes
+stale. The home page recommends a GitHub Action that merges straight away, but there isn't one to
+use. It matters more once people without GitHub accounts edit (PM70), as they can't merge by hand.
+
+Proposed: publish a GitHub Action that a repository adds as a workflow, and offer it in the pull
+request that sets a repository up. It approves and merges a pull request only when all of these hold:
+
+- **It comes from the `projectmagic` branch of the same repository**, never a fork. The branch name
+  alone proves nothing, since anyone who can push can use it, so the files are what is trusted.
+- **It changes only the backlog, bugs, epics and plan files.** Documents, `AGENTS.md`, `CLAUDE.md`,
+  workflows and `.projectmagic.yml`, which holds the acceptance policy (PM68), wait for a review.
+- **The workflow runs from main's copy** and never checks out or runs the pull request's code, so a
+  pull request can't change the rules it is judged by.
+
+To settle with a spike, on a repository with each kind of protection:
+
+- Whether an approval from the workflow's own token satisfies a required review. It needs the
+  repository's *Allow GitHub Actions to create and approve pull requests* setting, and a code
+  owner's review probably still needs a person.
+- Whether letting the Project Magic App bypass the rule, in a repository ruleset, is simpler. Edits
+  are merged with the person's token today, so the App would have to do the merge.
+- Required checks: a check that never runs on these pull requests blocks them, where a job skipped
+  by `if` passes (§10.4).
+
+### PM70 Members without a GitHub account can edit and reorder the backlog
+**Status:** todo · **Size:** L · **Type:** feature · **For:** agent.claude.opus
+
+Raised by Nick on 2026-12-16. Project managers and business analysts often have no GitHub account,
+and they are the people most likely to write items and set their order. Today signing in, being
+invited and every edit all need one.
+
+Decided: the GitHub App commits for a member who has no GitHub account, and they can add, edit and
+reorder items, not only raise them.
+
+- **Another way to sign in**, and invitations that don't need a GitHub login.
+- **Roles set by a tenant admin.** With no GitHub permission to derive a role from, such a member
+  has no access to a project until an admin gives it, even under *Access by GitHub*.
+- **The App's token makes the commit**, through the same `projectmagic` branch and pull request. The
+  commit and the edit log name the person; their email address is never written to the repository.
+- **This changes a rule.** `spec.md` §11.2 says Project Magic never writes with the App's token on a
+  person's behalf, so it can't grant more than GitHub does. For these members the project role
+  becomes the only limit, so a tenant admin turns the feature on, and giving a role is audited.
+- **Backlog and bugs files only.** Documents, `AGENTS.md`, `CLAUDE.md` and `.projectmagic.yml` still
+  need a GitHub account, since they steer the agents and hold the acceptance policy (PM68).
+- **Branch protection still applies.** Where main needs a review, their edits show as pending until
+  PM71.
+
+- **Signing in** is with Slack if PM43 is built by then, otherwise by an email link, which needs
+  PM44's email sender.
+- **They may accept built items** (PM10), as a separate permission from editing.
+
+### PM69 Raise an item from Slack
+**Status:** todo · **Size:** M · **Type:** feature · **For:** agent.claude.opus
+
+Raised by Nick on 2026-12-16. Follows PM43, whose Slack app it needs, and PM70. Product managers, business
+analysts and support raise bugs, chores and ideas, and many of them have no GitHub account. From
+Slack, a command or a message's menu opens a short form: project, type, title and detail. It
+commits the item to `backlog.md`, or `bugs.md` for a bug, and replies with a link to it.
+
+- **New items go to a triage section**, not into the priority order. A person moves them up.
+- **The item names who raised it**, and links to the Slack message it came from.
+- **Message text is untrusted**: agents read these files, so the text is stored as a quoted report,
+  and triage comes before an agent acts on it.
+
+The commit is made as the person when they have a GitHub account, and by the GitHub App when they
+don't (PM70).
+
 ### PM46 In Review gets the Accept button
 **Status:** done · **Size:** S · **For:** agent
 
@@ -503,49 +652,6 @@ far it got; `syncNow()` returns `failed`; a run with a failed step answers 500 f
 failed project or digest is its own problem (PM50, PM54) rather than failing its step, so nothing is
 reported twice. Suspended installations are skipped. *Run the cron now* is on the Operations tab.
 
-### PM68 Acceptance rules: accept built items in bulk or automatically
-**Status:** todo · **Size:** M · **Type:** feature · **For:** agent
-
-Raised by Nick on 2026-12-16. Agents finish items faster than one person can accept them. Nick
-already clears the queue by asking an agent in chat, and what he asks for depends on the stage:
-
-- **Rapid early development, before release**: mark every built item as done.
-- **Later stages**: mark every built item that isn't customer-facing as done. Customer-facing
-  changes still wait for a person.
-
-Put that in the tool, so it is repeatable, shared by the team and recorded. Proposed:
-
-- **A policy in `.projectmagic.yml`**, such as `accept: none`, `internal` or `all`. The default is
-  `none`, which is today's behaviour. `all` and `internal` are the two stages above.
-- **Accept in bulk first.** A button on *Waiting on you* lists the built items the policy covers; a
-  person can untick any, then accepts the rest as one commit. Automatic acceptance comes second,
-  as a separate switch, using the same rules.
-- **Say what kind of change it is** on the item, with a new meta key that agents set. There are two
-  kinds of internal change (Nick, 2026-12-16):
-  - **customer-facing**: a person accepts it once it is built. An item that doesn't say counts as
-    this, so a missing key never skips a person's check.
-  - **internal, reviewed**: design items, and changes to sign-in, permissions, billing or
-    migrations. A person approves it on GitHub before it merges, so it needs no second check to be
-    marked done.
-  - **internal, routine**: everything else. It needs no approval from a person at either point.
-- **`internal` covers both internal kinds.** For a reviewed item, Project Magic checks that the
-  approval happened; without it, the item keeps waiting and says why. GitHub enforces the approval
-  itself, through branch protection.
-- **The policy is read from main**, never from a branch, so an agent can't loosen the rule that
-  judges its own work in the same pull request.
-- **Evidence for automatic acceptance** (PM39): the item's pull request is merged and its CI
-  passed. Missing evidence leaves the item waiting.
-- **Every acceptance is recorded**: who or which rule accepted the item, and when. A production bug
-  traced to an item accepted by a rule names the rule.
-
-Decided with Nick on 2026-12-16:
-
-- **What counts as approval**: an approving review on GitHub, by default. A project setting lets the
-  merge count instead, for a project with one person, since GitHub doesn't let an author approve
-  their own pull request. The setting is weaker: an agent using that person's account could merge too.
-- **Under `all`, an item waiting on something specific still waits**, such as a lawyer's read. Only
-  items waiting on a routine check are covered.
-
 ### PM42 Read other task formats
 **Status:** todo · **Size:** L · **Type:** feature · **For:** agent
 
@@ -571,61 +677,6 @@ across repositories, what an item waits on, or what is waiting on a person, answ
 cache with the caller's permissions. Writes keep going through git, so the files stay the record;
 whether to allow them is PM38's question.
 
-### PM70 Members without a GitHub account can edit and reorder the backlog
-**Status:** todo · **Size:** L · **Type:** feature · **For:** agent
-
-Raised by Nick on 2026-12-16. Project managers and business analysts often have no GitHub account,
-and they are the people most likely to write items and set their order. Today signing in, being
-invited and every edit all need one.
-
-Decided: the GitHub App commits for a member who has no GitHub account, and they can add, edit and
-reorder items, not only raise them.
-
-- **Another way to sign in**, and invitations that don't need a GitHub login.
-- **Roles set by a tenant admin.** With no GitHub permission to derive a role from, such a member
-  has no access to a project until an admin gives it, even under *Access by GitHub*.
-- **The App's token makes the commit**, through the same `projectmagic` branch and pull request. The
-  commit and the edit log name the person; their email address is never written to the repository.
-- **This changes a rule.** `spec.md` §11.2 says Project Magic never writes with the App's token on a
-  person's behalf, so it can't grant more than GitHub does. For these members the project role
-  becomes the only limit, so a tenant admin turns the feature on, and giving a role is audited.
-- **Backlog and bugs files only.** Documents, `AGENTS.md`, `CLAUDE.md` and `.projectmagic.yml` still
-  need a GitHub account, since they steer the agents and hold the acceptance policy (PM68).
-- **Branch protection still applies.** Where main needs a review, their edits show as pending until
-  PM71.
-
-- **Signing in** is with Slack if PM43 is built by then, otherwise by an email link, which needs
-  PM44's email sender.
-- **They may accept built items** (PM10), as a separate permission from editing.
-
-### PM71 Edits land without a wait in repositories with branch protection
-**Status:** todo · **Size:** M · **Type:** feature · **For:** agent
-
-Raised by Nick on 2026-12-16. Where main needs a review or a status check, GitHub refuses the merge
-of the `projectmagic` pull request (`spec.md` §10.2), so edits sit as pending and main's backlog goes
-stale. The home page recommends a GitHub Action that merges straight away, but there isn't one to
-use. It matters more once people without GitHub accounts edit (PM70), as they can't merge by hand.
-
-Proposed: publish a GitHub Action that a repository adds as a workflow, and offer it in the pull
-request that sets a repository up. It approves and merges a pull request only when all of these hold:
-
-- **It comes from the `projectmagic` branch of the same repository**, never a fork. The branch name
-  alone proves nothing, since anyone who can push can use it, so the files are what is trusted.
-- **It changes only the backlog, bugs, epics and plan files.** Documents, `AGENTS.md`, `CLAUDE.md`,
-  workflows and `.projectmagic.yml`, which holds the acceptance policy (PM68), wait for a review.
-- **The workflow runs from main's copy** and never checks out or runs the pull request's code, so a
-  pull request can't change the rules it is judged by.
-
-To settle with a spike, on a repository with each kind of protection:
-
-- Whether an approval from the workflow's own token satisfies a required review. It needs the
-  repository's *Allow GitHub Actions to create and approve pull requests* setting, and a code
-  owner's review probably still needs a person.
-- Whether letting the Project Magic App bypass the rule, in a repository ruleset, is simpler. Edits
-  are merged with the person's token today, so the App would have to do the merge.
-- Required checks: a check that never runs on these pull requests blocks them, where a job skipped
-  by `if` passes (§10.4).
-
 ### PM43 A Slack app: digest to each person, and Accept from Slack
 **Status:** todo · **Size:** M–L · **Type:** feature · **For:** agent
 
@@ -635,22 +686,6 @@ gets **Accept** and **Send back** buttons. Needs: a link between a Slack user an
 user, and an interactivity endpoint that checks Slack's request signature. That endpoint makes
 the edit with the person's own stored GitHub token, the same path as the Board. Distribution to
 other workspaces is unlisted at first; a Slack Marketplace listing needs Slack's review.
-
-### PM69 Raise an item from Slack
-**Status:** todo · **Size:** M · **Type:** feature · **For:** agent
-
-Raised by Nick on 2026-12-16. Follows PM43, whose Slack app it needs, and PM70. Product managers, business
-analysts and support raise bugs, chores and ideas, and many of them have no GitHub account. From
-Slack, a command or a message's menu opens a short form: project, type, title and detail. It
-commits the item to `backlog.md`, or `bugs.md` for a bug, and replies with a link to it.
-
-- **New items go to a triage section**, not into the priority order. A person moves them up.
-- **The item names who raised it**, and links to the Slack message it came from.
-- **Message text is untrusted**: agents read these files, so the text is stored as a quoted report,
-  and triage comes before an agent acts on it.
-
-The commit is made as the person when they have a GitHub account, and by the GitHub App when they
-don't (PM70).
 
 ### PM44 Email digest
 **Status:** todo · **Size:** M · **Type:** feature · **For:** agent
