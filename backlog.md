@@ -6,8 +6,93 @@ Magic can read its own backlog.
 
 ## After v0.1
 
+### PM73 Say "team", not "tenant", to the people who use it
+**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
+
+The first thing a new person is asked to do is "Create a tenant". Say **team** in every sentence, label,
+button, page title, email and Slack message that a customer reads: the welcome and sign-in pages, the
+user menu, the pages under `/tenant`, and the notices in `src/lib/core/tenants.ts`.
+
+Change words only. Addresses (`/tenant`), code, database names, `specs/tenants.md` and the `/admin`
+pages keep `tenant`.
+
+**Done when:** no page outside `/admin` shows the word "tenant", the tests that check the old words are
+updated, and `npm run check`, `npm run lint` and `npx vitest --run` pass.
+
+### PM74 A demo project anyone can look at without signing in
+**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+
+A stranger has to sign in with GitHub, then wait for approval, before seeing anything real. Give them a
+read-only project with made-up content, linked from the home page and usable in the launch plan.
+
+To settle in the design: whether it is a real public repository synced like any other, or fixed data;
+and how it stays apart from the access rules, so that opening the demo can never open a team's project.
+It must show the List, Board, an item, *Waiting on you* and the Plan, with editing visibly off.
+
+### PM75 A shorter home page, with real screenshots
+**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+
+The home page mostly explains the idea, at length. Say who it is for in the first screen, show the
+product with real screenshots (of PM74's demo), and cut or move what a first-time visitor doesn't need,
+such as the section for the people who run it.
+
+It also recommends "a GitHub action to merge immediately" where main is protected. There isn't one yet:
+take that out until PM71 ships.
+
+### PM76 The batch edits switch moves to Settings
+**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
+
+"Batch edits are available" takes a bar on every project page, even with nothing to save. Move the
+on/off switch to `/settings`, with a sentence on what it does, and show the bar in
+`src/routes/p/[repo]/+layout.svelte` only when there are unsaved edits. How edits are held and saved
+doesn't change.
+
+**Done when:** with no unsaved edits there is no bar; with some, the bar and its buttons work as now; the
+switch works from Settings, with and without JavaScript; and the checks pass.
+
+### PM77 The List stops saying "the backlog" under every row
+**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
+
+The line under a row says where its status came from. "the backlog" is the usual answer, so it says
+nothing. Leave it out of List rows and Board cards when it is exactly that, and keep every other source
+(a branch, a pull request, plan tasks) and everything else on that line. The item page still says it.
+A row with nothing else to say has no empty line. See `src/lib/components/ItemRow.svelte`.
+
+### PM78 Walk the whole new-user journey and the pages not yet looked at
+**Status:** todo · **Size:** S · **Type:** chore · **Epic:** EP3 · **For:** agent.claude.opus
+
+The review on 2026-12-16 that produced this epic looked at the Overview, List, Board, an item and the
+add form on a desktop. Still to look at, adding what is found to this epic:
+
+- sign up, create a team, connect GitHub, the first sync and the starter pull request, as a new person;
+- what each page says when it is empty;
+- phone width;
+- the Epics, Plan, Delivery, Docs, Activity and Ask pages.
+
+### PM22 Make the item form explain itself, and add Type
+**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
+
+Raised by Nick on 2026-10-15: the add item screen has no **Type**, and **Job** and **Plan tasks**
+don't say what they are.
+
+- **Type**: a select with `feature`, `bug` and `chore`, written as `**Type:**` on the meta line.
+  The conventions already accept it; the form just never offered it. PM2 builds on it.
+- **Job**: the area of the product an item belongs to, written as a trailing ` — WORD` on the
+  heading (`### OR12 Invoices as PDF — MONEY`) and filterable on the List. Rename the field
+  **Area**, with a hint under it: "The part of the product this belongs to, such as MONEY. It is
+  shown after the title."
+- **Plan tasks**: the `PROGRESS.md` task numbers that build the item, written as `**Plan:**`.
+  Add a hint ("Which tasks in the plan build this, such as 3.4") and hide the field when the
+  project has no plan.
+- **A one-line hint** under every field that isn't obvious, in the same words as
+  `specs/conventions.md`.
+- **On the cut line** (★): add a hint, proposed as "Needed for the next release."
+
+**Decided by Nick:** rename Job to **Area** everywhere people see it (tag, filter, form). The way it is
+written in the file, a trailing ` — WORD`, doesn't change.
+
 ### PM72 Read the acceptance setting and each item's kind of change
-**Status:** built · **Size:** S · **Type:** feature · **For:** person · **Branch:** `feat/pm72-accept-setting-change-key` · **Change:** routine
+**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm72-accept-setting-change-key` · **Change:** routine
 
 The first step of PM68, split out because it only reads and shows two values. Nothing is accepted by
 this item: no button, no edit and no change to how a status is worked out.
@@ -41,7 +126,7 @@ and say there when it is assumed.
 Stop and comment on the item, rather than deciding, if something here doesn't fit the code.
 
 ### PM68 Acceptance rules: accept built items in bulk or automatically
-**Status:** todo · **Size:** M · **Type:** feature · **For:** agent.claude.opus
+**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
 
 Raised by Nick on 2026-12-16. Agents finish items faster than one person can accept them. Nick
 already clears the queue by asking an agent in chat, and what he asks for depends on the stage:
@@ -706,27 +791,6 @@ unsubscribe link. Same content as PM39's digest.
 **Status:** todo · **Size:** M–L
 
 Such as BitBucket
-
-### PM22 Make the item form explain itself, and add Type
-**Status:** todo · **Size:** S · **Type:** feature · **For:** agent
-
-Raised by Nick on 2026-10-15: the add item screen has no **Type**, and **Job** and **Plan tasks**
-don't say what they are.
-
-- **Type**: a select with `feature`, `bug` and `chore`, written as `**Type:**` on the meta line.
-  The conventions already accept it; the form just never offered it. PM2 builds on it.
-- **Job**: the area of the product an item belongs to, written as a trailing ` — WORD` on the
-  heading (`### OR12 Invoices as PDF — MONEY`) and filterable on the List. Rename the field
-  **Area**, or keep *Job* with a hint under it: "The part of the product this belongs to, such
-  as MONEY. It is shown after the title."
-- **Plan tasks**: the `PROGRESS.md` task numbers that build the item, written as `**Plan:**`.
-  Add a hint ("Which tasks in the plan build this, such as 3.4") and hide the field when the
-  project has no plan.
-- **A one-line hint** under every field that isn't obvious, in the same words as
-  `specs/conventions.md`.
-
-**Question for Nick:** rename Job to Area everywhere (heading tag, filter, form), or only
-explain it on the form?  - A rename is clearer I think
 
 ### PM12 A home page that explains Project Magic, and a README for strangers
 **Status:** done · **Size:** M · **Type:** feature · **For:** person.nickwhiteley
