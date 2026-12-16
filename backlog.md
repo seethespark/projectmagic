@@ -103,14 +103,18 @@ request that sets a repository up. It approves and merges a pull request only wh
   pull request can't change the rules it is judged by.
 
 **Settled by a spike on 2026-12-16** (`spikes/0.4-branch-protection/RESULT.md`). The proposal above works,
-but needs a repository-wide setting that weakens reviews. Letting the **Project Magic App bypass a
-ruleset** is simpler and also works, with required reviews, code owners and required checks. Recommended:
+but needs a repository-wide setting that weakens reviews. The **Project Magic App can do it itself**,
+with no workflow. Recommended:
 
-- **Build the bypass first.** When GitHub refuses the person's merge, Project Magic checks the pull
-  request by the rules above, then merges it as the App, naming the commit it checked. If the App isn't
-  on the bypass list, the edit stays pending, with a link to how to add it.
-- **Leave the Action out** unless a team that can't use rulesets asks for it. Older branch protection
-  refuses the App, so the guide says to use a ruleset.
+- **The App approves, then the person's merge goes ahead.** When GitHub refuses the merge for want of a
+  review, Project Magic checks the pull request by the rules above and approves the commit it checked.
+  This works on older branch protection, with the App's present permissions, and required checks must
+  still pass.
+- **Off until an admin of the repository turns it on**, because it answers a review the team asked for.
+  Keep the switch out of the files an edit can change.
+- **The ruleset bypass is the second choice**, for a team whose required checks never run on these pull
+  requests or whose code owners must review. The team adds the App to the bypass list; the App merges.
+- **Leave the Action out.**
 - **Clear the pending notice** when the pull request was merged or closed on GitHub: only Project
   Magic's own merge clears it today.
 - Correct what the home page says (PM75), and test on an organisation's repository.

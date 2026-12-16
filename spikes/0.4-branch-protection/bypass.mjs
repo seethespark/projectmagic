@@ -81,6 +81,13 @@ const classic = {
 	restrictions: null
 };
 
+// Admins included, so the person's own merge shows whether the App's approval counted.
+const strict = (over = {}) => ({
+	...classic,
+	enforce_admins: true,
+	required_pull_request_reviews: { required_approving_review_count: 1, ...over }
+});
+
 const CASES = {
 	A: { name: 'ruleset, App not on the bypass list', rules: ruleset([]) },
 	B: { name: 'ruleset, App bypasses', rules: ruleset([bypass]) },
@@ -88,7 +95,11 @@ const CASES = {
 	D: { name: 'and a check that never starts', rules: ruleset([bypass], { check: 'never-starts' }) },
 	E: { name: 'branch protection, not a ruleset', protect: classic, noOwn: true },
 	F: { name: 'App bypasses, pushes straight to main', rules: ruleset([bypass]), push: true },
-	G: { name: 'App bypasses, head moved since checked', rules: ruleset([bypass]), moved: true }
+	G: { name: 'App bypasses, head moved since checked', rules: ruleset([bypass]), moved: true },
+	H: { name: 'branch protection, App approves', protect: strict(), approve: true },
+	I: { name: 'and a code owner review', protect: strict({ require_code_owner_reviews: true }), approve: true },
+	J: { name: 'and a check that never starts', protect: { ...strict(), required_status_checks: { strict: false, contexts: ['never-starts'] } }, approve: true },
+	K: { name: 'App approves, Actions may not', protect: strict(), approve: true, noActions: true }
 };
 
 async function reset() {
@@ -120,6 +131,13 @@ async function run(n) {
 	);
 	if (c.protect) must(await me('PUT', '/branches/main/protection', c.protect), 'protect');
 	if (c.rules) must(await me('POST', '/rulesets', c.rules), 'ruleset');
+	must(
+		await me('PUT', '/actions/permissions/workflow', {
+			default_workflow_permissions: 'read',
+			can_approve_pull_request_reviews: !c.noActions
+		}),
+		'actions setting'
+	);
 	await sleep(6000);
 
 	const out = { case: n, name: c.name, pr: pr.number };
@@ -134,6 +152,16 @@ async function run(n) {
 			out.ownMerge = own.ok ? 'MERGED' : own.message;
 		}
 		await sleep(3000);
+		if (c.approve) {
+			const a = await app('POST', `/pulls/${pr.number}/reviews`, {
+				event: 'APPROVE',
+				commit_id: pr.head.sha
+			});
+			out.approval = a.ok ? a.body.state : a.message;
+			await sleep(3000);
+			const again = await me('PUT', `/pulls/${pr.number}/merge`, merge);
+			out.ownMergeAfter = again.ok ? 'MERGED' : again.message;
+		}
 		const r = await app('PUT', `/pulls/${pr.number}/merge`, merge);
 		out.appMerge = r.ok ? 'MERGED' : r.message;
 	}

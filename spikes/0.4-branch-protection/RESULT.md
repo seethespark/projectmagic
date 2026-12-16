@@ -1,9 +1,8 @@
 # Spike 0.4: merging edits where main is protected (PM71)
 
-**Passed, and the simpler way is the better one: the Project Magic App on a ruleset's bypass list.**
-It merges with no workflow, approval or repository-wide setting. It works only with rulesets. For
-older branch protection, a workflow can approve and merge, but it needs a setting that weakens the
-repository's reviews (below), so it should be a fallback that a team chooses, if it is built at all.
+**Passed: the Project Magic App can do it, with no workflow.** On older branch protection it approves the
+pull request, and the person's merge then goes through. On a ruleset it can also be put on the bypass
+list, which gets past required checks too. A published GitHub Action also works, but isn't needed.
 
 Run on 2026-12-16 against a public scratch repository, with pull requests opened by its admin.
 
@@ -56,6 +55,26 @@ ruleset needing one review, and the App is a bypass actor for pull requests only
 - **A team turns it on** by adding the App to the ruleset's bypass list. Project Magic can't do it: it
   has no administration permission, and shouldn't.
 
+## The App approves the pull request
+
+Same runner, cases H to K, with older branch protection that includes admins. The person opens the pull
+request and the App, a second identity, approves it. Then the person merges it.
+
+| # | Case | Person's merge, before | After the App approves |
+| - | ---- | ---------------------- | ---------------------- |
+| H | one review | refused | **merged** |
+| I | and a code owner's review | refused | merged, but the only code owner was the author |
+| J | and a required check that never starts | refused | refused: the check is still expected |
+| K | one review, and Actions may not approve | refused | **merged** |
+
+- **It needs nothing from the team**: no bypass list, and the Actions setting doesn't apply to an App
+  (case K). The App's present permissions are enough.
+- **So Project Magic must ask first.** It could approve in any repository it is installed on that counts
+  the approval, which would surprise a team that set up reviews on purpose. It must be off until an
+  admin of the repository turns it on, and follow the same checks as the bypass.
+- **Required checks still have to pass**, which is a safeguard the ruleset bypass loses.
+- The approval names the commit that was checked.
+
 ## What the workflow would need
 
 - **Start it with `repository_dispatch`.** The first version used `pull_request_target`, which GitHub
@@ -80,6 +99,7 @@ ruleset needing one review, and the App is a bypass actor for pull requests only
 
 - **An organisation's repository.** Both parts ran on one owned by a person. Rulesets set for a whole
   organisation, and branch protection's own bypass list there, weren't tried.
-- **Code owners, with the workflow.** The one code owner was also the author, who can't review their
-  own pull request. It doesn't matter to the App's bypass (case C).
+- **Code owners, with the workflow or the App's approval.** The one code owner was also the author. With a
+  different code owner, expect a person to be needed. It doesn't matter to the App's bypass (case C).
+- **The App's approval on a ruleset.** Only tried on branch protection.
 - **The workflow's event sent with the App's own token.** It was sent with a person's here.
