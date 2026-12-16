@@ -63,6 +63,11 @@ describe('parseMeta', () => {
 		expect(bad.unknown).toEqual([]);
 		// No Change key: undefined, which counts as customer.
 		expect(parseMeta('**Status:** todo')!.change).toBeUndefined();
+		// Backticks are removed as for `For:`, since the docs write the values in backticks.
+		const quoted = parseMeta('**Status:** todo · **Change:** `routine`')!;
+		expect(quoted.change).toBe('routine');
+		expect(normaliseChange(quoted.change)).toBe('routine');
+		expect(quoted.unknown).toEqual([]);
 	});
 
 	it('round-trips Change through formatMeta, and updateMeta keeps it when rewriting other keys (PM72)', () => {

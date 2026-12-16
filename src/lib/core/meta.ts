@@ -139,13 +139,16 @@ export function parseMeta(line: string): Meta | null {
 			case 'for':
 				meta.for = unquote(e.value);
 				break;
+			case 'change':
+				// Backticks removed as for `For:`, since the docs write the values in backticks.
+				meta.change = unquote(e.value);
+				break;
 			case 'size':
 			case 'job':
 			case 'waiting':
 			case 'type':
 			case 'found':
 			case 'raised':
-			case 'change':
 			case 'epic':
 			case 'comment':
 			case 'reply':

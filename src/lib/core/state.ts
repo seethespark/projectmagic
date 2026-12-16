@@ -13,7 +13,7 @@ import {
 import { assigneeProblem } from './assignee.ts';
 import { EDIT_BRANCH, parsePrText } from './branchref.ts';
 import { declaredEpic, epicId, rollUp, type EpicDeclaration, type EpicRollup } from './epics.ts';
-import type { Config } from './config.ts';
+import type { AcceptPolicy, Config } from './config.ts';
 import { mergeBugs } from './bugs.ts';
 import { link, type Dangling, type Edge } from './link.ts';
 import {
@@ -254,6 +254,8 @@ export interface ProjectState {
 	batchEdits: boolean;
 	/** Hours of quiet before an in-progress item is stalled (PM40). */
 	stallHours: number;
+	/** The `accept` policy (PM72/PM68): which built items may be accepted without a person's check. */
+	accept: AcceptPolicy;
 	preambleText: string;
 	sections: Section[];
 	items: ItemView[];
@@ -555,6 +557,7 @@ export function assembleState(raw: StateInput): ProjectState {
 		inferenceAllowed: config.inference !== false,
 		batchEdits: config.batchEdits === true,
 		stallHours: config.stallHours ?? 24,
+		accept: config.accept ?? 'none',
 		preambleText: main?.backlog?.preambleText ?? '',
 		sections: main?.backlog?.sections ?? [],
 		items: views,

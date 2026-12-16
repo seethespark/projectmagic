@@ -155,6 +155,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 				.map((d) => d.branch)
 		},
 		repoUrl: `https://github.com/${s.owner}/${s.repo}`,
-		main: s.main
+		main: s.main,
+		accept: s.accept
 	};
 };
