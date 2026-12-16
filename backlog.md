@@ -520,8 +520,17 @@ Put that in the tool, so it is repeatable, shared by the team and recorded. Prop
 - **Accept in bulk first.** A button on *Waiting on you* lists the built items the policy covers; a
   person can untick any, then accepts the rest as one commit. Automatic acceptance comes second,
   as a separate switch, using the same rules.
-- **Say what is customer-facing** on the item, with a new meta key that agents set. An item that
-  doesn't say counts as customer-facing, so a missing key never skips a person's check.
+- **Say what kind of change it is** on the item, with a new meta key that agents set. There are two
+  kinds of internal change (Nick, 2026-12-16):
+  - **customer-facing**: a person accepts it once it is built. An item that doesn't say counts as
+    this, so a missing key never skips a person's check.
+  - **internal, reviewed**: design items, and changes to sign-in, permissions, billing or
+    migrations. A person approves it on GitHub before it merges, so it needs no second check to be
+    marked done.
+  - **internal, routine**: everything else. It needs no approval from a person at either point.
+- **`internal` covers both internal kinds.** For a reviewed item, Project Magic checks that the
+  approval happened; without it, the item keeps waiting and says why. GitHub enforces the approval
+  itself, through branch protection.
 - **The policy is read from main**, never from a branch, so an agent can't loosen the rule that
   judges its own work in the same pull request.
 - **Evidence for automatic acceptance** (PM39): the item's pull request is merged and its CI
@@ -531,10 +540,12 @@ Put that in the tool, so it is repeatable, shared by the team and recorded. Prop
 
 **Questions for Nick:**
 
+- What counts as approval when one account does everything? GitHub doesn't let an author approve
+  their own pull request, and the last 40 merged here were opened and merged by the same account,
+  with no approving review. Suggested: an approving review by default, with a project setting that
+  lets the merge count instead, for a project with one person.
 - Under `all`, should an item waiting on something specific, such as a lawyer's read, still wait?
   Suggested: yes; only items waiting on a routine check are covered.
-- Should changes to sign-in, permissions, billing or migrations always wait for a person under
-  `internal`, even when they aren't customer-facing? Suggested: yes, as a list of paths.
 
 ### PM42 Read other task formats
 **Status:** todo · **Size:** L · **Type:** feature · **For:** agent
@@ -561,6 +572,35 @@ across repositories, what an item waits on, or what is waiting on a person, answ
 cache with the caller's permissions. Writes keep going through git, so the files stay the record;
 whether to allow them is PM38's question.
 
+### PM70 Members without a GitHub account can edit and reorder the backlog
+**Status:** todo · **Size:** L · **Type:** feature · **For:** agent
+
+Raised by Nick on 2026-12-16. Project managers and business analysts often have no GitHub account,
+and they are the people most likely to write items and set their order. Today signing in, being
+invited and every edit all need one.
+
+Decided: the GitHub App commits for a member who has no GitHub account, and they can add, edit and
+reorder items, not only raise them.
+
+- **Another way to sign in**, and invitations that don't need a GitHub login.
+- **Roles set by a tenant admin.** With no GitHub permission to derive a role from, such a member
+  has no access to a project until an admin gives it, even under *Access by GitHub*.
+- **The App's token makes the commit**, through the same `projectmagic` branch and pull request. The
+  commit and the edit log name the person; their email address is never written to the repository.
+- **This changes a rule.** `spec.md` §11.2 says Project Magic never writes with the App's token on a
+  person's behalf, so it can't grant more than GitHub does. For these members the project role
+  becomes the only limit, so a tenant admin turns the feature on, and giving a role is audited.
+- **Backlog and bugs files only.** Documents, `AGENTS.md`, `CLAUDE.md` and `.projectmagic.yml` still
+  need a GitHub account, since they steer the agents and hold the acceptance policy (PM68).
+- **Branch protection still applies.** Where main needs a review, their edits show as pending.
+
+**Questions for Nick:**
+
+- How do they sign in: an email link, Google, Microsoft or Slack? Suggested: Slack first if PM43 is
+  built by then, otherwise an email link, which needs PM44's email sender.
+- May they also accept built items (PM10)? Suggested: yes, as accepting is often a business
+  analyst's job, with the role to do it given separately.
+
 ### PM43 A Slack app: digest to each person, and Accept from Slack
 **Status:** todo · **Size:** M–L · **Type:** feature · **For:** agent
 
@@ -574,7 +614,7 @@ other workspaces is unlisted at first; a Slack Marketplace listing needs Slack's
 ### PM69 Raise an item from Slack
 **Status:** todo · **Size:** M · **Type:** feature · **For:** agent
 
-Raised by Nick on 2026-12-16. Follows PM43, whose Slack app it needs. Product managers, business
+Raised by Nick on 2026-12-16. Follows PM43, whose Slack app it needs, and PM70. Product managers, business
 analysts and support raise bugs, chores and ideas, and many of them have no GitHub account. From
 Slack, a command or a message's menu opens a short form: project, type, title and detail. It
 commits the item to `backlog.md`, or `bugs.md` for a bug, and replies with a link to it.
@@ -584,9 +624,8 @@ commits the item to `backlog.md`, or `bugs.md` for a bug, and replies with a lin
 - **Message text is untrusted**: agents read these files, so the text is stored as a quoted report,
   and triage comes before an agent acts on it.
 
-**Question for Nick:** edits are commits made as the person (§10), which needs a GitHub account.
-For someone without one, may the GitHub App make the commit and name them in the item? Suggested:
-yes, for raising items only.
+The commit is made as the person when they have a GitHub account, and by the GitHub App when they
+don't (PM70).
 
 ### PM44 Email digest
 **Status:** todo · **Size:** M · **Type:** feature · **For:** agent
