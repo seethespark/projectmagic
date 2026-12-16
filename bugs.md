@@ -6,7 +6,7 @@ Bugs found in this project, in the same format as `backlog.md`. Give each a `BUG
     **Status:** todo · **Type:** bug · **Found:** production · **Raised:** 2026-01-01 09:00
 
 ### BUG1 The unsaved edits bar runs the edit and its author together
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **For:** agent
+**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Epic:** EP3 · **For:** agent.mistral
 
 Seen on 2026-10-19 while trying PM32: with batch edits on, the list of unsaved edits reads
 "comment on PT2by nickwhiteley", with no space before "by". It affects every pending edit's label.
@@ -14,7 +14,7 @@ The space at the start of `<span class="muted"> by {e.by}</span>` in `src/routes
 is dropped. Put the space outside the span, for example `{' '}<span class="muted">by {e.by}</span>`.
 
 ### BUG2 The Epics tab runs status counts together
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **For:** agent
+**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Epic:** EP3 · **For:** agent.mistral
 
 Seen on 2026-10-19 while trying PM36: under an epic's bar, the counts read "0 of 2 done · 1 built,1
 todo", with no space after the comma. The `{#if i},{/if}` in the counts' `{#each}` in
@@ -57,3 +57,34 @@ main meanwhile is a conflict and not overwritten; those two have no browser chec
 
 Not covered: *Accept* on the Overview is still a plain post, and saving an item then moving on before
 it finishes still takes you to the saved item. There is no warning on leaving a half-written item.
+
+### BUG5 A project address that doesn't exist shows a plain "404 Not found"
+**Status:** todo · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent.claude.opus
+
+`/p/<a name that isn't a project>` shows SvelteKit's bare fallback page, with no way back, instead of
+`src/routes/+error.svelte`. The access check in `src/hooks.server.ts` throws the 404 in the `handle`
+hook, before any page loads; its 403s probably do the same. Show the designed page for both, without
+weakening the check: it must still run before any project's data is read, and a project that exists but
+isn't yours must look the same as one that doesn't. At the least, add a styled `src/error.html`.
+
+### BUG6 A stray scrollbar at the end of the project tabs
+**Status:** todo · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent.mistral
+
+Seen in Chrome on Linux at 1280px: a small vertical scrollbar at the right-hand end of the tabs. `.tabs`
+in `src/routes/p/[repo]/+layout.svelte` sets `overflow-x: auto`, which lets it scroll vertically too, and
+the links' `margin-bottom: -1px` is the likely cause of the overflow. Tabs must still scroll sideways
+on a phone. Check `.tabs` in `src/app.css` for the same fault.
+
+### BUG7 Labels spill over the edge of Board cards
+**Status:** todo · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent.mistral
+
+With a long **For** value, such as `agent.claude.opus`, the labels at the top of a card run past its
+right-hand edge. Let `.top` and `.tags` in `src/routes/p/[repo]/board/+page.svelte` wrap. Check a card
+with a star, a bug label, a long For, an epic and a size.
+
+### BUG8 Some filters are styled and others are browser defaults
+**Status:** todo · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent.mistral
+
+On the List, Status, Job and Type have the app's style, while Epic and For don't; on the Board none do.
+The style is in the List page's own `<style>`, which doesn't reach `EpicFilter.svelte` and
+`AssigneeFilter.svelte`. Put one style where all of them get it, such as `FilterBar.svelte`.

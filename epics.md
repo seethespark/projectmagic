@@ -1,5 +1,11 @@
 # Epics
 
+### EP3 Ready for launch
+
+Agreed with Nick on 2026-12-16: make Project Magic more polished before planning a launch and asking
+other teams to try it. It covers a new person's first hour, the visible faults, and the clarity of the
+everyday pages. It comes before new features such as PM69 and PM70. Nick has more to add.
+
 ### EP1 Project management
 
 ### EP1 Project management
