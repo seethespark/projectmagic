@@ -1,23 +1,22 @@
 # Spike 0.4 (PM71): the workflow a repository would add as .github/workflows/projectmagic-merge.yml.
-# pull_request_target runs the default branch's copy, so a pull request can't change its own rules.
-# The checkout is the default branch too: the pull request's files are never fetched or run.
+# Project Magic sends the event when GitHub refuses its merge. repository_dispatch always runs the
+# default branch's copy, so a pull request can't change its own rules, and its files are never fetched
+# or run. pull_request_target would do the same, but GitHub blocks it on public repositories by default.
 name: Merge Project Magic edits
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review]
+  repository_dispatch:
+    types: [projectmagic-edits]
 permissions:
   contents: write
   pull-requests: write
 jobs:
   merge:
-    if: github.head_ref == 'projectmagic' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - run: node spikes/0.4-branch-protection/run.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
+          PR: ${{ github.event.client_payload.pr }}

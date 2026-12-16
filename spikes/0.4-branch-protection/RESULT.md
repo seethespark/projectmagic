@@ -1,42 +1,59 @@
 # Spike 0.4: merging edits where main is protected (PM71)
 
-**Not finished: the rules are drafted and tested, and nothing has run on GitHub yet.**
+**Passed, with one condition.** A workflow started by Project Magic can approve and merge its edits
+where main needs a review. The condition is a setting that weakens the repository's reviews (below),
+so the workflow must be a choice and not part of every set-up.
+
+Run on 2026-12-16 against a public scratch repository, with pull requests opened by its admin.
+
+```
+node --test spikes/0.4-branch-protection/decide.test.mjs
+node spikes/0.4-branch-protection/cases.mjs <owner>/<repo>-test
+```
 
 `decide.mjs` says whether a pull request may merge without a person, `run.mjs` approves and merges
-it, and `projectmagic-merge.yml` is the workflow a repository would add.
+it, and `projectmagic-merge.yml` is the workflow a repository adds.
 
-```
-node --test spikes/0.4-branch-protection/
-```
+| # | Main's protection | Merge as the person, as today | With the workflow |
+| - | ----------------- | ----------------------------- | ----------------- |
+| 1 | none | not tried | merged |
+| 2 | one review, branch protection | refused | **merged**: its approval counts |
+| 3 | one review, ruleset | refused | **merged** |
+| 4 | one review, Actions may not approve | refused | failed: `approve: 422 Unprocessable Entity` |
+| 5 | code owner review | refused | merged, but see below |
+| 6 | a required check whose job skips by `if` | refused | merged: a skipped job passes |
+| 7 | a required check that never starts | refused | refused: `405 Required status check … is expected` |
+| 8 | ruleset with admins on the bypass list | **merged**, with no workflow | not needed |
+| 9 | one review, `AGENTS.md` changed too | refused | left for a person |
 
-## To run on a test repository
+## What the build must do
 
-Each case opens a pull request from `projectmagic` as a person and records whether it merges.
+- **Start it with `repository_dispatch`.** The first version used `pull_request_target`, which GitHub
+  blocks on public repositories by default: every run was a `startup_failure`. Both run the default
+  branch's copy of the rules. Project Magic sends the event when GitHub refuses its merge.
+- **Say what is wrong.** Case 4 needs *Allow GitHub Actions to create and approve pull requests*, and
+  case 7 a check that skips by `if` and not by `paths-ignore`. Neither message explains itself.
+- **Clear the pending notice.** `edit_state` is cleared only by Project Magic's own merge
+  (`src/lib/server/edits.ts`), not by a sync, so *Edits are waiting in PR #n* would stay after the
+  workflow merges. Merging by hand on GitHub has the same fault. From reading the code.
 
-| # | Main's protection | Method | Question |
-| - | ----------------- | ------ | -------- |
-| 1 | none | approve, merge | does the workflow work at all |
-| 2 | one review (branch protection) | approve, merge | does the workflow's approval count |
-| 3 | one review (ruleset) | approve, merge | the same, for a ruleset |
-| 4 | one review, Actions may not approve | approve | how it fails, so it can be explained |
-| 5 | code owner review of every file | approve, merge | does a code owner still have to approve |
-| 6 | a required check that skips by `if` | approve, merge | does a skipped job pass |
-| 7 | a required check that never starts | approve, merge | does it block for good |
-| 8 | one review (ruleset), GitHub Actions on the bypass list | merge only | is a bypass simpler |
-| 9 | case 2, with `AGENTS.md` changed too | approve | is it left for a person |
+## The trade-off
 
-Case 8 uses GitHub Actions as the bypassing app, which stands in for the Project Magic App.
+- **The setting applies to the whole repository.** With it on, anyone who can push a branch could
+  add a workflow of their own that approves their own pull request. Not tried here, but it is why
+  GitHub made it a setting.
+- **The backlog files lose their review**: anyone with write access can change them through the
+  `projectmagic` branch, and agents act on what they say.
+- **A ruleset bypass avoids both**, since nothing needs to approve. It was shown to work for the
+  admin role (case 8). GitHub Actions can't be given one ("must be part of the ruleset source or
+  owner organization"); an installed App should be able to, and the Project Magic App would then
+  have to make the merge, after checking the files itself.
 
-## Known before running
+## Not settled
 
-- The setting that lets Actions approve is off in `seethespark/projectmagic`, so a repository may
-  need it turned on, by someone with admin rights.
-- GitHub's changelog and a community thread disagree on whether a workflow's approval counts.
-- The organisation is on GitHub's free plan, where a private repository can't protect a branch, so
-  the test repository has to be public.
-- Anyone who can push can use the `projectmagic` branch, so adding the workflow means anyone with
-  write access can change the backlog files without a review. A repository's owner must know that.
-- **Project Magic won't notice the merge.** `edit_state` is cleared only by its own merge
-  (`src/lib/server/edits.ts`), not by a sync, so the *Edits are waiting in PR #n* notice would stay
-  after the workflow merges it, until the next edit. From reading the code; the build needs the sync
-  to clear it when that pull request has closed. Merging by hand on GitHub has the same fault.
+- **The Project Magic App as the bypassing actor.** It wasn't installed on the scratch repository.
+  Test this before choosing, as it may be better than the workflow: no workflow file and no setting.
+- **Code owners.** The one code owner was also the author, who can't review their own pull request.
+  Try it with a different code owner before saying it works.
+- **The event sent with the App's own token.** It was sent with a person's here. GitHub's
+  documentation asks for contents write, which the App has.

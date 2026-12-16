@@ -21,6 +21,12 @@ const must = (r, what) => {
 	process.exit(1);
 };
 
+// The number comes with the event, so it is checked before it goes into an address.
+if (!/^[1-9][0-9]*$/.test(PR ?? '')) {
+	console.error('No pull request number was sent.');
+	process.exit(1);
+}
+
 // The head is read before the files, and the merge names it: a push in between is refused by GitHub.
 const pr = must(await gh('GET', `/pulls/${PR}`), 'read the pull request');
 const files = [];
