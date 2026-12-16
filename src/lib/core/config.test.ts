@@ -24,6 +24,7 @@ describe('parseConfig', () => {
 			autoMerge: true,
 			batchEdits: true,
 			inference: true,
+			accept: 'none',
 			productionEnvironments: ['Production*']
 		});
 	});
@@ -44,6 +45,7 @@ stall_hours: 48
 new_id_prefix: BP
 auto_merge: false
 batch_edits: false
+accept: internal
 production_environments: ["Production – orchard-web"]
 `,
 			repo
@@ -65,8 +67,21 @@ production_environments: ["Production – orchard-web"]
 			autoMerge: false,
 			batchEdits: false,
 			inference: true,
+			accept: 'internal',
 			productionEnvironments: ['Production – orchard-web']
 		});
+	});
+
+	it('reads accept: none, internal and all, and falls back on a bad value (PM72)', () => {
+		expect(parseConfig('accept: none\n', repo).config.accept).toBe('none');
+		expect(parseConfig('accept: internal\n', repo).config.accept).toBe('internal');
+		expect(parseConfig('accept: all\n', repo).config.accept).toBe('all');
+		expect(parseConfig('', repo).config.accept).toBe('none');
+		const bad = parseConfig('accept: sometimes\n', repo);
+		expect(bad.config.accept).toBe('none');
+		expect(bad.warnings).toEqual([
+			"accept should be 'none', 'internal' or 'all'; using the default"
+		]);
 	});
 
 	it('reads inference: false, the opt-out from model-inferred statuses (PM3)', () => {

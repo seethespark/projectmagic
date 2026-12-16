@@ -25,8 +25,11 @@ Keep to these conventions so it reads them correctly:
   Status is one of `todo`, `in progress`, `blocked`, `in review`, `built` (merged, waiting on a
   human acceptance check) or `done`. Use `**Waiting:**` to say what a blocked or built item
   waits on, and `**Plan:**` for the `PROGRESS.md` tasks that build it. `Type` (`feature` or
-  `bug`) and `Epic` are accepted too. **Keep the meta line current** whenever the prose about
-  the item's state changes.
+  `bug`), `Epic` and `Change` are accepted too. `**Change:**` says what kind of change the item
+  is: `customer` (customers will notice it), `reviewed` (internal, but a person approves the pull
+  request) or `routine` (any other internal change); a missing or unknown value counts as
+  `customer`, so a mistake never skips a person's check. **Keep the meta line current** whenever
+  the prose about the item's state changes.
 - **`**For:**` says who an item is for**: `person`, `person.<github-login>`, `agent`,
   `agent.<maker>` or `agent.<maker>.<family>`. You are `agent.<maker>.<family>`, worked out from
   your own model with no version: Claude Opus is `agent.claude.opus`. A path covers everything

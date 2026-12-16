@@ -16,7 +16,13 @@ import { declaredEpic, epicId, rollUp, type EpicDeclaration, type EpicRollup } f
 import type { Config } from './config.ts';
 import { mergeBugs } from './bugs.ts';
 import { link, type Dangling, type Edge } from './link.ts';
-import type { MetaEntry, Status } from './meta.ts';
+import {
+	isChangeKind,
+	normaliseChange,
+	type ChangeKind,
+	type MetaEntry,
+	type Status
+} from './meta.ts';
 import type { Group, Task } from './progress.ts';
 import { deriveStatus, type LinkedBranch, type LinkedPr, type StatusSource } from './status.ts';
 
@@ -141,6 +147,12 @@ export interface ItemView {
 	/** Where a bug was found and when it was raised, as written (PM2). */
 	found: string | null;
 	raised: string | null;
+	/** The item's kind of change (PM72): `customer`, `reviewed` or `routine`. A missing or
+	 * unknown `Change:` counts as `customer`, so a mistake never skips a person's check. */
+	change: ChangeKind;
+	/** What `Change:` says, as written; null when the item has no `Change:` key. An unknown
+	 * value is kept here and listed in the health panel. */
+	changeRaw: string | null;
 	/** `Comment:` and `Reply:` (PM32): a comment for the agents, and their reply for a person. */
 	comment: string | null;
 	reply: string | null;
@@ -219,6 +231,8 @@ export interface Health {
 	notes: string[];
 	/** Items whose `For:` doesn't start with person or agent (PM16). */
 	assignees: string[];
+	/** Items whose `Change:` isn't one of the known kinds; each counts as `customer` (PM72). */
+	changes: string[];
 	/** Items whose `Epic:` isn't an epic id (PM1). */
 	epics: string[];
 }
@@ -399,6 +413,8 @@ export function assembleState(raw: StateInput): ProjectState {
 			type: it.meta?.type?.trim().toLowerCase() || (it.file ? 'bug' : null),
 			found: it.meta?.found || null,
 			raised: it.meta?.raised || null,
+			change: normaliseChange(it.meta?.change),
+			changeRaw: it.meta?.change ?? null,
 			comment: metaValue(it.meta, 'comment'),
 			reply: metaValue(it.meta, 'reply'),
 			section: it.section,
@@ -584,7 +600,14 @@ export function assembleState(raw: StateInput): ProjectState {
 			assignees: views.flatMap((v) => {
 				const problem = v.assignee ? assigneeProblem(v.assignee) : null;
 				return problem ? [`${v.id}: For ${v.assignee} ${problem}`] : [];
-			})
+			}),
+			changes: views.flatMap((v) =>
+				v.changeRaw != null && !isChangeKind(v.changeRaw)
+					? [
+							`${v.id}: Change ${v.changeRaw ? `“${v.changeRaw}”` : '(empty)'} isn't customer, reviewed or routine; counted as customer`
+						]
+					: []
+			)
 		},
 		lastCommit: latest
 			? { branch: latest.name, at: latest.committedAt, message: latest.message }

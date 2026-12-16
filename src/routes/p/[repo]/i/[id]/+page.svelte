@@ -148,6 +148,14 @@
 					{#if it.found}Found in {it.found}.{/if}
 					{#if it.raised}Raised {it.raised}.{/if}
 				</p>{/if}
+			<p class="muted small">
+				Change: {it.change}{#if it.changeAssumed}
+					(assumed{#if it.changeRaw}
+						— written as “{it.changeRaw}”{/if}, counted as customer){/if}.
+				{#if it.change === 'customer'}Customers will notice it.{/if}
+				{#if it.change === 'reviewed'}Internal, but a person approves the pull request.{/if}
+				{#if it.change === 'routine'}Internal; no person's check needed.{/if}
+			</p>
 			{#if data.failed}<p class="error small" role="alert">
 					Your {data.failed.op} of {data.item.id}
 					{ago(data.failed.at)} didn’t save: {data.failed.error}
