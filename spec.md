@@ -615,8 +615,12 @@ set up. `scripts/sync.ts` (§12) never sets up repositories.
   only when something waits, then `digest_sent_on` set to today. It answers `{ok: true, result:
   {"<owner>/<repo>": "ran" | "queued" | "deferred"}, digests: {sent, failed}}`. Each later step
   catches its own failure, so one doesn't stop the rest.
-- **A Refresh button** on every project page (`POST /p/{repo}/sync`) syncs now and returns to the
-  page it was pressed on (the `Referer`'s path, if it is this site), else `/`.
+- **A Refresh button** on every project page (`POST /p/{repo}/sync`) syncs now. It and the
+  project header's other buttons (*Merge*, *Save now*, *Discard*, *Batch edits*) are sent from the
+  page (`lib/in-place.ts`, asking for JSON), which then reloads its data where it is: the person may
+  have opened another page, set filters or be typing by the time the answer comes (BUG4). Without
+  JavaScript they post and redirect: Refresh to the page it was pressed on (the `Referer`'s path and
+  query, if it is this site), else `/`.
 
 **The project list sync** (`syncInstallations`) lists the App's installations (`GET
 /app/installations`, as the App's JWT) and records each (§17.3; listing it clears `removed_at`). For

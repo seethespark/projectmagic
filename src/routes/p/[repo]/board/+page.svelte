@@ -4,6 +4,7 @@
 	import AssigneeFilter from '#lib/components/AssigneeFilter.svelte';
 	import EpicFilter from '#lib/components/EpicFilter.svelte';
 	import FilterBar from '#lib/components/FilterBar.svelte';
+	import { shownUrl } from '#lib/address.ts';
 	import { assigneeFilter, assigneeMatches } from '#lib/core/assignee.ts';
 	import StatusPill from '#lib/components/StatusPill.svelte';
 	import { ago } from '#lib/format.ts';
@@ -21,7 +22,7 @@
 		if (key === 'for') assignee = value;
 		else if (key === 'type') type = value;
 		else epic = value;
-		const u = new URL(page.url.href);
+		const u = shownUrl(page);
 		if (value) u.searchParams.set(key, value);
 		else u.searchParams.delete(key);
 		goto(u.href, { replace: true, shallow: true });

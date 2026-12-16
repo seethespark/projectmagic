@@ -43,8 +43,10 @@
 	// first @mention sets it as you type; choosing another afterwards keeps the choice.
 	let forValue = $state('');
 	let lastMention: string | null = null;
+	// Compared as text, so a background reload with the same answer keeps what was chosen (BUG4).
+	const startFor = $derived(`${page.params.id} ${data.item?.commentFor ?? ''}`);
 	$effect.pre(() => {
-		forValue = data.item?.commentFor ?? '';
+		forValue = startFor.slice(startFor.indexOf(' ') + 1);
 		lastMention = null;
 	});
 	const mention = $derived(data.item ? firstMention(comment, data.item.logins) : null);
