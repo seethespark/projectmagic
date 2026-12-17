@@ -138,7 +138,7 @@
 				</select>
 			</label>
 			<label
-				>Job
+				>Area
 				<select value={job} onchange={(e) => filter('job', e.currentTarget.value)}>
 					<option value="">all</option>
 					{#each data.jobs as j (j)}<option value={j}>{j}</option>{/each}

@@ -130,6 +130,9 @@ export async function syncNow(
 			.then((n) => n && forgetState(projectId))
 			.catch((e) => failed('inference', { projectId }, e))
 	);
+	// Items the project's rules accept by themselves (PM68). Loaded here because it writes through
+	// edits.ts, which waits on this module's syncs.
+	if (ok) waitUntil(import('./accept.ts').then((m) => m.acceptByRule(projectId)));
 	return ok ? 'ran' : 'failed';
 }
 

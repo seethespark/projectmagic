@@ -138,7 +138,9 @@ new_id_prefix: BP                # default: none, inferred (§10.1); the prefix 
 auto_merge: true                 # default true; merge each edit's PR straight away (§10.2)
 batch_edits: true                # default true; hold edits and save them as one commit (§10.5)
 inference: true                  # default true; false opts out of model-inferred statuses and Ask (§13)
-accept: none                     # default none; which built items may be accepted without a further person's check (PM68): none, internal (routine, and reviewed once its PR is approved) or all
+accept: none                     # default none; which built items the acceptance rules cover (§10.1a): none, internal or all
+accept_approval: review          # default review; what approves a `reviewed` item: review (an approving review) or merge (a person's merge counts too)
+accept_auto: false               # default false; whether covered items are accepted without anyone pressing a button
 production_environments:         # default: ["Production*"], GitHub deployment environments (§16.6)
   - "Production – orchard-web"
 ```
@@ -155,7 +157,7 @@ production_environments:         # default: ["Production*"], GitHub deployment e
   a path or `null`; `docs`, `docs_exclude`, `production_environments` lists of non-blank strings;
   `active_branch_days` and `stall_hours` whole numbers above 0; `bug_prefix` one to four capital letters
   (`^[A-Z]{1,4}$`); `new_id_prefix` the same, or `null`; `auto_merge`, `batch_edits`, `inference`
-  booleans; `accept` one of `none`, `internal`, `all`. A `backlog` value replaces the candidate
+  booleans; `accept` one of `none`, `internal`, `all`; `accept_approval` `review` or `merge`; `accept_auto` a boolean. A `backlog` value replaces the candidate
   list with that one path.
 
 The warnings are cached with the parse and shown on the project's health panel. A config cached
@@ -216,7 +218,7 @@ The prose, exactly as today …
   | ---------- | -------------------------------------------------------------- | ------------------- |
   | `Status`   | `todo` · `in progress` · `blocked` · `in review` · `built` · `done` | the card's column |
   | `Size`     | `S` · `M` · `L` · ranges like `S–M`                            | shown; weights (§16) |
-  | `Job`      | free text; overrides the heading tag                          | shown, filterable   |
+  | `Job`      | free text; overrides the heading tag; shown as *Area* (PM22) | shown, filterable   |
   | `Branch`   | branch names, in backticks, comma-separated                    | links (§6)          |
   | `Plan`     | `PROGRESS.md` task numbers, comma-separated                    | links (§6)          |
   | `Waiting`  | free text: who or what it waits on                             | shown with blocked and built |
@@ -249,7 +251,8 @@ The prose, exactly as today …
   billing or migrations) or `routine` (any other internal change). The value is kept as written and
   shown on the item page; **a missing or unknown value counts as `customer`**, so a mistake never
   skips a person's check, the item page says when the value is assumed, and an unknown value is
-  listed in the health panel. Reading the key changes nothing yet: no status is worked out from it.
+  listed in the health panel. No status is worked out from it; the acceptance
+  rules (§10.1a) are what read it.
 
   Unknown keys are kept and shown as-is. **A missing meta line is not an error.** The item is
   `todo` unless a branch or PR says otherwise, and the item is flagged `no-meta` (`<id> has no meta
@@ -668,7 +671,7 @@ project         id, github_repo_id unique, owner, repo, installation_id, tenant_
                 hidden, pinned, over_limit, config_json, last_sync_at, last_error,
                 sync_started_at, sync_again, last_webhook_at,
                 edit_state pending|edits-not-merged|needs-merge-by-hand, edit_detail, edit_pr,
-                uninstalled_at, initialised_at;  unique (owner, repo)
+                uninstalled_at, initialised_at, accept_claimed_at;  unique (owner, repo)
 membership      (user_id, project_id) pk, role none|viewer|editor|maintainer, source manual|github,
                 synced_at, granted_by, granted_at
 ref             (project_id, name) pk, head_oid, committed_at, ahead, behind, active,
@@ -679,7 +682,7 @@ done_item       (project_id, item_id) pk, title, last_body, removed_oid, removed
 history_cursor  project_id pk, last_commit_oid, present_json {id: {title, text, status}}
 doc_blob        oid pk, text
 blob_text       oid pk, text, fetched_at                       -- backlog texts for replaying batches
-edit_log        id, project_id, user_id null, item_id, op, base_oid, commit_oid, pr_number, at, error
+edit_log        id, project_id, user_id null, item_id, op, base_oid, commit_oid, pr_number, at, error, rule null
                 index (project_id, at desc)
 webhook_delivery delivery_id pk, project_id null, event, received_at
 item_inference  (project_id, item_id) pk, source, status, waiting, model, created_at
@@ -764,7 +767,8 @@ installations, audit log, `project.tenant_id` and `over_limit`, `membership.sour
 `016_observability` (`error_group`, `app_error`, `job_run`, `cron_run`, `github_budget`,
 `ops_alert`, `project.failing_since` and `fail_count`, `webhook_delivery.outcome`, `detail` and `ms`,
 `installation.token_error`, `app_user.refresh_error`, `tenant_setting.digest_last_error` and
-`digest_failed_at`, §22).
+`digest_failed_at`, §22); `017_acceptance`
+(`edit_log.rule` and `project.accept_claimed_at`, §10.1a).
 
 ## 9. The views
 
@@ -801,7 +805,7 @@ of the page, and the clicked sidebar link is marked busy (`aria-busy`) until the
 brand and the views (Activity hidden) in a row, then a project picker select ("Projects…", going to
 `/`, and each project) at half width with the user menu to its right, then the page. The project list is replaced
 by the select. Inside a project, the head is compact (no repository crumb, a 24 px name, a one-line
-sync), the batch bar is hidden unless edits are unsaved and the batch toggle always, the tab bar
+sync), the batch bar is hidden unless edits are unsaved, the tab bar
 becomes a narrow view select that shares a row with *Filters* and the add buttons (shortened to
 "+ item" and "+ bug"), the "in the file's order" and drag hints are hidden, and filters fold behind
 a *Filters (n)* button.
@@ -814,16 +818,10 @@ teal, done green. Light and dark follow `prefers-color-scheme`.
 
 ### The home page (`/`, signed out)
 
-A page explaining Project Magic (PM12), with its own header (brand; *Set it up* and *GitHub* links to
-the repository; *Sign in*). Title "Project Magic: see every project your agents are building". A hero:
-"See every project your agents are building, without asking each one.", a lede, *Run it for your
-projects* and *How it works*, and a sample overview card built from made-up data (Orchard). Three
-reasons ("One place for every project", "What is waiting on you", "The files stay the record"), *How
-it works* in three steps (the conventions, with a sample heading and meta line; a GitHub App reads
-the repositories; you read, and edit when you need to), *Run it for your projects* (a GitHub account,
-Postgres, a SvelteKit host; three steps; a link to the README's setup guide), *Add a repository*
-(connect on Tenant → Installations, the set-up PR of §7.3a, then add items), and a footer. The full
-text is Appendix F.
+A short page for a first-time visitor (PM12, PM58, PM75): why the backlog belongs with the code, what
+Project Magic adds, and how to start. Its picture is a screenshot of the demo, which it opens;
+`make screenshots` retakes it (`scripts/screenshots.ts`, light and dark, desktop and phone) and should be
+run after a change to how a project looks. The text is in Appendix F.
 
 ### The demo (`/demo`, anyone)
 
@@ -896,13 +894,13 @@ Branches (active branches, main included). Board, Plan, Delivery and Docs have n
   another status, *bug*, job, `For:`, epic, size), and the source line, with "waiting on …", "no meta
   line" and the inferred status (§13) after it, all joined by ` · ` (the source "the backlog" itself is left out — it is the usual answer and says nothing, PM77; a row with nothing else to say has no empty line). Above the list, "In the file’s
   order, which is its priority." Filters: **Status** (`all`, or each in the order of Appendix D),
-  **Job** (`all`, or each job in use, sorted), **Show done** (a tick-box with the count of done items
+  **Area** (`all`, or each area in use, sorted; the `Job` key and heading tag, PM22), **Show done** (a tick-box with the count of done items
   on main; done items are hidden unless asked for, or a status is chosen, which disables the box,
   PM26), **Type** (`all`, or each type in use; shown when any item has one), **Epic** (`any`, or each
   epic as `<id> <title>`; shown when any exist), and **For** (`anyone`, `mine` when signed in, then
   `people`, `agents` and each other value in use, sorted). Each is mirrored in the URL (`status`,
   `job`, `done=1`, `type`, `epic`, `for`, by a shallow replace) so a filtered list can be shared.
-  While a Status, Job, Type, Epic or For filter is set, notes and the preamble are hidden. A section
+  While a Status, Area, Type, Epic or For filter is set, notes and the preamble are hidden. A section
   is shown only when it has a row to show, unless nothing is filtered *and* done items are shown: so
   by default a section with only done items, only notes, or nothing is hidden. *Add item* and *Add
   bug* for editors (`/new` and `/new?bug=1`). A **Health** panel (collapsed, `#health`, shown when
@@ -1034,18 +1032,20 @@ project and the item, linking to both. With nothing: "Nothing in the last 14 day
 ### 10.1 Operations
 
 - **Edit an item** (`/p/{repo}/i/{id}/edit`): title, meta as fields and body as markdown (with a
-  *Write* / *Preview* switch). The fields: **Id**, **Title**, **Status** (the six), **Job**
-  (suggesting the jobs in use), **Size** (suggesting S, S–M, M, M–L, L), **For** (suggesting
+  *Write* / *Preview* switch). The fields: **Id**, **Title**, **Status** (the six), **Type** (feature, bug or chore), **Area**
+  (suggesting the areas in use; "The part of the product this belongs to, such as MONEY. It is shown
+  after the title."), **Size** (suggesting S, S–M, M, M–L, L), **For** (suggesting
   `person`, `agent` and the values in use; "person.<login> or agent.claude… Empty is anyone's."),
   **Epic** (suggesting declared epics; "Pick an epic, or type a new name to start one. Empty is
   none."), **★ On the cut line**, **Waiting on** (shown for blocked and
-  built, or when it has a value), **Plan tasks** (suggesting current tasks) and **Branch**. The form
-  is read with values trimmed, the title's and waiting reason's whitespace collapsed, the job
-  upper-cased, the epic's whitespace collapsed, `For:` without spaces, and CRLF in the body made LF. It is refused with a message when
-  the title is empty ("A title is needed.") or more than one line, the job isn't one capitalised
-  word, `For:` is bad, the epic is a bad name (below), a plan task isn't a task number, or a changed
+  built, or when it has a value), **Plan tasks** (suggesting current tasks; "Which tasks in the plan build this, such as 3.4"; hidden
+  when the project has no plan) and **Branch** (named `<type>/<id>-<slug>`). The form
+  is read with values trimmed, the title's and waiting reason's whitespace collapsed, the area
+  upper-cased, the type collapsed to a single word, the epic's whitespace collapsed, `For:` without spaces, and CRLF in the body made LF. It is refused with a message when
+  the title is empty ("A title is needed.") or more than one line, the area isn't one capitalised
+  word, the type isn't a single word, `For:` is bad, the epic is a bad name (below), a plan task isn't a task number, or a changed
   id is taken. The messages: "A title is needed.", "The title is one line of text." (also for a
-  title starting `###`), "A job is one word in capitals, such as PRO.", "For <the §5.1 problem>.",
+  title starting `###`), "An area is one word in capitals, such as MONEY.", "Type is a single word, such as bug or chore.", "For <the §5.1 problem>.",
   "Plan tasks are numbers such as 46 or 5.8, separated by commas.", "An epic's name is at most 80
   characters.", "An epic is an id such as EP3, or a name in plain text.", and §10.1's id messages.
   **The Epic field** takes an epic id (`EP3`, any case), or a name: the name of an
@@ -1134,6 +1134,46 @@ project and the item, linking to both. With nothing: "Nothing in the last 14 day
 The backlog's commit messages are `Backlog: <op> <ID> <title>` (`Backlog: edit NW9 DXF export`,
 `Backlog: add …`, `Backlog: move …`, `Backlog: remove …`). Plan status cells and documents are
 edited too (§13, PM6), in the same way: a commit on the `projectmagic` branch, merged at once.
+
+### 10.1a Acceptance rules
+
+`accept` in `.projectmagic.yml`, read from main only, says which `built` items can be accepted without
+checking each one (PM68): `none` (the default), `internal` or `all`. `src/lib/core/accept.ts` decides,
+and gives a reason whenever an item waits. Anything unknown waits.
+
+**Covered** means all of these:
+
+- Main's own meta line says `built` (§7.2 rule 4).
+- It has no unsaved edit, unread agent's reply (`Reply:`) or unread comment (`Comment:`).
+- `Waiting:` is empty or only the routine check: "check", "acceptance", "review", "look", "approval" or
+  "sign-off", alone or as "a …", "the …", "your …", "a person's …" (or human's, owner's or founder's) or "Sam's …", where
+  Sam starts the login of a tenant member or a name used in `For: person.…`. Anything more ("Sam's check
+  on a phone", "the lawyer's review") is something specific and waits, under `all` too.
+- Under `internal`, its `Change:` is `routine`; or it is `reviewed` and **every** stored merged PR naming
+  it was approved. `customer`, or no `Change:`, waits.
+
+**Approval** is GitHub's latest opinionated reviews by people who can write to the repository: at least
+one approves and none still asks for changes. Apps don't count. With `accept_approval: merge`, a PR merged
+by a person counts too; this is weaker, since an agent using that person's account could merge. The
+delivery sync keeps the approvers and who merged on the PR's event (§16.6), for PRs merged in the last
+30 days. A PR whose reviews haven't been read isn't approved. Each sync
+reads again the reviews of unapproved PRs that a built `reviewed` item needs, so approving after the merge
+works.
+
+**In bulk** (`/p/{repo}/accept`, editors): the covered items with their evidence, ticked except where CI
+failed, then the ones still waiting and why. *Accept n items* judges them again and writes one commit
+per backlog file, as the person. An item that changed since the page loaded is left alone. The
+overview card links to it: "Accept n items together".
+
+**Automatically**, with `accept_auto: true`: after a sync, the covered items whose newest merged PR passed
+CI, written as the App because no person is acting. Not while an edits PR is open, not twice in a day for
+one item (so one sent back isn't taken again at once), and not within an hour of a failure. One run at a
+time (`project.accept_claimed_at`). It needs migration 017.
+
+**The record**: each acceptance, by button or rule, is an `edit_log` row with `op` `accept`, the person
+(null when automatic) and the `rule`. The item page says who or which rule accepted it. Delivery's *Time
+to restore* names the rule behind a production bug when its fix, or the text of an item the fix names,
+names an item a rule had accepted before that; so does the bug's own page.
 
 ### 10.2 Every edit goes to the `projectmagic` branch
 
@@ -1295,8 +1335,8 @@ Until that is set, §16 doesn't count deploys whose commit is a Project Magic ed
 Every edit is a commit, a PR and a squash merge, which takes seconds and puts one commit on main
 per click. For a run of small changes, such as setting several statuses or tidying the order, a
 project can use **batch edits**. They are on by default: a project opts out with
-`batch_edits: false`, and each person can turn them off for themselves (*Batch edits: on/off* in the
-batch bar, `POST /settings/batch`, stored in `user_pref.batch_edits`, default on). Until migration
+`batch_edits: false`, and each person can turn them off for themselves (the *Batch edits* switch
+on `/settings`, `POST /settings/batch`, stored in `user_pref.batch_edits`, default on; PM76). Until migration
 005 has run, edits are saved at once as before.
 
 - **What is held.** An item edit (add, edit, status, move, remove) by a person whose edits are
@@ -1313,8 +1353,8 @@ batch bar, `POST /settings/batch`, stored in `user_pref.batch_edits`, default on
   (migration 006, a cache), else GitHub. A replay continues from the last one when the earlier edits
   are the same. An edit that no longer applies is left out of the view and reported when the batch is
   saved.
-- **The batch bar**, above the tabs for editors: "<n> unsaved edits, saved together after a quiet
-  minute." (or ", saving now…") with **Save now**, or "Batch edits are available."; then each pending
+- **The batch bar**, above the tabs for editors, only while there are unsaved edits (PM76): "<n>
+  unsaved edits, saved together after a quiet minute." (or ", saving now…") with **Save now**; then each pending
   edit in a few words (`add NW12 <title>`, `edit NW9 (status built, title, text, details)`, `move NW9`,
   `remove NW9`) with its author and **Discard**, and, for a conflicted one, "— not saved: <why>.". A
   pending edit can't be discarded while a save holds it ("That edit is being saved right now, so it
@@ -2579,7 +2619,8 @@ every key:      DOCS/spec.md (section 4)` / `#   Backlog and branch rules: DOCS/
 / `#   Agents: the rules above are also in AGENTS.md and CLAUDE.md, under "Project Magic".` / `#`;
 then each default commented out in the order `name`, `backlog`, `progress`, `bugs`, `bug_prefix`,
 `epics`, `docs` (as a list), `main`, `active_branch_days`, `stall_hours`, `auto_merge`, `batch_edits`,
-`inference`, `accept`;
+`inference`, `accept`,
+`accept_approval`, `accept_auto`;
 a blank line; `# The prefix suggested for a new item, such as PM12. Change it, or remove the line to
 take` / `# the prefix from the ids already in the backlog.`; and `new_id_prefix: <P>`.
 
@@ -2685,33 +2726,26 @@ Newsreader optical sizes 6–72 at 400/500 and italic 400.
 
 ## Appendix F. The home page's text (§9)
 
-`src/lib/components/Landing.svelte` holds the text; this is its argument, rewritten for PM58 on
-2026-10-26. **The difference from a tracker is the point**: the backlog, the plan and the docs live in
-the repository, versioned and branched with the code, and Project Magic reads every branch's copy.
+`src/lib/components/Landing.svelte` holds the text; this is its argument, shortened for PM75 on
+2026-12-17. Its subject is why the backlog belongs beside the code; what a tracker does is taken as known.
 
-- **Header:** brand; *Demo* (`/demo`), *Self-host* (`#self-host`) and *Sign in* (`/signin`). The hero has
-  the sign-in button and *See a demo project*.
-- **Hero:** "Your backlog belongs next to your code. Project Magic reads every version of it." The lede
-  says the truth about the product is versioned, branched, reviewed and merged like the code, and
-  that Project Magic reads every branch's copy, reports, and guides people and agents to delivery.
-  The button follows the sign-up mode (§17, tenants §8.1): *Start with GitHub* (open), *Request
-  access with GitHub* (approval), *Sign in with GitHub* (closed), each with a line under it. The
-  sample card is unchanged (made-up data, *Orchard*).
-- **Why the backlog lives in the repository** (`#why`): a spreadsheet or Jira holds one copy kept
-  elsewhere, which drifts. Three reasons: *Versioned with the code*, *Branched with the code*, *Where
-  the agents already work*. Then the catch: the truth is spread across repositories and branches,
-  and Project Magic reads it all.
-- **What Project Magic sees** (`#sees`): *Into every branch* (§7.1, §7.2 rule 3, unlinked branches),
-  *Where the versions disagree* (§7.2 disagreements and drift), *What shipped, from git* (§7.3,
-  cross-repository epics and references).
-- **It reports** (overview, *Waiting on you* with evidence and the Slack digest, delivery, Ask,
-  search, activity) and **It guides people and agents** (conventions written into `AGENTS.md` and
-  `CLAUDE.md`, comments to agents, *Ask the agent*, edits as commits made as you).
-- **For a team, not just you**: joining by GitHub access, roles from GitHub permissions, invitations,
-  several organisations, the switcher.
-- **How it works** (`#how`): *Connect GitHub*, *Your agents keep to a few conventions* (with the
-  sample item), *You read, and decide*.
-- **What it reads, writes and keeps** (`#trust`): reads, writes, keeps, AI and its opt-outs.
-- **Pricing**: the intent to charge for larger hosted teams, with more people and projects.
-- **Or run your own copy** (`#self-host`): *Read the setup guide* and *Source on GitHub*.
+- **Header:** brand; *Demo* (`/demo`), *Self-host* (`#self-host`) and *Sign in* (`/signin`).
+- **Hero:** "One version of the truth, for software products", then the claim: the backlog belongs in the
+  repository, with the code. The first button follows the sign-up mode (§17, tenants §8.1): *Start with
+  GitHub* (open), *Request access with GitHub* (approval), *Sign in with GitHub* (closed), each with a line
+  under it; the second is *See a demo project*. Beside it, the demo's
+  overview card.
+- **A separate tracker is a second copy of the truth** (`#why`): the claim beside one commit of the demo's
+  AW12 that changes the code and `backlog.md` together; five moments (an agent starts, decides, is
+  reviewed, merges, a release breaks), each in a tracker and in the repository; why an MCP link to the
+  tracker doesn't solve it; then the founder's words.
+- **Project Magic is how you read it all** (`#how`): the truth is now spread over branches and
+  repositories, and Project Magic reads it; edits are commits as you; nothing is locked in. With a link
+  to the demo's `backlog.md`.
+- **Getting started** (`#start`): connect GitHub, the set-up pull request that merges itself (§7.3a),
+  let the agents work.
+- **What it reads, writes and keeps** (`#trust`): reads, writes, keeps, AI and its opt-outs. Where main
+  needs a review, an edit waits in its pull request; there is nothing to recommend until PM71.
+- **Pricing**, and **Or run your own copy** (`#self-host`).
 
+The section for the people who run it for a team is on `/about`.

@@ -1,4 +1,4 @@
-.PHONY: install dev test test-unit test-e2e check lint format build migrate sync
+.PHONY: install screenshots dev test test-unit test-e2e check lint format build migrate sync
 
 install: node_modules
 node_modules: package.json package-lock.json
@@ -27,6 +27,11 @@ format: install
 
 build: install
 	npm run build
+
+# Retakes the home page's screenshots from the demo, after a change to how a project looks.
+screenshots: install
+	npx playwright install chromium
+	node scripts/screenshots.ts
 
 # Applies migrations/*.sql to DATABASE_URL (from the environment or .env).
 migrate: install

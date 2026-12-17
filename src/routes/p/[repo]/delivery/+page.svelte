@@ -83,6 +83,12 @@
 					<span class="muted"
 						>{r.hours === null ? 'not deployed yet' : duration(r.hours)} · from {r.from}</span
 					>
+					{#each r.behind as a (a.itemId)}
+						<div class="muted small">
+							<a href="/p/{repo}/i/{encodeURIComponent(a.itemId)}"><code>{a.itemId}</code></a> was
+							accepted {a.by ? `by @${a.by} under` : 'by'} the rule “{a.rule}”
+						</div>
+					{/each}
 				</li>
 			{/each}
 		</ul>

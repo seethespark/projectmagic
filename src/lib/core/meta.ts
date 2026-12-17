@@ -10,6 +10,12 @@ export const TASK_ID = /^[0-9]+(\.[0-9]+)*[a-z]?$/;
 /** The kinds of change a `Change:` key names (PM72): customers notice `customer`, a person
  * approves a `reviewed` pull request, and `routine` is any other internal change. */
 export const CHANGE_KINDS = ['customer', 'reviewed', 'routine'] as const;
+
+/** The `Type:` values the item form offers (PM22); the default is `feature` (spec §5.1 accepts
+ * any word, the form offers these). */
+export const TYPES = ['feature', 'bug', 'chore'] as const;
+export type TypeValue = (typeof TYPES)[number];
+export const DEFAULT_TYPE: TypeValue = 'feature';
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 const changeLower = (raw: string | null | undefined) => raw?.trim().toLowerCase() ?? '';
@@ -174,6 +180,7 @@ export interface MetaFields {
 	branch?: string;
 	plan?: string[];
 	waiting?: string;
+	type?: string;
 	for?: string;
 	epic?: string;
 	comment?: string;
@@ -187,6 +194,7 @@ const FIELD_KEYS: [keyof MetaFields, string][] = [
 	['branch', 'Branch'],
 	['plan', 'Plan'],
 	['waiting', 'Waiting'],
+	['type', 'Type'],
 	['for', 'For'],
 	['epic', 'Epic'],
 	['comment', 'Comment'],

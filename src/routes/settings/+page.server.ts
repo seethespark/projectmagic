@@ -1,11 +1,13 @@
 import { removeMember, deleteAccount } from '#lib/server/members.ts';
 import { clearSession } from '#lib/server/session.ts';
 import { lastAdminProblem } from '#lib/server/users.ts';
+import { batchPref } from '#lib/server/batch.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ locals }) => ({
+export const load: PageServerLoad = async ({ locals }) => ({
 	login: locals.user!.githubLogin,
+	batchEdits: await batchPref(locals.user!.id),
 	tenants: locals.tenants.map((t) => ({ id: t.id, name: t.name, role: t.role, status: t.status }))
 });
 

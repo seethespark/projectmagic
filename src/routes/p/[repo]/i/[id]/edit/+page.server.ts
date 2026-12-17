@@ -26,6 +26,12 @@ async function context(locals: App.Locals, id: string) {
 	return { s, it };
 }
 
+/** Marks a built or in review item going to done as an acceptance, for the record (PM68). */
+const accepting = (it: { status: string }, status: string) =>
+	status === 'done' && (it.status === 'built' || it.status === 'in review')
+		? { accepted: true }
+		: {};
+
 export const load: PageServerLoad = async ({ locals, params }) => {
 	void params.repo; // a dependency, so moving between projects re-runs this load
 	const { s, it } = await context(locals, params.id);
@@ -35,6 +41,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		base: it.source,
 		assignees: assigneesInUse(s),
 		epics: epicChoices(epicsInUse(s), await neighbours(locals)),
+		hasPlan: !!s.plan,
 		jobs: [...new Set(s.items.map((i) => i.job).filter((j): j is string => !!j))].sort(),
 		tasks: (s.plan?.tasks ?? [])
 			.filter((t) => !t.superseded)
@@ -60,7 +67,12 @@ export const actions: Actions = {
 			return fail(400, { values: v, base, message: epic.message, reauth: false });
 		v.epic = epic.epic;
 
-		const op: Op = { op: 'edit', id: it.id, change: editChange(it, v) };
+		const op: Op = {
+			op: 'edit',
+			id: it.id,
+			change: editChange(it, v),
+			...accepting(it, v.status)
+		};
 		try {
 			const result = await edits.edit(locals.user!, locals.project!, op, base, it.file);
 			if (result.kind === 'conflict') {
@@ -141,7 +153,7 @@ export const actions: Actions = {
 			const result = await edits.edit(
 				locals.user!,
 				locals.project!,
-				{ op: 'edit', id: it.id, change },
+				{ op: 'edit', id: it.id, change, ...accepting(it, status) },
 				null,
 				it.file
 			);
@@ -218,7 +230,12 @@ export const actions: Actions = {
 		const { it } = await context(locals, params.id);
 		const op: Op =
 			mode === 'done'
-				? { op: 'edit', id: it.id, change: { meta: updateMeta(it.meta ?? [], { status: 'done' }) } }
+				? {
+						op: 'edit',
+						id: it.id,
+						change: { meta: updateMeta(it.meta ?? [], { status: 'done' }) },
+						...accepting(it, 'done')
+					}
 				: { op: 'remove', id: it.id };
 		try {
 			const result = await edits.edit(locals.user!, locals.project!, op, null, it.file);

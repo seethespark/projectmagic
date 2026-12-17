@@ -1,6 +1,6 @@
 import { bugsPosition } from '#lib/core/bugs.ts';
 import { checkId, suggestId, type Op, type Position } from '#lib/core/splice.ts';
-import { updateMeta } from '#lib/core/meta.ts';
+import { DEFAULT_TYPE, updateMeta } from '#lib/core/meta.ts';
 import { asMessage, respond } from '#lib/server/edit-actions.ts';
 import { edits } from '#lib/server/edits.ts';
 import { settleEpic } from '#lib/server/epic-field.ts';
@@ -26,6 +26,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		size: '',
 		status: 'todo',
 		waiting: '',
+		type: bugs ? 'bug' : DEFAULT_TYPE,
 		plan: '',
 		branch: '',
 		assignee: '',
@@ -49,6 +50,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		sections: hasSection ? listed : [{ index: -1, title: 'Backlog' }, ...listed],
 		assignees: assigneesInUse(s),
 		epics: epicChoices(epicsInUse(s), await neighbours(locals)),
+		hasPlan: !!s.plan,
 		jobs: [...new Set(s.items.map((i) => i.job).filter((j): j is string => !!j))].sort(),
 		tasks: (s.plan?.tasks ?? [])
 			.filter((t) => !t.superseded && !s.items.some((i) => i.id === t.number))
@@ -65,7 +67,6 @@ export const actions: Actions = {
 		const s = await loadProjectState(locals.project!.id, {
 			pending: await edits.batching(locals.user!, locals.project!)
 		});
-		const bug = form.get('bug') === '1';
 		const bad = problems(v) ?? checkId(v.id, s.usedIds);
 		if (bad) return fail(400, { values: v, message: bad, reauth: false });
 		// A name in the Epic field starts a new epic (PM1): declare it, then use its id.
@@ -91,11 +92,13 @@ export const actions: Actions = {
 						branch: v.branch,
 						plan: v.plan ? v.plan.split(',') : [],
 						waiting: v.waiting,
+						// The bugs file needs no Type: its items are bugs already (PM2); elsewhere
+						// only a non-default type is written.
+						// The bugs file implies 'bug', so only a different choice is written.
+						...(v.type === (file ? 'bug' : DEFAULT_TYPE) ? {} : { type: v.type }),
 						for: v.assignee,
 						epic: epic.epic
-					}),
-					// In the bugs file an item is a bug already; elsewhere it says so (PM2).
-					...(bug && !file ? [{ key: 'Type', value: 'bug' }] : [])
+					})
 				],
 				body: v.body
 			},
