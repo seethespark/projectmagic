@@ -43,6 +43,8 @@ export type Op =
 			op: 'comment';
 			id: string;
 			by: string;
+			/** `by` is the name of someone with no GitHub account, not a login (PM70). */
+			named?: boolean;
 			date: string;
 			text: string;
 			/** Who the item is for after the comment (PM45); undefined leaves `For:` alone, '' removes it. */
@@ -108,7 +110,7 @@ export const COMMENTS_HEADING = '#### Comments';
  * or section, a rule or setext underline would end it or make a heading, an HTML block can run
  * on, and an unclosed code fence would swallow the rest of the file. Code inside a fence is kept.
  */
-export function commentBlock(by: string, date: string, text: string): string {
+export function commentBlock(by: string, date: string, text: string, named = false): string {
 	const out: string[] = [];
 	let fence: { char: string; len: number } | null = null;
 	for (const l of text.replace(/\r\n?/g, '\n').trim().split('\n')) {
@@ -126,7 +128,8 @@ export function commentBlock(by: string, date: string, text: string): string {
 	if (fence) out.push(fence.char.repeat(fence.len));
 	// A fence can't open on the signature's line, so one that starts the text goes below it.
 	const sep = /^ {0,3}(`{3,}|~{3,})/.test(out[0]) ? '\n' : ' ';
-	return `**@${by}, ${date}:**${sep}${out.join('\n')}`;
+	const who = named ? `${by} (no GitHub account)` : `@${by}`;
+	return `**${who}, ${date}:**${sep}${out.join('\n')}`;
 }
 
 /**
@@ -137,7 +140,7 @@ export function commentBlock(by: string, date: string, text: string): string {
 function commentItem(
 	text: string,
 	it: Item,
-	op: { by: string; date: string; text: string; assignee?: string }
+	op: { by: string; named?: boolean; date: string; text: string; assignee?: string }
 ) {
 	const entries = it.meta?.entries ?? [{ key: 'Status', value: 'todo' }];
 	const reopen = ['in review', 'built', 'done'].includes(it.meta?.status ?? '');
@@ -148,7 +151,7 @@ function commentItem(
 		...(op.assignee !== undefined ? { for: op.assignee } : {})
 	});
 	const has = new RegExp(`^${COMMENTS_HEADING}\\s*$`, 'm').test(it.body);
-	const block = commentBlock(op.by, op.date, op.text);
+	const block = commentBlock(op.by, op.date, op.text, op.named);
 	const body = [it.body, has ? '' : COMMENTS_HEADING, block].filter(Boolean).join('\n\n');
 	return editItem(text, it, { meta, body });
 }

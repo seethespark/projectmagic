@@ -45,6 +45,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			repo: projects[i].param,
 			base: `/p/${projects[i].param}`,
 			canEdit: can(locals.user, 'edit', accessCtx(locals, projects[i])),
+			canAccept: can(locals.user, 'accept', accessCtx(locals, projects[i])),
 			delivery: lines[i],
 			acceptable: covered[i]
 		}))

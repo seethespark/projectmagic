@@ -90,8 +90,10 @@
 		/>{/key}
 	<div class="foot">
 		<p class="muted small">
-			Commits to <code>{page.data.project.main}</code> through the <code>projectmagic</code> branch, as
-			you; its pull request is merged straight away.
+			Commits to <code>{page.data.project.main}</code> through the <code>projectmagic</code> branch, {page
+				.data.project.canEditFiles
+				? 'as you'
+				: 'with your name'}; its pull request is merged straight away.
 		</p>
 		<button class="button primary" disabled={!!busy} aria-busy={busy === 'save'}
 			>{busy === 'save' ? 'Saving…' : conflict ? 'Save mine' : 'Save'}</button
@@ -123,10 +125,12 @@
 		{#if !removing}
 			<button type="button" class="button" onclick={() => (removing = true)}>Remove {id}…</button>
 		{:else}
+			{#if page.data.project.canAccept}<label
+					><input type="radio" name="mode" value="done" checked /> Mark it done; the agents prune it later</label
+				>{/if}
 			<label
-				><input type="radio" name="mode" value="done" checked /> Mark it done; the agents prune it later</label
-			>
-			<label><input type="radio" name="mode" value="delete" /> Delete it from the backlog now</label
+				><input type="radio" name="mode" value="delete" checked={!page.data.project.canAccept} /> Delete
+				it from the backlog now</label
 			>
 			<label><input type="checkbox" name="confirm" value="yes" required /> I mean it</label>
 			<button class="button" disabled={!!busy} aria-busy={busy === 'remove'}

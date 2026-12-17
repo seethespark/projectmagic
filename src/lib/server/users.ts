@@ -53,11 +53,14 @@ export async function sessionUser(
 	id: string
 ): Promise<{ user: SessionUser; memberships: Membership[] } | null> {
 	const [r] = await db()<
-		(UserRow & { memberships: { project_id: string; role: Membership['role'] }[] })[]
+		(UserRow & {
+			memberships: { project_id: string; role: Membership['role']; may_accept: string | null }[];
+		})[]
 	>`
 		select u.id, u.github_id, u.github_login, u.name, u.platform_role, u.disabled_at,
 			to_jsonb(u)->>'login_email' as login_email,
-			coalesce(json_agg(json_build_object('project_id', m.project_id, 'role', m.role))
+			coalesce(json_agg(json_build_object('project_id', m.project_id, 'role', m.role,
+				'may_accept', to_jsonb(m)->>'may_accept'))
 				filter (where m.project_id is not null), '[]') as memberships
 		from app_user u left join membership m on m.user_id = u.id
 		where u.id = ${id} group by u.id`;
@@ -67,15 +70,22 @@ export async function sessionUser(
 		memberships: r.memberships.map((m) => ({
 			userId: String(r.id),
 			projectId: String(m.project_id),
-			role: m.role
+			role: m.role,
+			mayAccept: m.may_accept === 'true'
 		}))
 	};
 }
 
 export async function membershipsOf(userId: string): Promise<Membership[]> {
-	const rows = await db()<{ project_id: string; role: Membership['role'] }[]>`
-		select project_id, role from membership where user_id = ${userId}`;
-	return rows.map((r) => ({ userId, projectId: String(r.project_id), role: r.role }));
+	const rows = await db()<
+		{ project_id: string; role: Membership['role']; may_accept: string | null }[]
+	>`select project_id, role, to_jsonb(membership)->>'may_accept' as may_accept from membership where user_id = ${userId}`;
+	return rows.map((r) => ({
+		userId,
+		projectId: String(r.project_id),
+		role: r.role,
+		mayAccept: r.may_accept === 'true'
+	}));
 }
 
 export type SignInResult =

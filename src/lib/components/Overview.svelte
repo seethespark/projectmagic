@@ -19,6 +19,7 @@
 			cards: (Summary & {
 				base: string;
 				canEdit: boolean;
+				canAccept: boolean;
 				delivery: ReturnType<typeof cardLine> | null;
 				/** Built items the project's accept setting covers (PM68). */
 				acceptable?: number;
@@ -168,13 +169,13 @@
 				</p>
 			{/if}
 
-			{#if c.waiting.length || (c.canEdit && c.acceptable)}
+			{#if c.waiting.length || (c.canAccept && c.acceptable)}
 				<div class="block">
 					<div class="waiting-head">
 						<div class="label">
 							{c.waiting.length ? `Waiting on you · ${c.waitingCount}` : 'Ready to accept'}
 						</div>
-						{#if c.canEdit && c.acceptable}<a class="small" href="{c.base}/accept"
+						{#if c.canAccept && c.acceptable}<a class="small" href="{c.base}/accept"
 								>Accept {plural(c.acceptable, 'item')} together</a
 							>{/if}
 					</div>
@@ -183,7 +184,7 @@
 								<li>
 									<a href="{c.base}/i/{w.id}"><code>{w.id}</code> {w.title}</a>
 									<StatusPill status={w.status} small />
-									{#if c.canEdit && (w.status === 'built' || w.status === 'in review')}
+									{#if c.canAccept && (w.status === 'built' || w.status === 'in review')}
 										<form class="accept" method="POST" action="{c.base}/i/{w.id}/edit?/status">
 											<input type="hidden" name="status" value="done" />
 											<input type="hidden" name="back" value="/" />

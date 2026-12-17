@@ -366,7 +366,7 @@ An acceptance made by rule (PM68) is never approved, so on a protected main it
 still waits for a person, along with any edit made after it on the same pull request.
 
 ### PM70 Members without a GitHub account can edit and reorder the backlog
-**Status:** in progress · **Size:** L · **Type:** feature · **For:** agent.claude.opus · **Branch:** `feat/pm70-no-github` · **Change:** customer
+**Status:** built · **Waiting:** Nick's check · **Size:** L · **Type:** feature · **For:** agent.claude.opus · **Branch:** `feat/pm70-editing` · **Change:** customer
 
 Raised by Nick on 2026-12-16. Project managers and business analysts often have no GitHub account,
 and they are the people most likely to write items and set their order. Today signing in, being
@@ -396,8 +396,10 @@ reorder items, not only raise them.
 sign in with a link sent to their address, and can look at the projects they are given, but not edit. It needs
 migration 021 (`make migrate`). PM43's Slack app isn't built, so signing in is by email.
 
-**Phase 2:** adding, editing and reordering items, with the App making the commit, and accepting as a
-separate permission.
+**Phase 2, built:** as editors they add, edit, reorder, comment on and remove backlog items and bugs. The App
+commits with their name. A team admin lets them accept items separately, on *Access*. It needs migration 022.
+Two limits: their comments aren't posted on an item's pull requests, and where main needs a review, a pull
+request that began with one of their edits waits for a person, because GitHub won't let the App approve its own.
 
 ### PM69 Raise an item from Slack
 **Status:** todo · **Size:** M · **Type:** feature · **For:** agent.claude.opus

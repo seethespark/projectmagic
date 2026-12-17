@@ -14,6 +14,8 @@ export const load: LayoutServerLoad = () => {
 			lastSyncAt: s.lastSyncAt,
 			hasBacklog: true,
 			canEdit: false,
+			canEditFiles: false,
+			canAccept: false,
 			counts: { items: s.items.length, done: s.done.length }
 		}
 	};

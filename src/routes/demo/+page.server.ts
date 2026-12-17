@@ -13,6 +13,8 @@ export const load: PageServerLoad = () => {
 				...summarise(state, now),
 				base: DEMO_BASE,
 				canEdit: false,
+				canEditFiles: false,
+				canAccept: false,
 				delivery: { ...delivery, evidence }
 			}
 		],

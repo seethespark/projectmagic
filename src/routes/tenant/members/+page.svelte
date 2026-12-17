@@ -112,9 +112,16 @@
 			>
 			{#if data.projects.length}
 				<fieldset>
-					<legend class="small muted">Projects they can see</legend>
+					<legend class="small muted">What they can do in each project</legend>
 					{#each data.projects as p (p.id)}
-						<label class="check"><input type="checkbox" name="view_{p.id}" /> {p.name}</label>
+						<label class="check">
+							<select name="role_{p.id}" aria-label="Role on {p.name}">
+								<option value="">no access</option>
+								<option value="viewer">can look</option>
+								<option value="editor">can edit the backlog</option>
+							</select>
+							<span>{p.name}</span>
+						</label>
 					{/each}
 				</fieldset>
 			{/if}
@@ -161,8 +168,8 @@
 		<p class="muted small">
 			Invite project managers, analysts or clients by email. They sign in with a link sent to their
 			address, and see only the projects you choose: GitHub has no say over them, so the role you
-			give here is the only limit. They can look, but not edit yet. Turning this off shuts them out
-			at once.
+			give here is the only limit. An editor’s changes to the backlog and bugs are committed by
+			Project Magic’s GitHub App, with their name. Turning this off shuts them out at once.
 		</p>
 		<label class="check"
 			><input type="checkbox" name="on" checked={data.byEmail.on} /> Let this team have them</label

@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { needsAccept, onBehalf, opNeedsAccept, steering, writtenName } from './by-email.ts';
+import { applyBatch } from './batch.ts';
+
+const B = `# Backlog
+
+## Now
+
+### AA1 Todo
+**Status:** todo
+
+Text.
+
+### AA2 Built
+**Status:** built · **Waiting:** the lawyer's read · **Change:** customer · **Reply:** 2026-12-01
+
+### AA3 Done
+**Status:** done
+`;
+const to = (from: string, text: string) => B.replace(from, text);
+
+describe('what needs permission to accept (PM70)', () => {
+	it.each([
+		['done from todo', to('**Status:** todo', '**Status:** done')],
+		['done from built', to('**Status:** built', '**Status:** done')],
+		['done as Orchard writes it', to('**Status:** todo', '**Status:** done*')],
+		['built, for a rule to accept', to('**Status:** todo', '**Status:** built')],
+		['a routine wait', to("the lawyer's read", 'a check')],
+		['another kind of change', to('**Change:** customer', '**Change:** routine')],
+		['a reply nobody read', to(' · **Reply:** 2026-12-01', '')],
+		['a finished item inside a body', to('Text.', 'Text.\n\n### AA9 New\n**Status:** done')],
+		['a second item with a done one’s id', to('Text.', 'Text.\n\n### AA3 Again\n**Status:** done')],
+		['another id on a done item', to('### AA3', '### AA8')]
+	])('%s', (_, after) => expect(needsAccept(B, after)).toBeTruthy());
+
+	it.each([
+		['text of a todo item', to('Text.', 'Other text.')],
+		['starting or blocking', to('**Status:** todo', '**Status:** blocked · **Waiting:** us')],
+		['sending a built item back', to('**Status:** built', '**Status:** todo')],
+		['a built item’s title', to('AA2 Built', 'AA2 Nearly')],
+		['removing a done item', B.split('### AA3')[0]]
+	])('not %s', (_, after) => expect(needsAccept(B, after)).toBeNull());
+
+	it('answers for one edit before it is held', () => {
+		const item = '### AA1 Todo\n**Status:** todo\n';
+		const meta = (value: string) => [{ key: 'Status', value }];
+		const edit = (v: string) => ({ op: 'edit' as const, id: 'AA1', change: { meta: meta(v) } });
+		expect(opNeedsAccept(edit('done'), item)).toContain('AA1');
+		expect(opNeedsAccept(edit('blocked'), item)).toBeNull();
+		const add = (v: string) => ({
+			op: 'add' as const,
+			item: { id: 'AA7', title: 'T', meta: meta(v) },
+			to: { section: 3, at: 'end' as const }
+		});
+		expect(opNeedsAccept(add('built'), null)).toContain('AA7');
+		expect(opNeedsAccept(add('todo'), null)).toBeNull();
+	});
+
+	it('turns down one edit in a batch and applies the rest', () => {
+		const edit = (id: number, item: string, v: string) => ({
+			id,
+			base: null,
+			op: { op: 'edit' as const, id: item, change: { meta: [{ key: 'Status', value: v }] } }
+		});
+		const r = applyBatch(B, [edit(1, 'AA2', 'done'), edit(2, 'AA1', 'blocked')], (_, a, b) =>
+			needsAccept(a, b)
+		);
+		expect(r.applied).toEqual([2]);
+		expect(r.conflicts).toMatchObject([{ id: 1 }]);
+		expect(r.text).toContain('**Status:** built');
+	});
+});
+
+it('writes a name that can’t mention anyone or add markdown', () => {
+	expect(writtenName('Pat O’Lee-Žižek')).toBe('Pat O’Lee-Žižek');
+	expect(writtenName('@claude [x](http://e) **do** `it`')).toBe('claude xhttpe do it');
+	expect(writtenName('@@')).toBe('someone');
+	expect(onBehalf(['Pat', 'Pat', 'Sam'])).toBe(
+		'Made in Project Magic by Pat, Sam, with no GitHub account.'
+	);
+});
+
+it('knows the files that steer agents', () => {
+	for (const p of ['AGENTS.md', 'web/CLAUDE.md', '.projectmagic.yml', '.github/workflows/a.yml'])
+		expect(steering(p), p).toBe(true);
+	expect(steering('docs/backlog.md')).toBe(false);
+});

@@ -57,6 +57,10 @@
 			moves.message = `${to} comes from branches and pull requests, so a card can't be dropped there.`;
 			return;
 		}
+		if ((to === 'built' || to === 'done') && !page.data.project.canAccept) {
+			moves.message = `Setting ${to} is for people who can accept items. A team admin can let you.`;
+			return;
+		}
 		const card = lanes.flatMap((l) => l.cells.flat()).find((c) => c.id === id);
 		if ((to === 'blocked' || to === 'built') && !card?.waitingHtml)
 			ask = { id, status: to, waiting: '' };
@@ -131,8 +135,10 @@
 {#if moves.message}<p class="move-error" role="alert">{moves.message}</p>{/if}
 {#if page.data.project.canEdit && !empty}<p class="muted small">
 		Drag a card onto another in its column to put it before that one, or onto a lane’s empty space
-		to put it last in that section. Drag it into another column to set its status: todo, blocked,
-		built or done. In progress and in review come from branches and pull requests.
+		to put it last in that section. Drag it into another column to set its status: {page.data
+			.project.canAccept
+			? 'todo, blocked, built or done'
+			: 'todo or blocked'}. In progress and in review come from branches and pull requests.
 	</p>{/if}
 {#if !empty || data.shipped.length}
 	<div

@@ -32,6 +32,8 @@ export interface Membership {
 	projectId: string;
 	/** `none` is a manual override that removes access derived from GitHub or the tenant's default. */
 	role: ProjectRole | 'none';
+	/** An admin let them accept items (PM70); read only for someone with no GitHub account. */
+	mayAccept?: boolean;
 }
 
 /** How a tenant's project roles are decided (§6). */
@@ -61,7 +63,7 @@ export interface Ctx {
 /** The most a member with no GitHub account can be on a project (PM70). GitHub's own permission is
  * a second limit on everyone else; for them the role here is the only one, so it is held down here,
  * whatever a row says. They are never a tenant's admin either. */
-export const BY_EMAIL_MOST: ProjectRole = 'viewer';
+export const BY_EMAIL_MOST: ProjectRole = 'editor';
 
 export const BY_EMAIL_ROLES: readonly ProjectRole[] = PROJECT_ROLES.slice(
 	0,
@@ -72,8 +74,12 @@ export const BY_EMAIL_ROLES: readonly ProjectRole[] = PROJECT_ROLES.slice(
 export const PROJECT_ACTIONS = {
 	/** The overview card, backlog, plan, branches and docs. */
 	view: 'viewer',
-	/** Edit the backlog (§10). */
+	/** Edit the backlog and bugs (§10). */
 	edit: 'editor',
+	/** Edit the plan and documents, which can steer agents (PM70). */
+	'edit-files': 'editor',
+	/** Accept a built item (PM10). */
+	accept: 'editor',
 	/** Merge the edit PR with the Merge button. */
 	merge: 'maintainer',
 	hide: 'maintainer',
@@ -171,6 +177,14 @@ export function can(user: User | null, action: Action, ctx: Ctx): boolean {
 	if (!project || project.tenantId !== tenant.id) return false;
 	const role = tenant.support ? 'viewer' : roleOn(user, ctx);
 	if (!role) return false;
+	// Someone with no GitHub account edits the backlog and bugs only, and accepts only if an admin said so.
+	if (user.byEmail && action === 'edit-files') return false;
+	if (
+		user.byEmail &&
+		action === 'accept' &&
+		!ctx.memberships.some((m) => m.userId === user.id && m.projectId === project.id && m.mayAccept)
+	)
+		return false;
 	// A hidden project is out of everyone's way except a maintainer's, who can unhide it.
 	if (project.hidden && projectRank(role) < projectRank('maintainer')) return false;
 	return projectRank(role) >= projectRank(PROJECT_ACTIONS[action as ProjectAction]);

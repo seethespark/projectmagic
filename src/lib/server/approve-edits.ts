@@ -66,15 +66,19 @@ export async function setApprove(
 	return { ok: true };
 }
 
-/** Whether a person may edit the project now, decided as for any request. */
-async function mayEdit(userId: string, project: ProjectRow): Promise<boolean> {
+/** Whether a person may do something in the project now, decided as for any request. */
+export async function mayNow(
+	userId: string,
+	project: ProjectRow,
+	action: 'edit' | 'accept'
+): Promise<boolean> {
 	const [user, tenants, memberships] = await Promise.all([
 		userById(userId),
 		tenantsOf(userId),
 		membershipsOf(userId)
 	]);
 	const tenant = tenants.find((t) => t.id === project.tenantId) ?? null;
-	return can(user, 'edit', { tenant, project, memberships });
+	return can(user, action, { tenant, project, memberships });
 }
 
 /** What an edit needs to be approved by the App, or null where that is off. `people` are those whose
@@ -83,7 +87,12 @@ export async function approverFor(
 	project: ProjectRow,
 	people: () => string[]
 ): Promise<Approver | null> {
-	if (!(await approveSetting(project.id)).on) return null;
+	return (await approveSetting(project.id)).on ? checkerFor(project, people) : null;
+}
+
+/** The checks themselves, whether or not the App may approve: it also makes them before it merges for
+ * someone with no GitHub account (PM70). */
+export function checkerFor(project: ProjectRow, people: () => string[]): Approver {
 	return {
 		app: installationClient(project.installationId),
 		async allowed(pr, shas) {
@@ -96,7 +105,7 @@ export async function approverFor(
 					and (pr_number = ${pr} or commit_oid in ${db()(shas)})`;
 			if (held.some((h) => h.user_id === null)) return false;
 			const ids = new Set([...people(), ...held.map((h) => String(h.user_id))]);
-			const all = await Promise.all([...ids].map((id) => mayEdit(id, project)));
+			const all = await Promise.all([...ids].map((id) => mayNow(id, project, 'edit')));
 			return all.length > 0 && all.every(Boolean);
 		},
 		async ours(shas) {

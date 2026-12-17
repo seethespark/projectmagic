@@ -1,9 +1,10 @@
 // An edit from the app (spec §10): resolve where the backlog is, make the edit as the user,
 // record it, keep the PR's description current, remember what state the edits are in, and sync.
 import { EDIT_BRANCH } from '#lib/core/branchref.ts';
-import type { Op } from '#lib/core/splice.ts';
+import { splice, SpliceError, type Op } from '#lib/core/splice.ts';
 import { parseConfig, type Config } from '#lib/core/config.ts';
 import { describeAcceptance } from '#lib/core/accept.ts';
+import { needsAccept, onBehalf, opNeedsAccept, steering, writtenName } from '#lib/core/by-email.ts';
 import { applyBatch, describeBatch, due as batchDue, opItem, opName } from '#lib/core/batch.ts';
 import { statusChange, type EditableItem } from '#lib/core/edit-form.ts';
 import { batchPref, listPending, queue } from './batch.ts';
@@ -16,11 +17,12 @@ import { installationClient } from './github-app.ts';
 import { failed, missingSchema } from './ops.ts';
 import { wantsReview } from '#lib/core/approve.ts';
 import { approveAndMerge, type MergeReply } from './approve.ts';
-import { approverFor, recordCommit } from './approve-edits.ts';
+import { approverFor, checkerFor, mayNow, recordCommit } from './approve-edits.ts';
 import {
 	applyChange,
-	applyEdit,
+	backlogChange,
 	prBody,
+	WriteError,
 	type FileChange,
 	type WriteResult,
 	type WriteTarget
@@ -85,14 +87,30 @@ export async function edit(
 	project: ProjectRow,
 	op: Op,
 	base: string | null,
-	file: string | null = null
+	file: string | null = null,
+	/** The item's source as it is now, for a refusal that comes before a batch is saved (PM70). */
+	seen: string | null = base
 ): Promise<EditResult> {
 	const [t, batching] = await Promise.all([target(project, file), batchPref(user.id)]);
 	const itemId = op.op === 'add' ? op.item.id : op.id;
+	const mayAccept = !user.byEmail || (await mayNow(user.id, project, 'accept'));
+	if (!mayAccept) {
+		const why = opNeedsAccept(op, seen);
+		if (why) throw new WriteError(`${why}.`);
+	}
 	// Batch mode (PM25): the project allows it and this person chose it.
 	if (t.batchEdits && batching)
 		return { kind: 'queued', count: await queue(project.id, user.id, op, base, file) };
-	return perform(user, project, t, (gh, t) => applyEdit(gh, t, op, base), {
+	const change = backlogChange(op);
+	if (!mayAccept)
+		// Checked again on the file itself, which may not be what they saw.
+		change.apply = (text) => {
+			const next = splice(text, op);
+			const why = needsAccept(text, next);
+			if (why) throw new SpliceError(`${why}.`);
+			return next;
+		};
+	return perform(user, project, t, (gh, t) => applyChange(gh, t, change, base), {
 		op: opName(op),
 		item: itemId
 	});
@@ -110,6 +128,9 @@ export async function editFile(
 	base: string | null,
 	log: { op: string; item: string }
 ): Promise<WriteResult> {
+	// The App writes only the backlog and bugs for someone (PM70): the rest can steer agents.
+	if (user.byEmail)
+		throw new WriteError('Changing this file needs a GitHub account. You can edit the backlog.');
 	const t = await targetAt(project, path);
 	return perform(user, project, t, (gh, t) => applyChange(gh, t, change, base), log);
 }
@@ -144,7 +165,8 @@ interface LogEntry {
 	rule?: string | null;
 }
 
-/** `user` is null when no person is acting (PM68's automatic acceptance): the App then writes. */
+/** `user` is null when no person is acting (PM68's automatic acceptance): the App then writes. It also
+ * writes for someone with no GitHub account (PM70), whose rights the caller has checked. */
 async function perform(
 	user: SessionUser | null,
 	project: ProjectRow,
@@ -153,7 +175,10 @@ async function perform(
 	/** What to record: one edit, or (for a batch) the edits it applied, read after the write. */
 	log: LogEntry | (() => LogEntry[])
 ): Promise<WriteResult & { lagging?: boolean }> {
-	const gh = user ? userClient(user.id) : installationClient(project.installationId);
+	if (user?.byEmail && steering(t.path))
+		throw new WriteError(`Changing ${t.path} needs a GitHub account.`);
+	const gh =
+		user && !user.byEmail ? userClient(user.id) : installationClient(project.installationId);
 	const entries = () => {
 		const list = typeof log === 'function' ? log() : [log];
 		return list.length ? list : [{ op: 'batch', item: '' }];
@@ -163,16 +188,31 @@ async function perform(
 			await db()`insert into edit_log (project_id, user_id, item_id, op, error)
 				values (${project.id}, ${l.user ?? user?.id ?? null}, ${l.item}, ${l.op}, ${error})`;
 	};
+	// Whoever's access writes it, and each edit's author. The App's access is nobody's.
+	const people = () => [
+		...(user!.byEmail ? [] : [user!.id]),
+		...entries().map((l) => l.user ?? user!.id)
+	];
 	let result: WriteResult;
 	try {
+		const names = new Map<string, string | null>();
+		if (user?.byEmail)
+			for (const r of await db()<{ id: string; name: string | null }[]>`
+				select id, name from app_user where id in ${db()([...new Set(people())])}`)
+				names.set(String(r.id), r.name);
 		result = await run(gh, {
 			...t,
+			forSomeone: user?.byEmail
+				? {
+						note: () =>
+							onBehalf(entries().map((l) => names.get(l.user ?? user.id) ?? user.name ?? '')),
+						checks: checkerFor(project, people)
+					}
+				: undefined,
 			// An acceptance no person made (PM68) is neither approved nor recorded, so it waits for a
 			// person, and so does a pull request that holds one: there is nobody whose access to check.
 			wrote: user ? (sha) => recordCommit(project.id, sha) : undefined,
-			approver: user
-				? await approverFor(project, () => [user.id, ...entries().map((l) => l.user ?? user.id)])
-				: null
+			approver: user ? await approverFor(project, people) : null
 		});
 	} catch (e) {
 		await failed(String(e));
@@ -193,15 +233,19 @@ async function perform(
 		}
 		if (result.kind === 'pending') {
 			// The PR stays open: describe every edit it holds.
-			const edits = await db()<{ op: string; item_id: string; login: string; at: Date }[]>`
-				select e.op, e.item_id, coalesce(u.github_login, u.name) as login, e.at from edit_log e
+			const edits = await db()<
+				{ op: string; item_id: string; login: string | null; name: string | null; at: Date }[]
+			>`
+				select e.op, e.item_id, u.github_login as login, u.name, e.at from edit_log e
 				left join app_user u on u.id = e.user_id
 				where e.project_id = ${project.id} and e.pr_number = ${result.pr} and e.error is null order by e.at`;
 			await gh.send('PATCH', `/repos/${project.owner}/${project.repo}/pulls/${result.pr}`, {
 				body: prBody(
 					edits.map((e) => ({
 						message: logMessage(e.op, e.item_id),
-						by: e.login ?? (e.op === 'accept' ? 'the accept setting' : null),
+						by:
+							e.login ??
+							(e.name ? writtenName(e.name) : e.op === 'accept' ? 'the accept setting' : null),
 						at: e.at.toISOString()
 					}))
 				)
@@ -276,11 +320,55 @@ export interface SaveResult {
 	detail: string | null;
 }
 
+interface Held {
+	id: number;
+	file: string | null;
+	op: Op;
+	base: string | null;
+	user: string;
+}
+
+/** The items an edit names, so one that follows an edit still held waits for it. */
+const named = (op: Op): string[] => [
+	opItem(op),
+	...('to' in op
+		? 'before' in op.to
+			? [op.to.before]
+			: 'after' in op.to
+				? [op.to.after]
+				: []
+		: []),
+	...(op.op === 'edit' && op.change.id ? [op.change.id] : [])
+];
+
+/**
+ * A file's batch, in order, split by whose access writes it. `by`, with a GitHub account, writes it
+ * all. Otherwise those with GitHub accounts have theirs written as the first of them, and only the
+ * rest are written by the App (PM70): never an edit GitHub might have refused its author.
+ */
+function runsOf(
+	batch: Held[],
+	by: SessionUser | null,
+	authors: Map<string, SessionUser | null>
+): { user: SessionUser | null; edits: Held[] }[] {
+	const byGithub = by && !by.byEmail ? by : null;
+	const first = batch.map((e) => authors.get(e.user)).find((u) => u && !u.byEmail) ?? null;
+	const runs: { user: SessionUser | null; edits: Held[] }[] = [];
+	for (const e of batch) {
+		const author = authors.get(e.user) ?? null;
+		const user = byGithub ?? (author?.byEmail ? author : first);
+		const last = runs.at(-1);
+		if (last && (last.user === user || (last.user?.byEmail && user?.byEmail))) last.edits.push(e);
+		else runs.push({ user, edits: [e] });
+	}
+	return runs;
+}
+
 /**
  * Saves the pending edits (PM25): each file's batch, in order, as one commit on the edits branch
  * and one PR, as a single edit would. Edits are claimed first so two saves never take the same
  * ones. An edit whose item changed on main is left pending, flagged, and the others are saved.
- * `by` is who pressed Save; otherwise the edits' first author acts, with their token.
+ * `by` is who pressed Save; otherwise the edits' first author acts, with their token (`runsOf`).
  */
 export async function savePending(
 	project: ProjectRow,
@@ -292,12 +380,12 @@ export async function savePending(
 		where project_id = ${project.id} and conflict is null
 		and (claimed_at is null or claimed_at < now() - interval '3 minutes')
 		returning id, user_id, file, op, base`;
-	const edits = claimed.map((r) => ({
+	const edits: Held[] = claimed.map((r) => ({
 		id: Number(r.id),
 		file: r.file,
 		op: r.op,
 		base: r.base,
-		user: r.user_id
+		user: String(r.user_id)
 	}));
 	edits.sort((a, b) => a.id - b.id);
 	const out: SaveResult = { saved: 0, conflicts: 0, detail: null };
@@ -305,62 +393,113 @@ export async function savePending(
 		ids.length
 			? db()`update pending_edit set claimed_at = null where id in ${db()(ids)}`
 			: Promise.resolve();
+	let reauth: ReauthRequired | null = null;
+
+	const authors = new Map<string, SessionUser | null>();
+	/** What those with no GitHub account may do now, not when they made the edit. */
+	const may = new Map<string, { edit: boolean; accept: boolean }>();
+	try {
+		for (const id of new Set(edits.map((e) => e.user))) {
+			const u = await userById(id);
+			authors.set(id, u);
+			if (u?.byEmail)
+				may.set(id, {
+					edit: await mayNow(id, project, 'edit'),
+					accept: await mayNow(id, project, 'accept')
+				});
+		}
+	} catch (e) {
+		await release(edits.map((e) => e.id));
+		throw e;
+	}
+	const refuse = (e: Held, before: string, after: string): string | null => {
+		const m = may.get(e.user);
+		if (!m) return null;
+		if (!m.edit) return 'the person who made it can no longer edit this project';
+		return m.accept ? null : needsAccept(before, after);
+	};
 
 	for (const file of new Set(edits.map((e) => e.file))) {
-		const batch = edits.filter((e) => e.file === file);
-		const ids = batch.map((e) => e.id);
-		try {
-			const user = by ?? (await userById(batch[0].user));
-			if (!user) throw new Error('The person who made these edits is no longer a user.');
-			const t = await target(project, file);
-			let applied: number[] = [];
-			let conflicts: { id: number; detail: string }[] = [];
-			const result = await perform(
-				user,
-				project,
-				t,
-				(gh, t) =>
-					applyChange(gh, t, {
-						apply: (text) => {
-							const r = applyBatch(text, batch);
-							applied = r.applied;
-							conflicts = r.conflicts;
-							return r.text;
-						},
-						describe: (text) =>
-							describeBatch(
-								text,
-								batch.filter((e) => applied.includes(e.id)).map((e) => e.op)
-							)
-					}),
-				// Read after the write: each applied edit, as its author made it.
-				// A failure before anything applied is recorded against every edit in the batch.
-				() => {
-					const done = batch.filter((e) => applied.includes(e.id));
-					return (done.length ? done : batch).map((e) => ({
-						op: opName(e.op),
-						item: opItem(e.op),
-						user: e.user
-					}));
-				}
-			);
-			if (result.kind === 'merged' || result.kind === 'pending' || result.kind === 'unchanged') {
-				if (applied.length) await db()`delete from pending_edit where id in ${db()(applied)}`;
-				for (const c of conflicts)
-					await db()`update pending_edit set conflict = ${c.detail}, claimed_at = null where id = ${c.id}`;
-				out.saved += applied.length;
-				out.conflicts += conflicts.length;
-			} else {
+		const stuck = new Set<string>();
+		for (const run of runsOf(
+			edits.filter((e) => e.file === file),
+			by,
+			authors
+		)) {
+			// One that follows an edit still held would only be flagged as a conflict.
+			const follows = run.edits.filter((e) => {
+				const on = named(e.op).some((i) => stuck.has(i));
+				if (on) for (const i of named(e.op)) stuck.add(i);
+				return on;
+			});
+			await release(follows.map((e) => e.id));
+			const batch = run.edits.filter((e) => !follows.includes(e));
+			if (!batch.length) continue;
+			const ids = batch.map((e) => e.id);
+			const hold = async () => {
 				await release(ids);
-				out.detail = result.kind === 'blocked' || result.kind === 'refused' ? result.detail : null;
+				for (const e of batch) for (const i of named(e.op)) stuck.add(i);
+			};
+			try {
+				if (!run.user) throw new Error('The person who made these edits is no longer a user.');
+				const t = await target(project, file);
+				let applied: number[] = [];
+				let conflicts: { id: number; detail: string }[] = [];
+				const result = await perform(
+					run.user,
+					project,
+					t,
+					(gh, t) =>
+						applyChange(gh, t, {
+							apply: (text) => {
+								const r = applyBatch(text, batch, refuse);
+								applied = r.applied;
+								conflicts = r.conflicts;
+								return r.text;
+							},
+							describe: (text) =>
+								describeBatch(
+									text,
+									batch.filter((e) => applied.includes(e.id)).map((e) => e.op)
+								)
+						}),
+					// Read after the write: each applied edit, as its author made it.
+					// A failure before anything applied is recorded against every edit in the batch.
+					() => {
+						const done = batch.filter((e) => applied.includes(e.id));
+						return (done.length ? done : batch).map((e) => ({
+							op: opName(e.op),
+							item: opItem(e.op),
+							user: e.user
+						}));
+					}
+				);
+				if (result.kind === 'merged' || result.kind === 'pending' || result.kind === 'unchanged') {
+					if (applied.length) await db()`delete from pending_edit where id in ${db()(applied)}`;
+					for (const c of conflicts)
+						await db()`update pending_edit set conflict = ${c.detail}, claimed_at = null where id = ${c.id}`;
+					out.saved += applied.length;
+					out.conflicts += conflicts.length;
+				} else {
+					await hold();
+					out.detail =
+						result.kind === 'blocked' || result.kind === 'refused' ? result.detail : null;
+				}
+			} catch (e) {
+				await hold();
+				if (e instanceof ReauthRequired) {
+					// Others' edits can still be saved, and this is only for its author to mend.
+					reauth = e;
+					out.detail =
+						'Some edits are held until the person who made them signs in with GitHub again.';
+					continue;
+				}
+				out.detail = e instanceof Error ? e.message : String(e);
+				await failed('pending save', { projectId: project.id }, e);
 			}
-		} catch (e) {
-			await release(ids);
-			out.detail = e instanceof Error ? e.message : String(e);
-			if (e instanceof ReauthRequired) throw e;
-			await failed('pending save', { projectId: project.id }, e);
 		}
 	}
+	if (reauth && !by?.byEmail) throw reauth;
 	return out;
 }
 
@@ -373,6 +512,8 @@ export async function accept(
 	by: SessionUser | null,
 	picks: { item: EditableItem & { source: string; file: string | null }; rule: string | null }[]
 ): Promise<SaveResult & { lagging: boolean; pending: boolean }> {
+	if (by?.byEmail && !(await mayNow(by.id, project, 'accept')))
+		throw new WriteError('Ask a team admin to let you accept items in this project.');
 	const out = {
 		saved: 0,
 		conflicts: 0,
@@ -455,7 +596,8 @@ export async function savePendingIfDue(project: ProjectRow): Promise<void> {
 /**
  * Posts a person's comment on an item's open PRs too (PM32), so an agent working on the branch
  * sees it without waiting to merge main. As the person, like their edits. A PR that can't take
- * the comment is skipped: the comment is already in the backlog.
+ * the comment is skipped: the comment is already in the backlog. So is everyone's with no GitHub
+ * account (PM70), as the App writes only the backlog and bugs for them.
  */
 export async function commentOnPrs(
 	user: SessionUser,
@@ -465,7 +607,7 @@ export async function commentOnPrs(
 	text: string
 ): Promise<number> {
 	const open = prs.filter((p) => p.state === 'OPEN' && p.branch !== EDIT_BRANCH);
-	if (!open.length) return 0;
+	if (!open.length || user.byEmail) return 0;
 	const gh = userClient(user.id);
 	const body = `${text.trim()}\n\n— @${user.githubLogin} on [${item.id}](${item.url}) in Project Magic. It is also in the backlog, with \`Comment:\` set.`;
 	let posted = 0;

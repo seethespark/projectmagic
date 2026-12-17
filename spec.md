@@ -785,7 +785,7 @@ installations, audit log, `project.tenant_id` and `over_limit`, `membership.sour
 (`edit_commit`, and `project.approve_edits_*` and `approving_*`, §10.2a); `019_email`
 (`user_email`, PM44); `020_email_asked` (`user_email.asked_at`, PM82); `021_email_people`
 (`app_user.login_email`, with `github_id` and `github_login` now nullable; `tenant_setting.email_members`,
-`invitation.email` and `by_email`, `sign_in_link`; PM70).
+`invitation.email` and `by_email`, `sign_in_link`; PM70); `022_may_accept` (`membership.may_accept`, PM70).
 
 ## 9. The views
 
@@ -1502,7 +1502,7 @@ Roles are ordered, and each includes the one before it:
 | Project role | Can                                                                 |
 | ------------ | ------------------------------------------------------------------- |
 | `viewer`     | see the project: overview card, backlog, plan, branches, docs      |
-| `editor`     | edit the backlog, plan and documents (§10, §13)                     |
+| `editor`     | edit the backlog, plan and documents, and accept items (§10, §13); less with no GitHub account (§11.2a) |
 | `maintainer` | merge the edit PR, hide the project, manage the project's members  |
 
 Three layers (§17.4): a **platform admin** runs the service (tenants, users, tiers, sign-up) and gets
@@ -1535,9 +1535,10 @@ from the person's GitHub permission on the repository by default, or set by admi
   unhide it. (The flag and its rule are built; no screen sets it yet, §21.)
 - **GitHub has the last word on writes.** Edits use the user's own token, so a project
   `editor` without push access to the repository gets GitHub's refusal, shown as "your GitHub
-  account can't write to this repository". Project Magic never uses the App's token to write on
-  a user's behalf (only to set up a new repository, §7.3a), so it can't grant someone more than
-  GitHub does. The exception a repository's admin can turn on is the App's approving review (§10.2a).
+  account can't write to this repository". For someone with a GitHub account, Project Magic never uses the
+  App's token to write on their behalf (only to set up a new repository, §7.3a), so it can't grant them more
+  than GitHub does. The exceptions are the App's approving review, which a repository's admin can turn on
+  (§10.2a), and people with no GitHub account, whom a tenant admin can let in (§11.2a).
 - **Membership screens** are the tenant's Members and Access pages, and the platform's Users page
   (§17.9). A tenant and the service each keep an active admin, enforced by the database (§8).
 - **Redirect targets** from forms (`back`, `next`) are only ever local paths: starting with one `/`
@@ -1551,8 +1552,29 @@ Off until a tenant admin turns on *Members → People without a GitHub account*
 `github_id`.
 
 - **`can()` is their only limit**, as GitHub has no permission to refuse them by, so it holds them down
-  itself: at most `BY_EMAIL_MOST` (`viewer`, for now) on a project and `member` in the tenant, whatever
-  their rows say, and nothing at all once the tenant turns the setting off. The pages refuse to give more.
+  itself: at most `BY_EMAIL_MOST` (`editor`) on a project and `member` in the tenant, whatever their rows
+  say, and nothing at all once the tenant turns the setting off. The pages refuse to give more.
+- **As an editor they change the backlog and bugs files, and nothing else** (`edit`, not `edit-files`): not
+  documents, the plan or the epics file, and never `AGENTS.md`, `CLAUDE.md`, `.projectmagic.yml` or anything
+  in `.github/` or `.claude/`, whatever the configuration calls them. Their comments on an item go in the
+  backlog, but not on its pull requests.
+- **Accepting is given apart from editing**, per project, on *Access* (`membership.may_accept`, migration 022;
+  changing the role takes it away). Without it they can't make an item `done`, or `built`, or change a built
+  item's `Change:`, `Waiting:`, `Comment:` or `Reply:`, as a rule could then accept it (§10.1a). This is
+  checked by comparing the file before and after (`src/lib/core/by-email.ts`), so it doesn't matter how the
+  edit was made.
+- **The App commits and merges for them**, through the same branch and pull request (§10.2). The commit, the
+  squashed commit and the pull request give their name, never their address: "Made in Project Magic by Pat Lee,
+  with no GitHub account." They chose the name, so only letters, numbers and plain punctuation are written, and
+  no `@`. Before merging, the App makes the checks of §10.2a (only Project Magic's files, only commits it made
+  for people who may still edit) and merges the commit it checked; otherwise the pull request waits for
+  someone with a GitHub account.
+- **Branch protection applies to the App too**, unless the team lets it bypass. GitHub doesn't let the App approve
+  a pull request it opened, so where main needs a review, one that began with such an edit waits for a person
+  even with §10.2a on.
+- **In a held batch** (§10.5) their edits are judged again when saved, by what they may do then. Where no one with
+  a GitHub account pressed *Save*, the App writes only their edits: those of people with GitHub accounts are
+  written as one of them, so GitHub can still refuse. An edit that follows one still held waits with it.
 - **Roles come from an admin**, one project at a time, under either kind of access: on the invitation or on
   *Access*. Each is audited. Managed access's default never applies to them, so a project nobody gave them,
   or one added later, stays closed.

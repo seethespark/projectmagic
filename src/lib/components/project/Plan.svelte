@@ -55,7 +55,7 @@
 								{/if}
 							</div>
 							<span class="status"><StatusPill status={t.status} /></span>
-							{#if page.data.project.canEdit}
+							{#if page.data.project.canEditFiles}
 								<details class="edit">
 									<summary class="muted small">Edit</summary>
 									<form method="POST" action="?/status" use:enhance>

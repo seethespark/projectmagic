@@ -14,6 +14,7 @@ const card = (repo: string, over: object) => ({
 	repo,
 	base: `/p/${repo}`,
 	canEdit: true,
+	canAccept: true,
 	delivery: null,
 	hasBacklog: false,
 	...over

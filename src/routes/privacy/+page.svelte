@@ -51,7 +51,8 @@
 			<li>
 				<strong>If you have no GitHub account</strong> and a team invites you: the address the invitation
 				is sent to and the name you give. The address is how you sign in, and your team’s admins see it.
-				An invitation’s address is deleted if you don’t accept within 14 days, or it is withdrawn.
+				The name is written in the repository with the edits and comments you make; the address never
+				is. An invitation’s address is deleted if you don’t accept within 14 days, or it is withdrawn.
 			</li>
 			<li>
 				<strong>Your email address</strong>, only if you give one, for the daily email. It is sent

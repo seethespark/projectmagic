@@ -180,7 +180,7 @@ export async function snapshot(tenantId: string | null = null): Promise<OpsSnaps
 				min(e.created_at) as oldest
 			from pending_edit e join project p on p.id = e.project_id join tenant tn on tn.id = p.tenant_id
 			join app_user u on u.id = e.user_id
-			where e.conflict is null and e.created_at < now() - interval '10 minutes'
+			where e.conflict is null and e.created_at < now() - interval '10 minutes' and u.github_id is not null
 			and (u.refresh_token_enc is null or u.refresh_token_expires_at < now()
 				or (to_jsonb(u)->>'refresh_error') is not null)
 			and (${t}::bigint is null or p.tenant_id = ${t}::bigint)
@@ -741,7 +741,7 @@ export async function projectSyncHealth(projectId: string) {
 	const held = await rows(
 		() => db()<{ login: string; n: number }[]>`
 			select coalesce(u.github_login, u.name) as login, count(*)::int as n from pending_edit e join app_user u on u.id = e.user_id
-			where e.project_id = ${projectId} and e.conflict is null and e.created_at < now() - interval '10 minutes'
+			where e.project_id = ${projectId} and e.conflict is null and e.created_at < now() - interval '10 minutes' and u.github_id is not null
 			and (u.refresh_token_enc is null or u.refresh_token_expires_at < now() or (to_jsonb(u)->>'refresh_error') is not null)
 			group by u.github_login, u.name`
 	);

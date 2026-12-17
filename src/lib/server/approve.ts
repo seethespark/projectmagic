@@ -59,18 +59,21 @@ export async function withdraw(app: GitHubClient, repo: string, pr: number): Pro
 	return gone;
 }
 
+const sleeper = (a: Approver) =>
+	a.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+
 /**
- * Checks the pull request, approves the commit it checked, and merges that commit with `merge`, as
- * the person. If it doesn't merge, the approval is withdrawn. `expected` is the commit just made.
+ * The commit the pull request is at, if Project Magic can vouch for all of it, or why it can't.
+ * Asked before the App approves it, and before the App merges it for someone with no GitHub account
+ * (PM70). `expected` is the commit just made.
  */
-export async function approveAndMerge(
+export async function vouch(
 	a: Approver,
 	repo: string,
 	number: number,
-	merge: (sha: string) => Promise<MergeReply>,
 	expected: string | null = null
-): Promise<Approved> {
-	const sleep = a.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+): Promise<{ sha: string } | { why: string }> {
+	const sleep = sleeper(a);
 	// GitHub can answer with the branch as it was a moment ago, so wait for the commit just made.
 	let pr: PullFacts;
 	for (let attempt = 0; ; attempt++) {
@@ -103,6 +106,23 @@ export async function approveAndMerge(
 	if (!decision.ok) return { why: decision.why };
 	if (!(await a.allowed(number, shas)))
 		return { why: 'someone whose edit it holds can no longer edit here' };
+	return { sha: pr.head.sha };
+}
+
+/**
+ * Checks the pull request, approves the commit it checked, and merges that commit with `merge`. If
+ * it doesn't merge, the approval is withdrawn. `expected` is the commit just made.
+ */
+export async function approveAndMerge(
+	a: Approver,
+	repo: string,
+	number: number,
+	merge: (sha: string) => Promise<MergeReply>,
+	expected: string | null = null
+): Promise<Approved> {
+	const sleep = sleeper(a);
+	const checked = await vouch(a, repo, number, expected);
+	if ('why' in checked) return checked;
 
 	// Noted first: if this request dies between the two, the next sync withdraws the approval.
 	await a.mark(number, true);
@@ -111,7 +131,7 @@ export async function approveAndMerge(
 	try {
 		const review = await a.app.send('POST', `${repo}/pulls/${number}/reviews`, {
 			event: 'APPROVE',
-			commit_id: pr.head.sha,
+			commit_id: checked.sha,
 			body: APPROVAL_BODY
 		});
 		if (!ok(review.status)) why = `GitHub refused the approval: ${messageOf(review)}`;
@@ -120,7 +140,7 @@ export async function approveAndMerge(
 			// the branch was modified: until it is withdrawn, it counts for what was just pushed.
 			for (let attempt = 0; attempt < 3 && merged === null; attempt++) {
 				if (attempt) await sleep(1500);
-				const r = await merge(pr.head.sha);
+				const r = await merge(checked.sha);
 				if (ok(r.status) && r.body?.sha) merged = r.body.sha;
 				else {
 					why = `GitHub still refused the merge: ${messageOf(r)}`;
