@@ -41,6 +41,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		base: it.source,
 		assignees: assigneesInUse(s),
 		epics: epicChoices(epicsInUse(s), await neighbours(locals)),
+		hasPlan: !!s.plan,
 		jobs: [...new Set(s.items.map((i) => i.job).filter((j): j is string => !!j))].sort(),
 		tasks: (s.plan?.tasks ?? [])
 			.filter((t) => !t.superseded)

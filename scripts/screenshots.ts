@@ -25,20 +25,6 @@ const SHOTS: Shot[] = [
 		path: '/demo',
 		target: '.cards .card',
 		phone: { hide: '.cards .block ~ .block, .cards .foot' }
-	},
-	{
-		name: 'item',
-		path: '/demo/acme/i/AW12',
-		target: 'article.item',
-		phone: { target: 'article.item .main' }
-	},
-	// The first lane: the columns, and a card in each that has one.
-	{
-		name: 'board',
-		path: '/demo/acme/board',
-		target: '.board',
-		until: '.lane',
-		phone: { from: '.cell[data-status="in progress"]' }
 	}
 ];
 const SIZES = [

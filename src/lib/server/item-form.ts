@@ -1,7 +1,7 @@
 // Reading the item form (spec §10.1: title, meta as fields, body as markdown).
 import type { ItemFormValues } from '#lib/core/edit-form.ts';
 import { assigneeProblem } from '#lib/core/assignee.ts';
-import { STATUSES, type Status } from '#lib/core/meta.ts';
+import { DEFAULT_TYPE, STATUSES, type Status } from '#lib/core/meta.ts';
 
 export type { ItemFormValues };
 
@@ -16,6 +16,11 @@ export function readItemForm(form: FormData): ItemFormValues {
 		size: get('size'),
 		status: (STATUSES as readonly string[]).includes(status) ? status : 'todo',
 		waiting: get('waiting').replace(/\s+/g, ' '),
+		// Any word is kept (spec §5.1); the form offers TYPES, default feature. Whitespace is
+		// collapsed and middle dots removed, so the value can't break out of the meta line.
+		type:
+			get('type').replace(/\s+/g, ' ').replace(/·/g, '').trim() ||
+			(form.get('bug') === '1' ? 'bug' : DEFAULT_TYPE),
 		plan: get('plan'),
 		branch: get('branch'),
 		assignee: get('assignee').replace(/\s+/g, ''),
@@ -32,7 +37,9 @@ export function readBase(form: FormData): string {
 export function problems(v: ItemFormValues): string | null {
 	if (!v.title) return 'A title is needed.';
 	if (/^###|\n/.test(v.title)) return 'The title is one line of text.';
-	if (v.job && !/^[A-Z]+$/.test(v.job)) return 'A job is one word in capitals, such as PRO.';
+	if (v.job && !/^[A-Z]+$/.test(v.job)) return 'An area is one word in capitals, such as MONEY.';
+	if (v.type && !/^[A-Za-z0-9_-]+$/.test(v.type))
+		return 'Type is a single word, such as bug or chore.';
 	if (v.assignee && assigneeProblem(v.assignee)) return `For ${assigneeProblem(v.assignee)}.`;
 	if (v.plan && v.plan.split(',').some((n) => !/^[0-9]+(\.[0-9]+)*[a-z]?$/.test(n.trim())))
 		return 'Plan tasks are numbers such as 46 or 5.8, separated by commas.';

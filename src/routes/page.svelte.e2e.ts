@@ -13,8 +13,8 @@ test('signed out, the home page explains Project Magic', async ({ page }) => {
 		await expect(img).toHaveJSProperty('complete', true);
 		expect(await img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
 	}
-	await page.getByRole('link', { name: /^The board/ }).click();
-	await expect(page).toHaveURL(/\/demo\/acme\/board$/);
+	await page.getByRole('link', { name: /^A project on the overview/ }).click();
+	await expect(page).toHaveURL(/\/demo$/);
 });
 
 test('the sign-in page starts the GitHub sign-in, and project pages need it', async ({ page }) => {

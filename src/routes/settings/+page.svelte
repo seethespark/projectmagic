@@ -32,6 +32,23 @@
 	{/if}
 
 	<section>
+		<h2>Batch edits</h2>
+		<p class="muted">
+			Hold your edits in a project and save them together as one commit, instead of one commit each.
+			They are <b>{data.batchEdits ? 'on' : 'off'}</b> for you, in projects that allow them (<code
+				>batch_edits</code
+			>
+			in <code>.projectmagic.yml</code>). While edits are unsaved, a bar on the project page counts
+			them and saves them.
+		</p>
+		<form method="POST" action="/settings/batch">
+			<input type="hidden" name="on" value={data.batchEdits ? '0' : '1'} />
+			<input type="hidden" name="back" value="/settings" />
+			<button class="button">Turn batch edits {data.batchEdits ? 'off' : 'on'}</button>
+		</form>
+	</section>
+
+	<section>
 		<h2>Your teams</h2>
 		{#if data.tenants.length}
 			<table class="data">

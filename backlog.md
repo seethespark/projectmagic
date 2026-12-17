@@ -43,11 +43,20 @@ such as the section for the people who run it.
 It also recommends "a GitHub action to merge immediately" where main is protected. There isn't one yet:
 take that out until PM71 ships.
 
-**Built:** about 550 words, from 1,330, with screenshots of the demo that `make screenshots` retakes. The
-founder's note and the section for the people who run it moved to `/about`.
+**Built:** shorter, with a screenshot of the demo that `make screenshots` retakes. The section for the
+people who run it moved to `/about`.
+
+**Sent back by Nick on 2026-12-17**: it showed how tracking software works, which everyone knows, and lost
+why Project Magic is different, which is how close the backlog is to the code. "Every branch is read, not
+only main" made no sense.
+
+**Rebuilt** around that: the claim beside one commit holding the code and the backlog change together, the
+same moments in a tracker and in the repository, why an MCP link to a tracker isn't the same, then what
+Project Magic adds, which is reading it all. The overview card stays in the first screen, as Nick
+preferred; the board and item pictures are gone, and the founder's words are back.
 
 ### PM76 The batch edits switch moves to Settings
-**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm76-batch-switch-settings` · **Change:** routine
 
 "Batch edits are available" takes a bar on every project page, even with nothing to save. Move the
 on/off switch to `/settings`, with a sentence on what it does, and show the bar in
@@ -77,7 +86,7 @@ add form on a desktop. Still to look at, adding what is found to this epic:
 - the Epics, Plan, Delivery, Docs, Activity and Ask pages.
 
 ### PM22 Make the item form explain itself, and add Type
-**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm22-form-hints-type` · **Change:** routine
 
 Raised by Nick on 2026-10-15: the add item screen has no **Type**, and **Job** and **Plan tasks**
 don't say what they are.

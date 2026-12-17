@@ -218,7 +218,7 @@ The prose, exactly as today …
   | ---------- | -------------------------------------------------------------- | ------------------- |
   | `Status`   | `todo` · `in progress` · `blocked` · `in review` · `built` · `done` | the card's column |
   | `Size`     | `S` · `M` · `L` · ranges like `S–M`                            | shown; weights (§16) |
-  | `Job`      | free text; overrides the heading tag                          | shown, filterable   |
+  | `Job`      | free text; overrides the heading tag; shown as *Area* (PM22) | shown, filterable   |
   | `Branch`   | branch names, in backticks, comma-separated                    | links (§6)          |
   | `Plan`     | `PROGRESS.md` task numbers, comma-separated                    | links (§6)          |
   | `Waiting`  | free text: who or what it waits on                             | shown with blocked and built |
@@ -805,7 +805,7 @@ of the page, and the clicked sidebar link is marked busy (`aria-busy`) until the
 brand and the views (Activity hidden) in a row, then a project picker select ("Projects…", going to
 `/`, and each project) at half width with the user menu to its right, then the page. The project list is replaced
 by the select. Inside a project, the head is compact (no repository crumb, a 24 px name, a one-line
-sync), the batch bar is hidden unless edits are unsaved and the batch toggle always, the tab bar
+sync), the batch bar is hidden unless edits are unsaved, the tab bar
 becomes a narrow view select that shares a row with *Filters* and the add buttons (shortened to
 "+ item" and "+ bug"), the "in the file's order" and drag hints are hidden, and filters fold behind
 a *Filters (n)* button.
@@ -818,10 +818,10 @@ teal, done green. Light and dark follow `prefers-color-scheme`.
 
 ### The home page (`/`, signed out)
 
-A short page for a first-time visitor (PM12, PM58, PM75): who it is for, the product itself, and how to
-start. Its pictures are screenshots of the demo, which each one opens; `make screenshots` retakes them
-(`scripts/screenshots.ts`, light and dark, desktop and phone) and should be run after a change to how a
-project looks. The text is in Appendix F.
+A short page for a first-time visitor (PM12, PM58, PM75): why the backlog belongs with the code, what
+Project Magic adds, and how to start. Its picture is a screenshot of the demo, which it opens;
+`make screenshots` retakes it (`scripts/screenshots.ts`, light and dark, desktop and phone) and should be
+run after a change to how a project looks. The text is in Appendix F.
 
 ### The demo (`/demo`, anyone)
 
@@ -894,13 +894,13 @@ Branches (active branches, main included). Board, Plan, Delivery and Docs have n
   another status, *bug*, job, `For:`, epic, size), and the source line, with "waiting on …", "no meta
   line" and the inferred status (§13) after it, all joined by ` · `. Above the list, "In the file’s
   order, which is its priority." Filters: **Status** (`all`, or each in the order of Appendix D),
-  **Job** (`all`, or each job in use, sorted), **Show done** (a tick-box with the count of done items
+  **Area** (`all`, or each area in use, sorted; the `Job` key and heading tag, PM22), **Show done** (a tick-box with the count of done items
   on main; done items are hidden unless asked for, or a status is chosen, which disables the box,
   PM26), **Type** (`all`, or each type in use; shown when any item has one), **Epic** (`any`, or each
   epic as `<id> <title>`; shown when any exist), and **For** (`anyone`, `mine` when signed in, then
   `people`, `agents` and each other value in use, sorted). Each is mirrored in the URL (`status`,
   `job`, `done=1`, `type`, `epic`, `for`, by a shallow replace) so a filtered list can be shared.
-  While a Status, Job, Type, Epic or For filter is set, notes and the preamble are hidden. A section
+  While a Status, Area, Type, Epic or For filter is set, notes and the preamble are hidden. A section
   is shown only when it has a row to show, unless nothing is filtered *and* done items are shown: so
   by default a section with only done items, only notes, or nothing is hidden. *Add item* and *Add
   bug* for editors (`/new` and `/new?bug=1`). A **Health** panel (collapsed, `#health`, shown when
@@ -1032,18 +1032,20 @@ project and the item, linking to both. With nothing: "Nothing in the last 14 day
 ### 10.1 Operations
 
 - **Edit an item** (`/p/{repo}/i/{id}/edit`): title, meta as fields and body as markdown (with a
-  *Write* / *Preview* switch). The fields: **Id**, **Title**, **Status** (the six), **Job**
-  (suggesting the jobs in use), **Size** (suggesting S, S–M, M, M–L, L), **For** (suggesting
+  *Write* / *Preview* switch). The fields: **Id**, **Title**, **Status** (the six), **Type** (feature, bug or chore), **Area**
+  (suggesting the areas in use; "The part of the product this belongs to, such as MONEY. It is shown
+  after the title."), **Size** (suggesting S, S–M, M, M–L, L), **For** (suggesting
   `person`, `agent` and the values in use; "person.<login> or agent.claude… Empty is anyone's."),
   **Epic** (suggesting declared epics; "Pick an epic, or type a new name to start one. Empty is
   none."), **★ On the cut line**, **Waiting on** (shown for blocked and
-  built, or when it has a value), **Plan tasks** (suggesting current tasks) and **Branch**. The form
-  is read with values trimmed, the title's and waiting reason's whitespace collapsed, the job
-  upper-cased, the epic's whitespace collapsed, `For:` without spaces, and CRLF in the body made LF. It is refused with a message when
-  the title is empty ("A title is needed.") or more than one line, the job isn't one capitalised
-  word, `For:` is bad, the epic is a bad name (below), a plan task isn't a task number, or a changed
+  built, or when it has a value), **Plan tasks** (suggesting current tasks; "Which tasks in the plan build this, such as 3.4"; hidden
+  when the project has no plan) and **Branch** (named `<type>/<id>-<slug>`). The form
+  is read with values trimmed, the title's and waiting reason's whitespace collapsed, the area
+  upper-cased, the type collapsed to a single word, the epic's whitespace collapsed, `For:` without spaces, and CRLF in the body made LF. It is refused with a message when
+  the title is empty ("A title is needed.") or more than one line, the area isn't one capitalised
+  word, the type isn't a single word, `For:` is bad, the epic is a bad name (below), a plan task isn't a task number, or a changed
   id is taken. The messages: "A title is needed.", "The title is one line of text." (also for a
-  title starting `###`), "A job is one word in capitals, such as PRO.", "For <the §5.1 problem>.",
+  title starting `###`), "An area is one word in capitals, such as MONEY.", "Type is a single word, such as bug or chore.", "For <the §5.1 problem>.",
   "Plan tasks are numbers such as 46 or 5.8, separated by commas.", "An epic's name is at most 80
   characters.", "An epic is an id such as EP3, or a name in plain text.", and §10.1's id messages.
   **The Epic field** takes an epic id (`EP3`, any case), or a name: the name of an
@@ -1333,8 +1335,8 @@ Until that is set, §16 doesn't count deploys whose commit is a Project Magic ed
 Every edit is a commit, a PR and a squash merge, which takes seconds and puts one commit on main
 per click. For a run of small changes, such as setting several statuses or tidying the order, a
 project can use **batch edits**. They are on by default: a project opts out with
-`batch_edits: false`, and each person can turn them off for themselves (*Batch edits: on/off* in the
-batch bar, `POST /settings/batch`, stored in `user_pref.batch_edits`, default on). Until migration
+`batch_edits: false`, and each person can turn them off for themselves (the *Batch edits* switch
+on `/settings`, `POST /settings/batch`, stored in `user_pref.batch_edits`, default on; PM76). Until migration
 005 has run, edits are saved at once as before.
 
 - **What is held.** An item edit (add, edit, status, move, remove) by a person whose edits are
@@ -1351,8 +1353,8 @@ batch bar, `POST /settings/batch`, stored in `user_pref.batch_edits`, default on
   (migration 006, a cache), else GitHub. A replay continues from the last one when the earlier edits
   are the same. An edit that no longer applies is left out of the view and reported when the batch is
   saved.
-- **The batch bar**, above the tabs for editors: "<n> unsaved edits, saved together after a quiet
-  minute." (or ", saving now…") with **Save now**, or "Batch edits are available."; then each pending
+- **The batch bar**, above the tabs for editors, only while there are unsaved edits (PM76): "<n>
+  unsaved edits, saved together after a quiet minute." (or ", saving now…") with **Save now**; then each pending
   edit in a few words (`add NW12 <title>`, `edit NW9 (status built, title, text, details)`, `move NW9`,
   `remove NW9`) with its author and **Discard**, and, for a conflicted one, "— not saved: <why>.". A
   pending edit can't be discarded while a save holds it ("That edit is being saved right now, so it
@@ -2725,23 +2727,25 @@ Newsreader optical sizes 6–72 at 400/500 and italic 400.
 ## Appendix F. The home page's text (§9)
 
 `src/lib/components/Landing.svelte` holds the text; this is its argument, shortened for PM75 on
-2026-12-17. It follows one item, the demo's AW12, from the file to its branch to the board, rather than
-describing each feature.
+2026-12-17. Its subject is why the backlog belongs beside the code; what a tracker does is taken as known.
 
 - **Header:** brand; *Demo* (`/demo`), *Self-host* (`#self-host`) and *Sign in* (`/signin`).
-- **Hero:** "One version of the truth, for software products", then who it is for: people with AI agents
-  building their software and more going on than they can follow. The first button follows the sign-up
-  mode (§17, tenants §8.1): *Start with GitHub* (open), *Request access with GitHub* (approval), *Sign in
-  with GitHub* (closed), each with a line under it; the second is *See a demo project*. Beside it, the
-  demo's overview card.
-- **The backlog is a file in your repository** (`#how`): an item's markdown, and a link to the demo's
-  whole file.
-- **Every branch is read, not only main**: the item's page, with its branch's changes (§7.2 rule 3).
-- **The board moves when the work does**: status is derived, and an edit is a commit as you.
+- **Hero:** "One version of the truth, for software products", then the claim: the backlog belongs in the
+  repository, with the code. The first button follows the sign-up mode (§17, tenants §8.1): *Start with
+  GitHub* (open), *Request access with GitHub* (approval), *Sign in with GitHub* (closed), each with a line
+  under it; the second is *See a demo project*. Beside it, the demo's
+  overview card.
+- **A separate tracker is a second copy of the truth** (`#why`): the claim beside one commit of the demo's
+  AW12 that changes the code and `backlog.md` together; five moments (an agent starts, decides, is
+  reviewed, merges, a release breaks), each in a tracker and in the repository; why an MCP link to the
+  tracker doesn't solve it; then the founder's words.
+- **Project Magic is how you read it all** (`#how`): the truth is now spread over branches and
+  repositories, and Project Magic reads it; edits are commits as you; nothing is locked in. With a link
+  to the demo's `backlog.md`.
 - **Getting started** (`#start`): connect GitHub, the set-up pull request that merges itself (§7.3a),
   let the agents work.
 - **What it reads, writes and keeps** (`#trust`): reads, writes, keeps, AI and its opt-outs. Where main
   needs a review, an edit waits in its pull request; there is nothing to recommend until PM71.
 - **Pricing**, and **Or run your own copy** (`#self-host`).
 
-The founder's note and the section for the people who run it for a team are on `/about`.
+The section for the people who run it for a team is on `/about`.
