@@ -89,8 +89,11 @@ export function editChange(it: EditableItem, v: ItemFormValues): ItemChange {
 			? { plan: v.plan ? v.plan.split(',') : [] }
 			: {}),
 		...(v.waiting !== was.waiting ? { waiting: v.waiting } : {}),
-		// Back to the default removes the key rather than writing `Type: feature`.
-		...(v.type !== was.type ? { type: v.type === DEFAULT_TYPE ? '' : v.type } : {}),
+		// Back to the item's own default removes the key; in the bugs file that default is
+		// 'bug', so choosing 'feature' there is written explicitly, not silently ignored.
+		...(v.type !== was.type
+			? { type: v.type === (it.file ? 'bug' : DEFAULT_TYPE) ? '' : v.type }
+			: {}),
 		...(v.assignee !== was.assignee ? { for: v.assignee } : {}),
 		...(v.epic !== was.epic ? { epic: v.epic } : {}),
 		...(metaJob && v.job !== was.job ? { job: v.job } : {})

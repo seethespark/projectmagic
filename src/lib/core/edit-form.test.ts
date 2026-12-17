@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseBacklog, type Item } from './backlog.ts';
 import { editChange, formValues, statusChange } from './edit-form.ts';
+import { formatMeta } from './meta.ts';
 import { fixture } from './fixtures.ts';
 import { splice } from './splice.ts';
 
@@ -111,6 +112,32 @@ Body.
 		};
 		expect(formValues(bug).type).toBe('bug');
 		expect(editChange(bug, formValues(bug))).toEqual({});
+	});
+
+	it('writes Type explicitly in the bugs file when the choice differs from bug (PM22)', () => {
+		const bug = {
+			...editable(parseBacklog('### BUG1 Broken\n**Status:** todo\n').items[0]),
+			file: 'bugs.md'
+		};
+		// Choosing feature on a bugs.md item is written, not silently ignored.
+		const toFeature = editChange(bug, { ...formValues(bug), type: 'feature' });
+		expect(toFeature.meta).toEqual([
+			{ key: 'Status', value: 'todo' },
+			{ key: 'Type', value: 'feature' }
+		]);
+		// Choosing chore is written too.
+		expect(editChange(bug, { ...formValues(bug), type: 'chore' }).meta).toContainEqual({
+			key: 'Type',
+			value: 'chore'
+		});
+		// An item already storing Type: feature, set back to bug, drops the key (bug by file).
+		const stored = {
+			...editable(parseBacklog('### BUG1 Broken\n**Status:** todo · **Type:** feature\n').items[0]),
+			file: 'bugs.md'
+		};
+		expect(formValues(stored).type).toBe('feature');
+		const backToBug = editChange(stored, { ...formValues(stored), type: 'bug' });
+		expect(formatMeta(backToBug.meta!)).toBe('**Status:** todo');
 	});
 });
 

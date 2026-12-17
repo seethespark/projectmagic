@@ -26,7 +26,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		size: '',
 		status: 'todo',
 		waiting: '',
-		type: bugs ? 'bug' : 'feature',
+		type: bugs ? 'bug' : DEFAULT_TYPE,
 		plan: '',
 		branch: '',
 		assignee: '',
@@ -94,7 +94,8 @@ export const actions: Actions = {
 						waiting: v.waiting,
 						// The bugs file needs no Type: its items are bugs already (PM2); elsewhere
 						// only a non-default type is written.
-						...(file || v.type === DEFAULT_TYPE ? {} : { type: v.type }),
+						// The bugs file implies 'bug', so only a different choice is written.
+						...(v.type === (file ? 'bug' : DEFAULT_TYPE) ? {} : { type: v.type }),
 						for: v.assignee,
 						epic: epic.epic
 					})

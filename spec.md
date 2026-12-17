@@ -1042,12 +1042,12 @@ project and the item, linking to both. With nothing: "Nothing in the last 14 day
   none."), **★ On the cut line**, **Waiting on** (shown for blocked and
   built, or when it has a value), **Plan tasks** (suggesting current tasks; "Which tasks in the plan build this, such as 3.4"; hidden
   when the project has no plan) and **Branch** (named `<type>/<id>-<slug>`). The form
-  is read with values trimmed, the title's and waiting reason's whitespace collapsed, the job
-  upper-cased, the epic's whitespace collapsed, `For:` without spaces, and CRLF in the body made LF. It is refused with a message when
-  the title is empty ("A title is needed.") or more than one line, the job isn't one capitalised
-  word, `For:` is bad, the epic is a bad name (below), a plan task isn't a task number, or a changed
+  is read with values trimmed, the title's and waiting reason's whitespace collapsed, the area
+  upper-cased, the type collapsed to a single word, the epic's whitespace collapsed, `For:` without spaces, and CRLF in the body made LF. It is refused with a message when
+  the title is empty ("A title is needed.") or more than one line, the area isn't one capitalised
+  word, the type isn't a single word, `For:` is bad, the epic is a bad name (below), a plan task isn't a task number, or a changed
   id is taken. The messages: "A title is needed.", "The title is one line of text." (also for a
-  title starting `###`), "A job is one word in capitals, such as PRO.", "For <the §5.1 problem>.",
+  title starting `###`), "An area is one word in capitals, such as MONEY.", "Type is a single word, such as bug or chore.", "For <the §5.1 problem>.",
   "Plan tasks are numbers such as 46 or 5.8, separated by commas.", "An epic's name is at most 80
   characters.", "An epic is an id such as EP3, or a name in plain text.", and §10.1's id messages.
   **The Epic field** takes an epic id (`EP3`, any case), or a name: the name of an
