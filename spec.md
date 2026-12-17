@@ -138,7 +138,9 @@ new_id_prefix: BP                # default: none, inferred (§10.1); the prefix 
 auto_merge: true                 # default true; merge each edit's PR straight away (§10.2)
 batch_edits: true                # default true; hold edits and save them as one commit (§10.5)
 inference: true                  # default true; false opts out of model-inferred statuses and Ask (§13)
-accept: none                     # default none; which built items may be accepted without a further person's check (PM68): none, internal (routine, and reviewed once its PR is approved) or all
+accept: none                     # default none; which built items the acceptance rules cover (§10.1a): none, internal or all
+accept_approval: review          # default review; what approves a `reviewed` item: review (an approving review) or merge (a person's merge counts too)
+accept_auto: false               # default false; whether covered items are accepted without anyone pressing a button
 production_environments:         # default: ["Production*"], GitHub deployment environments (§16.6)
   - "Production – orchard-web"
 ```
@@ -155,7 +157,7 @@ production_environments:         # default: ["Production*"], GitHub deployment e
   a path or `null`; `docs`, `docs_exclude`, `production_environments` lists of non-blank strings;
   `active_branch_days` and `stall_hours` whole numbers above 0; `bug_prefix` one to four capital letters
   (`^[A-Z]{1,4}$`); `new_id_prefix` the same, or `null`; `auto_merge`, `batch_edits`, `inference`
-  booleans; `accept` one of `none`, `internal`, `all`. A `backlog` value replaces the candidate
+  booleans; `accept` one of `none`, `internal`, `all`; `accept_approval` `review` or `merge`; `accept_auto` a boolean. A `backlog` value replaces the candidate
   list with that one path.
 
 The warnings are cached with the parse and shown on the project's health panel. A config cached
@@ -249,7 +251,8 @@ The prose, exactly as today …
   billing or migrations) or `routine` (any other internal change). The value is kept as written and
   shown on the item page; **a missing or unknown value counts as `customer`**, so a mistake never
   skips a person's check, the item page says when the value is assumed, and an unknown value is
-  listed in the health panel. Reading the key changes nothing yet: no status is worked out from it.
+  listed in the health panel. No status is worked out from it; the acceptance
+  rules (§10.1a) are what read it.
 
   Unknown keys are kept and shown as-is. **A missing meta line is not an error.** The item is
   `todo` unless a branch or PR says otherwise, and the item is flagged `no-meta` (`<id> has no meta
@@ -668,7 +671,7 @@ project         id, github_repo_id unique, owner, repo, installation_id, tenant_
                 hidden, pinned, over_limit, config_json, last_sync_at, last_error,
                 sync_started_at, sync_again, last_webhook_at,
                 edit_state pending|edits-not-merged|needs-merge-by-hand, edit_detail, edit_pr,
-                uninstalled_at, initialised_at;  unique (owner, repo)
+                uninstalled_at, initialised_at, accept_claimed_at;  unique (owner, repo)
 membership      (user_id, project_id) pk, role none|viewer|editor|maintainer, source manual|github,
                 synced_at, granted_by, granted_at
 ref             (project_id, name) pk, head_oid, committed_at, ahead, behind, active,
@@ -679,7 +682,7 @@ done_item       (project_id, item_id) pk, title, last_body, removed_oid, removed
 history_cursor  project_id pk, last_commit_oid, present_json {id: {title, text, status}}
 doc_blob        oid pk, text
 blob_text       oid pk, text, fetched_at                       -- backlog texts for replaying batches
-edit_log        id, project_id, user_id null, item_id, op, base_oid, commit_oid, pr_number, at, error
+edit_log        id, project_id, user_id null, item_id, op, base_oid, commit_oid, pr_number, at, error, rule null
                 index (project_id, at desc)
 webhook_delivery delivery_id pk, project_id null, event, received_at
 item_inference  (project_id, item_id) pk, source, status, waiting, model, created_at
@@ -764,7 +767,8 @@ installations, audit log, `project.tenant_id` and `over_limit`, `membership.sour
 `016_observability` (`error_group`, `app_error`, `job_run`, `cron_run`, `github_budget`,
 `ops_alert`, `project.failing_since` and `fail_count`, `webhook_delivery.outcome`, `detail` and `ms`,
 `installation.token_error`, `app_user.refresh_error`, `tenant_setting.digest_last_error` and
-`digest_failed_at`, §22).
+`digest_failed_at`, §22); `017_acceptance`
+(`edit_log.rule` and `project.accept_claimed_at`, §10.1a).
 
 ## 9. The views
 
@@ -1128,6 +1132,46 @@ project and the item, linking to both. With nothing: "Nothing in the last 14 day
 The backlog's commit messages are `Backlog: <op> <ID> <title>` (`Backlog: edit NW9 DXF export`,
 `Backlog: add …`, `Backlog: move …`, `Backlog: remove …`). Plan status cells and documents are
 edited too (§13, PM6), in the same way: a commit on the `projectmagic` branch, merged at once.
+
+### 10.1a Acceptance rules
+
+`accept` in `.projectmagic.yml`, read from main only, says which `built` items can be accepted without
+checking each one (PM68): `none` (the default), `internal` or `all`. `src/lib/core/accept.ts` decides,
+and gives a reason whenever an item waits. Anything unknown waits.
+
+**Covered** means all of these:
+
+- Main's own meta line says `built` (§7.2 rule 4).
+- It has no unsaved edit, unread agent's reply (`Reply:`) or unread comment (`Comment:`).
+- `Waiting:` is empty or only the routine check: "check", "acceptance", "review", "look", "approval" or
+  "sign-off", alone or as "a …", "the …", "your …", "a person's …" (or human's, owner's or founder's) or "Sam's …", where
+  Sam starts the login of a tenant member or a name used in `For: person.…`. Anything more ("Sam's check
+  on a phone", "the lawyer's review") is something specific and waits, under `all` too.
+- Under `internal`, its `Change:` is `routine`; or it is `reviewed` and **every** stored merged PR naming
+  it was approved. `customer`, or no `Change:`, waits.
+
+**Approval** is GitHub's latest opinionated reviews by people who can write to the repository: at least
+one approves and none still asks for changes. Apps don't count. With `accept_approval: merge`, a PR merged
+by a person counts too; this is weaker, since an agent using that person's account could merge. The
+delivery sync keeps the approvers and who merged on the PR's event (§16.6), for PRs merged in the last
+30 days. A PR whose reviews haven't been read isn't approved. Each sync
+reads again the reviews of unapproved PRs that a built `reviewed` item needs, so approving after the merge
+works.
+
+**In bulk** (`/p/{repo}/accept`, editors): the covered items with their evidence, ticked except where CI
+failed, then the ones still waiting and why. *Accept n items* judges them again and writes one commit
+per backlog file, as the person. An item that changed since the page loaded is left alone. The
+overview card links to it: "Accept n items together".
+
+**Automatically**, with `accept_auto: true`: after a sync, the covered items whose newest merged PR passed
+CI, written as the App because no person is acting. Not while an edits PR is open, not twice in a day for
+one item (so one sent back isn't taken again at once), and not within an hour of a failure. One run at a
+time (`project.accept_claimed_at`). It needs migration 017.
+
+**The record**: each acceptance, by button or rule, is an `edit_log` row with `op` `accept`, the person
+(null when automatic) and the `rule`. The item page says who or which rule accepted it. Delivery's *Time
+to restore* names the rule behind a production bug when its fix, or the text of an item the fix names,
+names an item a rule had accepted before that; so does the bug's own page.
 
 ### 10.2 Every edit goes to the `projectmagic` branch
 
@@ -2573,7 +2617,8 @@ every key:      DOCS/spec.md (section 4)` / `#   Backlog and branch rules: DOCS/
 / `#   Agents: the rules above are also in AGENTS.md and CLAUDE.md, under "Project Magic".` / `#`;
 then each default commented out in the order `name`, `backlog`, `progress`, `bugs`, `bug_prefix`,
 `epics`, `docs` (as a list), `main`, `active_branch_days`, `stall_hours`, `auto_merge`, `batch_edits`,
-`inference`, `accept`;
+`inference`, `accept`,
+`accept_approval`, `accept_auto`;
 a blank line; `# The prefix suggested for a new item, such as PM12. Change it, or remove the line to
 take` / `# the prefix from the ids already in the backlog.`; and `new_id_prefix: <P>`.
 

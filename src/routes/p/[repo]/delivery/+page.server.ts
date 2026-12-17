@@ -1,3 +1,5 @@
+import { rulesBehind } from '#lib/core/accept.ts';
+import { acceptances } from '#lib/server/accept.ts';
 import { loadDelivery } from '#lib/server/delivery.ts';
 import { projectState } from '#lib/server/project-state.ts';
 import { inline } from '#lib/server/views.ts';
@@ -6,6 +8,12 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const s = await projectState({ locals, params });
 	const d = await loadDelivery(s, locals.project!.id);
+	// The text of an item, shipped or not, for tracing a production bug to what a rule accepted (PM68).
+	const textOf = (id: string) =>
+		s.items.find((i) => i.id.toLowerCase() === id.toLowerCase())?.body ??
+		s.done.find((x) => x.id.toLowerCase() === id.toLowerCase())?.body ??
+		null;
+	const accepted = await acceptances(locals.project!.id);
 	const titleOf = new Map(s.items.map((i) => [i.id, i.titleText]));
 	return {
 		...d,
@@ -25,7 +33,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			url: r.pr.url ?? null,
 			from: r.fromKind,
 			hours: r.hours,
-			deployed: r.deploy?.at ?? null
+			deployed: r.deploy?.at ?? null,
+			behind: rulesBehind(r.pr.backlog, textOf, accepted, r.pr.at)
 		})),
 		founder: d.founder.map((f) => ({
 			...f,

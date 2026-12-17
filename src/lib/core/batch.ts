@@ -17,6 +17,9 @@ export interface BatchResult {
 	conflicts: { id: number; detail: string }[];
 }
 
+/** What an edit is recorded as: marking a built item done is an acceptance (PM68). */
+export const opName = (op: Op): string => (op.op === 'edit' && op.accepted ? 'accept' : op.op);
+
 export const opItem = (op: Op): string => (op.op === 'add' ? op.item.id : op.id);
 
 export function applyBatch(text: string, edits: PendingOp[]): BatchResult {
@@ -78,6 +81,7 @@ export function pendingLabel(op: Op): string {
 		case 'comment':
 			return `comment on ${op.id}`;
 		case 'edit': {
+			if (op.accepted) return `accept ${op.id}`;
 			const c = op.change;
 			const status = c.meta?.find((m) => m.key.toLowerCase() === 'status')?.value;
 			const parts = [
