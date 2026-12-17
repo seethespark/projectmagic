@@ -23,7 +23,11 @@
 
 {#if data.accepted || data.skipped}
 	<p role="status">
-		{#if data.accepted}Accepted {plural(data.accepted, 'item')}{#if data.pendingMerge}; it reaches {data.main}
+		{#if data.accepted}Accepted {plural(data.accepted, 'item')}{#if data.pendingMerge}; {data.accepted ===
+				1
+					? 'it reaches'
+					: 'they reach'}
+				{data.main}
 				when the edits PR is merged{/if}.{/if}
 		{#if data.skipped}
 			{plural(data.skipped, 'item')} changed meanwhile, so {data.skipped === 1
