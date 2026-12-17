@@ -8,13 +8,14 @@ const FROM = 'Project Magic <notifications@projectmagic.work>';
 /** Whether this copy of Project Magic can send email at all. */
 export const emailOn = () => !!POSTMARK_SERVER_TOKEN;
 
-/** Postmark's refusal. `address` says the address is at fault, not us: it is malformed (300), or it
- * bounced, was suppressed or marked us as spam (406), and trying again won't help. */
+/** Postmark's refusal. `address` says the address is at fault, not us: it bounced, was suppressed or
+ * marked us as spam (406). A request it finds invalid (300) isn't counted: the sender may be what is
+ * wrong, and then every address would be blamed. */
 export class EmailRefused extends Error {
 	address: boolean;
 	constructor(status: number, code: number | null, message: string) {
 		super(`Postmark said ${status}${code ? ` (${code})` : ''}: ${message.slice(0, 200)}`);
-		this.address = code === 300 || code === 406;
+		this.address = code === 406;
 	}
 }
 

@@ -2290,7 +2290,7 @@ units, GBP); a blank price takes it off sale and moves nobody.
   migration 019, unless they have an address to remove): an address, which is sent a link to confirm it
   and nothing else until they do; *Turn it off/on*; *Send the link again*; *Remove the address*. A
   confirmation can be sent once a minute and five times a day, and removing the address doesn't reset
-  that. An address Postmark refuses (codes 300 and 406) is unconfirmed, and Settings says so. Email goes
+  that. An address Postmark refuses (code 406) is unconfirmed, and Settings says so. Email goes
   through Postmark's transactional stream with no tracking, from a sender that takes no replies, and says
   to use Feedback. Each digest has a `List-Unsubscribe` header and a link to stop it. The links,
   `/email/confirm/[token]` (three days) and `/email/unsubscribe/[token]` (no limit), are public: the token is

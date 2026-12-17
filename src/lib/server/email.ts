@@ -4,7 +4,7 @@
 // nothing, because mail scanners open links: the page has a button.
 import { createHash } from 'node:crypto';
 import { SESSION_SECRET } from '$app/env/private';
-import { confirmEmail } from '#lib/core/email.ts';
+import { confirmEmail, emailProblem } from '#lib/core/email.ts';
 import { sign, unsign } from './crypto.ts';
 import { db } from './db.ts';
 import { failed, missingSchema } from './ops.ts';
@@ -15,7 +15,7 @@ import { EmailRefused, emailOn, sendEmail } from './postmark.ts';
 const CONFIRMS_A_DAY = 5;
 const CONFIRM_DAYS = 3;
 export const REFUSED_ADDRESS =
-	'Email to this address was refused: it may have bounced, or been marked as spam. Nothing more is sent to it. Use another address, or send the link again once it is fixed.';
+	'Email to this address was refused: it may have bounced, or been marked as spam. Nothing more is sent to it. Give another address, or the same one once it is fixed.';
 
 export type LinkKind = 'confirm' | 'unsubscribe';
 
@@ -48,7 +48,10 @@ export async function readEmailLink(
 		{ email: string | null; github_login: string; confirmed: boolean; digest: boolean }[]
 	>`select e.email, u.github_login, e.confirmed_at is not null as confirmed, e.digest
 		from user_email e join app_user u on u.id = e.user_id
-		where e.user_id = ${userId} and u.disabled_at is null`;
+		where e.user_id = ${userId} and u.disabled_at is null`.catch((e) => {
+		if (missingSchema(e)) return [];
+		throw e;
+	});
 	if (!r?.email || mark(r.email) !== of) return null;
 	return {
 		userId,
@@ -92,9 +95,11 @@ export async function setEmail(
 ): Promise<Result> {
 	if (!emailOn()) return { ok: false, reason: 'Email isn’t set up here.' };
 	const email = raw.trim();
+	const problem = emailProblem(email);
+	if (problem) return { ok: false, reason: problem };
 	const [had] = await db()<{ email: string | null; confirmed: boolean }[]>`
 		select email, confirmed_at is not null as confirmed from user_email where user_id = ${user.id}`;
-	if (had?.confirmed && had.email === email)
+	if (had?.confirmed && had.email?.toLowerCase() === email.toLowerCase())
 		return { ok: true, done: 'That address is already confirmed.' };
 	const [claimed] = await db()`
 		insert into user_email as e (user_id, email, origin, confirms, confirms_from, confirm_sent_at)

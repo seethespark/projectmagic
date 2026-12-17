@@ -40,8 +40,13 @@ export async function sendEmailDigests(
 	const projectsOf = new Map<string, Promise<ProjectRow[]>>();
 	const digests = new Map<string, Promise<DigestProject | null>>();
 	const once = <T>(m: Map<string, Promise<T>>, k: string, load: () => Promise<T>) => {
-		if (!m.has(k)) m.set(k, load());
-		return m.get(k)!;
+		const had = m.get(k);
+		if (had) return had;
+		const p = load();
+		m.set(k, p);
+		// A failure is this person's only: the next one reads it afresh.
+		p.catch(() => m.delete(k));
+		return p;
 	};
 
 	const started = Date.now();

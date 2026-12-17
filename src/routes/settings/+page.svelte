@@ -42,7 +42,7 @@
 							<input type="hidden" name="on" value={data.email.digest ? '0' : '1'} />
 							<button class="button">Turn it {data.email.digest ? 'off' : 'on'}</button>
 						</form>
-					{:else}
+					{:else if !data.email.problem}
 						<form method="POST" action="?/email">
 							<input type="hidden" name="email" value={data.email.email} />
 							<button class="button">Send the link again</button>

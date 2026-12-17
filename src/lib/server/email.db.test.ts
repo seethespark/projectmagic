@@ -183,13 +183,32 @@ describe.skipIf(!sql)('email', () => {
 	});
 
 	it('gives up when Postmark itself refuses us, and tries everyone again next time', async () => {
-		for (const l of ['ana', 'bo']) await confirmed(l);
+		await sql!`insert into membership (user_id, project_id, role) values (${ids.cy}, ${ids.web}, 'viewer')`;
+		await sql!`insert into tenant_member (tenant_id, user_id, role) values (${ids.tenant}, ${ids.di}, 'admin')`;
+		for (const l of ['ana', 'bo', 'cy', 'di']) await confirmed(l);
 		answer = () => refuse(401, 10);
-		expect(await digests()).toMatchObject({ sent: 0, failed: 2 });
+		expect(await digests()).toEqual({ sent: 0, failed: 3, left: 1 });
 		const [j] = await sql!`select error from job_run where kind = 'email' order by id desc limit 1`;
 		expect(j.error).toContain('Postmark said 401 (10)');
 		answer = ok;
-		expect(await digests()).toMatchObject({ sent: 2 });
+		expect(await digests()).toEqual({ sent: 4, failed: 0, left: 0 });
+		await sql!`delete from membership where user_id = ${ids.cy}`;
+		await sql!`delete from tenant_member where user_id = ${ids.di}`;
+	});
+
+	it('doesn’t blame the addresses when the sender may be what is wrong', async () => {
+		await confirmed('ana');
+		answer = () => refuse(422, 300);
+		expect(await digests()).toMatchObject({ failed: 1 });
+		expect(await E.emailSetting(ids.ana)).toMatchObject({ confirmed: true, problem: null });
+	});
+
+	it('keeps an address confirmed when it is given again', async () => {
+		await confirmed('ana');
+		expect(await E.setEmail(user('ana'), 'Ana@X.test', O)).toMatchObject({ ok: true });
+		expect(await E.setEmail(user('ana'), 'a@b.co, c@d.co', O)).toMatchObject({ ok: false });
+		expect(sent).toHaveLength(0);
+		expect(await E.emailSetting(ids.ana)).toMatchObject({ confirmed: true });
 	});
 
 	it('limits confirmations, and removing the address doesn’t reset that', async () => {

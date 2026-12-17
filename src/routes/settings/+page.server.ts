@@ -1,5 +1,4 @@
 import { removeMember, deleteAccount } from '#lib/server/members.ts';
-import { emailProblem } from '#lib/core/email.ts';
 import { emailSetting, removeEmail, setEmail, setEmailDigest } from '#lib/server/email.ts';
 import { clearSession } from '#lib/server/session.ts';
 import { lastAdminProblem } from '#lib/server/users.ts';
@@ -23,8 +22,6 @@ export const actions: Actions = {
 	// Their own address, for the daily email (PM44).
 	email: async ({ locals, request, url }) => {
 		const typed = String((await request.formData()).get('email') ?? '');
-		const problem = emailProblem(typed);
-		if (problem) return fail(400, { emailReason: problem, typed });
 		const res = await setEmail(locals.user!, typed, url.origin);
 		return res.ok ? { emailDone: res.done } : fail(400, { emailReason: res.reason, typed });
 	},
