@@ -8,6 +8,7 @@ import { describe, itemSource, splice, SpliceError, type Op } from '#lib/core/sp
 import { wantsReview } from '#lib/core/approve.ts';
 import { approveAndMerge, vouch, type Approver, type MergeReply } from './approve.ts';
 import type { GitHubClient } from './github-client.ts';
+import { plainMessage } from '#lib/core/by-email.ts';
 
 export const EDITS_PR_TITLE = 'Project Magic edits';
 
@@ -241,6 +242,7 @@ export async function applyChange(
 		}
 		if (next === text) return cleanup({ kind: 'unchanged' });
 		message = change.describe(text);
+		if (t.forSomeone) message = plainMessage(message);
 
 		const put = await gh.send<{ commit: { sha: string } }>(
 			'PUT',

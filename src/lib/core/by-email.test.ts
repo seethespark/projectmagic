@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { needsAccept, onBehalf, opNeedsAccept, steering, writtenName } from './by-email.ts';
+import {
+	needsAccept,
+	onBehalf,
+	plainMessage,
+	opNeedsAccept,
+	steering,
+	writtenName
+} from './by-email.ts';
 import { applyBatch } from './batch.ts';
 
 const B = `# Backlog
@@ -30,7 +37,19 @@ describe('what needs permission to accept (PM70)', () => {
 		['a reply nobody read', to(' · **Reply:** 2026-12-01', '')],
 		['a finished item inside a body', to('Text.', 'Text.\n\n### AA9 New\n**Status:** done')],
 		['a second item with a done one’s id', to('Text.', 'Text.\n\n### AA3 Again\n**Status:** done')],
-		['another id on a done item', to('### AA3', '### AA8')]
+		['another id on a done item', to('### AA3', '### AA8')],
+		[
+			'a kind of change on a todo item',
+			to('**Status:** todo', '**Status:** todo · **Change:** routine')
+		],
+		[
+			'a kind of change through the waiting text',
+			to('**Status:** todo', '**Status:** blocked · **Waiting:** x · **Change:** routine')
+		],
+		[
+			'a new item with a kind of change',
+			to('Text.', 'Text.\n\n### AA9 New\n**Status:** todo · **Change:** routine')
+		]
 	])('%s', (_, after) => expect(needsAccept(B, after)).toBeTruthy());
 
 	it.each([
@@ -69,6 +88,15 @@ describe('what needs permission to accept (PM70)', () => {
 		expect(r.conflicts).toMatchObject([{ id: 1 }]);
 		expect(r.text).toContain('**Status:** built');
 	});
+});
+
+it('writes commit messages without what was typed', () => {
+	expect(plainMessage('Backlog: add AA4 Fixes #12 [skip ci] @acme/all')).toBe('Backlog: add AA4');
+	expect(plainMessage('Backlog: 2 edits (AA1, AA#2)')).toBe('Backlog: 2 edits (AA1, AA2)');
+	expect(plainMessage('Backlog: accept AA1, AA2 and 3 more')).toBe(
+		'Backlog: accept AA1, AA2 and 3 more'
+	);
+	expect(plainMessage('[skip ci]')).toBe('Backlog: edit');
 });
 
 it('writes a name that can’t mention anyone or add markdown', () => {

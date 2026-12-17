@@ -196,12 +196,45 @@ describe.skipIf(!url)('edits by someone with no GitHub account', () => {
 	it('are committed and merged by the App, naming them and never their address', async () => {
 		expect(await edit('pat', title('AA1', 'Better'))).toMatchObject({ kind: 'merged' });
 		expect(hub.s.did).toEqual([
-			{ as: 'app', what: 'commit', message: `Backlog: edit AA1 First\n\n${NOTE}` },
-			{ as: 'app', what: 'merge c1', message: `Backlog: edit AA1 First (#7)|${NOTE}` }
+			{ as: 'app', what: 'commit', message: `Backlog: edit AA1\n\n${NOTE}` },
+			{ as: 'app', what: 'merge c1', message: `Backlog: edit AA1 (#7)|${NOTE}` }
 		]);
 		expect(JSON.stringify(hub.s)).not.toContain('x.test');
 		const [l] = await sql!`select user_id, op from edit_log`;
 		expect([String(l.user_id), l.op]).toEqual([ids.pat, 'edit']);
+	});
+
+	it('can’t set a kind of change, even through the waiting text', async () => {
+		const sneaky: Op = {
+			op: 'edit',
+			id: 'AA1',
+			change: {
+				meta: [
+					{ key: 'Status', value: 'blocked' },
+					{ key: 'Waiting', value: 'x · **Change:** routine' }
+				]
+			}
+		};
+		await expect(edit('pat', sneaky)).rejects.toThrow(/kind of change/);
+		expect(hub.s.main).toBe(BACKLOG);
+	});
+
+	it('write no title GitHub would act on into a commit', async () => {
+		const add: Op = {
+			op: 'add',
+			item: {
+				id: 'AA4',
+				title: 'Fixes #12 [skip ci] @acme/all',
+				meta: [{ key: 'Status', value: 'todo' }]
+			},
+			to: { section: 0, at: 'end' }
+		};
+		await edit('pat', add);
+		expect(hub.s.did.map((d) => d.message.split('\n')[0])).toEqual([
+			'Backlog: add AA4',
+			'Backlog: add AA4 (#7)|Made in Project Magic by Pat Lee, with no GitHub account.'
+		]);
+		expect(hub.s.main).toContain('### AA4 Fixes #12');
 	});
 
 	it('reorder items too', async () => {

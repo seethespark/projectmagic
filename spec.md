@@ -1559,13 +1559,15 @@ Off until a tenant admin turns on *Members → People without a GitHub account*
   in `.github/` or `.claude/`, whatever the configuration calls them. Their comments on an item go in the
   backlog, but not on its pull requests.
 - **Accepting is given apart from editing**, per project, on *Access* (`membership.may_accept`, migration 022;
-  changing the role takes it away). Without it they can't make an item `done`, or `built`, or change a built
-  item's `Change:`, `Waiting:`, `Comment:` or `Reply:`, as a rule could then accept it (§10.1a). This is
+  changing the role takes it away). Without it they can't make an item `done` or `built`, set any item's
+  `Change:` (a new one's included), or change a built item's `Waiting:`, `Comment:` or `Reply:`, as a rule
+  could then accept it (§10.1a). This is
   checked by comparing the file before and after (`src/lib/core/by-email.ts`), so it doesn't matter how the
   edit was made.
 - **The App commits and merges for them**, through the same branch and pull request (§10.2). The commit, the
   squashed commit and the pull request give their name, never their address: "Made in Project Magic by Pat Lee,
-  with no GitHub account." They chose the name, so only letters, numbers and plain punctuation are written, and
+  with no GitHub account." Its commit messages hold the action and the ids, not the titles they typed, which
+  GitHub would act on in a commit on main (`Fixes #12`, `[skip ci]`). They chose the name, so only letters, numbers and plain punctuation are written, and
   no `@`. Before merging, the App makes the checks of §10.2a (only Project Magic's files, only commits it made
   for people who may still edit) and merges the commit it checked; otherwise the pull request waits for
   someone with a GitHub account.
