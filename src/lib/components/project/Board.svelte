@@ -7,6 +7,7 @@
 	import FilterBar from '#lib/components/FilterBar.svelte';
 	import { shownUrl } from '#lib/address.ts';
 	import { assigneeFilter, assigneeMatches } from '#lib/core/assignee.ts';
+	import { BACKLOG_SOURCE } from '#lib/core/status.ts';
 	import StatusPill from '#lib/components/StatusPill.svelte';
 	import { ago } from '#lib/format.ts';
 	import { dragHandlers, setStatus, type MoveState } from '#lib/move.ts';
@@ -182,7 +183,7 @@
 								{#if it.waitingHtml && (it.status === 'blocked' || it.status === 'built' || it.blocked)}
 									<div class="waiting {it.status}">{@html it.waitingHtml}</div>
 								{/if}
-								<div class="source">{it.source}</div>
+								{#if it.source !== BACKLOG_SOURCE}<div class="source">{it.source}</div>{/if}
 							</a>
 						{/each}
 					</div>
