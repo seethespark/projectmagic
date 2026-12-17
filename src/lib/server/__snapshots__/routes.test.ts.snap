@@ -40,6 +40,7 @@ exports[`every route has an access rule (spec §11.2) > lists what each route ch
   "/feedback": "signed-in",
   "/invite/[token]": "signed-in",
   "/p/[repo]": "project: view",
+  "/p/[repo]/accept": "project: edit",
   "/p/[repo]/board": "project: view",
   "/p/[repo]/branches": "project: view",
   "/p/[repo]/delivery": "project: view",

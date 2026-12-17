@@ -108,6 +108,8 @@ export function configTemplate(repo: string, defaultBranch: string): string {
 		`# batch_edits: ${d.batchEdits}`,
 		`# inference: ${d.inference}`,
 		`# accept: ${d.accept}`,
+		`# accept_approval: ${d.acceptApproval}`,
+		`# accept_auto: ${d.acceptAuto}`,
 		'',
 		'# The prefix suggested for a new item, such as PM12. Change it, or remove the line to take',
 		'# the prefix from the ids already in the backlog.',

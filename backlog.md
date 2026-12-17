@@ -133,7 +133,7 @@ and say there when it is assumed.
 Stop and comment on the item, rather than deciding, if something here doesn't fit the code.
 
 ### PM68 Acceptance rules: accept built items in bulk or automatically
-**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check, and migration 017 run in production · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** person.nickwhiteley · **Change:** customer
 
 Raised by Nick on 2026-12-16. Agents finish items faster than one person can accept them. Nick
 already clears the queue by asking an agent in chat, and what he asks for depends on the stage:
@@ -175,6 +175,11 @@ Decided with Nick on 2026-12-16:
   their own pull request. The setting is weaker: an agent using that person's account could merge too.
 - **Under `all`, an item waiting on something specific still waits**, such as a lawyer's read. Only
   items waiting on a routine check are covered.
+
+**Built** (`spec.md` §10.1a): `accept` with `accept_approval` and `accept_auto`, both new; the bulk page
+at `/p/{repo}/accept`, linked from the overview card; automatic acceptance, off by default, written as the
+App; and the rule recorded on each acceptance and named on Delivery beside a production bug that leads
+back to it. This repository's own setting is still `none`.
 
 ### PM71 Edits land without a wait in repositories with branch protection
 **Status:** todo · **Size:** M · **Type:** feature · **For:** agent.claude.opus

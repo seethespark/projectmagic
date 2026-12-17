@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryError, deploymentState, prEvidence, runStarted } from './delivery-sync.ts';
+import {
+	deliveryError,
+	deploymentState,
+	evidenceStale,
+	prEvidence,
+	runStarted
+} from './delivery-sync.ts';
 import { defaults } from '#lib/core/config.ts';
 import type { GitHubClient } from './github-client.ts';
 import { GitHubError } from './github-client.ts';
@@ -59,8 +65,17 @@ describe('prEvidence (PM39)', () => {
 		head: { ref: 'feat/x', sha: 'abc' }
 	};
 	const config = defaults({ name: 'r', defaultBranch: 'main' });
-	const client = (answers: Record<string, unknown>): GitHubClient =>
+	const review = (state: string, login: string, type = 'User') => ({
+		state,
+		author: { __typename: type, login }
+	});
+	const client = (answers: Record<string, unknown>, reviews: unknown[] | null = []): GitHubClient =>
 		({
+			graphql: async () => ({
+				repository: {
+					pullRequest: { latestOpinionatedReviews: reviews && { nodes: reviews } }
+				}
+			}),
 			rest: async (path: string) => {
 				const key = Object.keys(answers).find((k) => path.includes(k));
 				if (!key) throw new Error(`unexpected ${path}`);
@@ -88,7 +103,9 @@ describe('prEvidence (PM39)', () => {
 			deletions: 2,
 			files: 3,
 			ci: 'success',
-			preview: 'https://pr.vercel.app'
+			preview: 'https://pr.vercel.app',
+			approvals: [],
+			mergedBy: null
 		});
 	});
 
@@ -114,5 +131,47 @@ describe('prEvidence (PM39)', () => {
 		});
 		expect((await prEvidence(stale, '/repos/o/r', pull, config))?.preview).toBeNull();
 		expect(await prEvidence(client({}), '/repos/o/r', pull, config)).toBeNull();
+	});
+
+	it('reads who approved and who merged, counting only people (PM68)', async () => {
+		const read = (reviews: unknown[] | null, merged_by: unknown = null) =>
+			prEvidence(
+				client(
+					{
+						'/pulls/9/commits': [{ sha: 'abc' }],
+						'/pulls/9': { additions: 1, deletions: 0, changed_files: 1, merged_by },
+						'/actions/runs?head_sha=abc': { workflow_runs: [] },
+						'/deployments?sha=abc': []
+					},
+					reviews
+				),
+				'/repos/o/r',
+				pull,
+				config
+			);
+		const ok = await read([review('APPROVED', 'sam'), review('APPROVED', 'ci', 'Bot')], {
+			login: 'nick',
+			type: 'User'
+		});
+		expect(ok?.approvals).toEqual(['sam']);
+		expect(ok?.mergedBy).toBe('nick');
+		const not = await read([review('APPROVED', 'sam'), review('CHANGES_REQUESTED', 'kim')], {
+			login: 'merger',
+			type: 'Bot'
+		});
+		expect(not?.approvals).toEqual([]);
+		expect(not?.mergedBy).toBeNull();
+		expect(await read(null)).toBeNull();
+	});
+
+	it('reads evidence again when its reviews are missing or its CI hadn’t finished', () => {
+		const e = { additions: 1, deletions: 0, files: 1, preview: null, approvals: [] };
+		const now = Date.parse('2026-12-17T00:00:00Z');
+		const at = '2026-12-16T12:00:00Z';
+		expect(evidenceStale(null, at, now)).toBe(true);
+		expect(evidenceStale({ ...e, approvals: undefined, ci: 'success' }, at, now)).toBe(true);
+		expect(evidenceStale({ ...e, ci: 'success' }, at, now)).toBe(false);
+		expect(evidenceStale({ ...e, ci: 'pending' }, at, now)).toBe(true);
+		expect(evidenceStale({ ...e, ci: 'pending' }, '2026-12-01T00:00:00Z', now)).toBe(false);
 	});
 });

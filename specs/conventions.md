@@ -28,7 +28,9 @@ Keep to these conventions so it reads them correctly:
   `bug`), `Epic` and `Change` are accepted too. `**Change:**` says what kind of change the item
   is: `customer` (customers will notice it), `reviewed` (internal, but a person approves the pull
   request) or `routine` (any other internal change); a missing or unknown value counts as
-  `customer`, so a mistake never skips a person's check. **Keep the meta line current** whenever
+  `customer`, so a mistake never skips a person's check. A project's acceptance rules read both
+  keys: write `**Waiting:** a check` (or `Sam's check`) on a built item when only the usual check is
+  left, and say what exactly when it is more, such as `the lawyer's read`. **Keep the meta line current** whenever
   the prose about the item's state changes.
 - **`**For:**` says who an item is for**: `person`, `person.<github-login>`, `agent`,
   `agent.<maker>` or `agent.<maker>.<family>`. You are `agent.<maker>.<family>`, worked out from

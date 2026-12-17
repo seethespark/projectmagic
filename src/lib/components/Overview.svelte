@@ -14,6 +14,8 @@
 				base: string;
 				canEdit: boolean;
 				delivery: ReturnType<typeof cardLine> | null;
+				/** Built items the project's accept setting covers (PM68). */
+				acceptable?: number;
 			})[];
 			start: { pending: boolean; admin: boolean; connected: boolean } | null;
 			now: number;
@@ -125,35 +127,42 @@
 				</p>
 			{/if}
 
-			{#if c.waiting.length}
+			{#if c.waiting.length || (c.canEdit && c.acceptable)}
 				<div class="block">
-					<div class="label">Waiting on you · {c.waitingCount}</div>
-					<ul class="waiting">
-						{#each c.waiting as w, i (i)}
-							<li>
-								<a href="{c.base}/i/{w.id}"><code>{w.id}</code> {w.title}</a>
-								<StatusPill status={w.status} small />
-								{#if c.canEdit && (w.status === 'built' || w.status === 'in review')}
-									<form class="accept" method="POST" action="{c.base}/i/{w.id}/edit?/status">
-										<input type="hidden" name="status" value="done" />
-										<input type="hidden" name="back" value="/" />
-										<button class="button small" title="Mark {w.id} done">Accept</button>
-										<a
-											class="button small"
-											href="{c.base}/i/{w.id}#comment"
-											title={w.status === 'built'
-												? `Say what is wrong, and ${w.id} goes back to todo`
-												: `Say what is wrong, for the agent working on ${w.id}`}>Send back</a
-										>
-									</form>
-								{/if}
-								<div class="muted small">{@html w.waitingHtml}</div>
-								{#if w.status === 'built' && c.delivery?.evidence?.[w.id]}
-									<div><Evidence evidence={c.delivery.evidence[w.id]} /></div>
-								{/if}
-							</li>
-						{/each}
-					</ul>
+					<div class="waiting-head">
+						<div class="label">
+							{c.waiting.length ? `Waiting on you · ${c.waitingCount}` : 'Ready to accept'}
+						</div>
+						{#if c.canEdit && c.acceptable}<a class="small" href="{c.base}/accept"
+								>Accept {plural(c.acceptable, 'item')} together</a
+							>{/if}
+					</div>
+					{#if c.waiting.length}<ul class="waiting">
+							{#each c.waiting as w, i (i)}
+								<li>
+									<a href="{c.base}/i/{w.id}"><code>{w.id}</code> {w.title}</a>
+									<StatusPill status={w.status} small />
+									{#if c.canEdit && (w.status === 'built' || w.status === 'in review')}
+										<form class="accept" method="POST" action="{c.base}/i/{w.id}/edit?/status">
+											<input type="hidden" name="status" value="done" />
+											<input type="hidden" name="back" value="/" />
+											<button class="button small" title="Mark {w.id} done">Accept</button>
+											<a
+												class="button small"
+												href="{c.base}/i/{w.id}#comment"
+												title={w.status === 'built'
+													? `Say what is wrong, and ${w.id} goes back to todo`
+													: `Say what is wrong, for the agent working on ${w.id}`}>Send back</a
+											>
+										</form>
+									{/if}
+									<div class="muted small">{@html w.waitingHtml}</div>
+									{#if w.status === 'built' && c.delivery?.evidence?.[w.id]}
+										<div><Evidence evidence={c.delivery.evidence[w.id]} /></div>
+									{/if}
+								</li>
+							{/each}
+						</ul>{/if}
 				</div>
 			{/if}
 
@@ -340,6 +349,12 @@
 	.accept {
 		display: inline;
 		margin-left: 0.4rem;
+	}
+	.waiting-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 1rem;
 	}
 	.waiting li {
 		display: grid;

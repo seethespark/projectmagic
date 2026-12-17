@@ -238,7 +238,9 @@ changes that for a hosted service (`specs/tenants.md`).
    auto_merge: true           # merge each edit's pull request straight away
    batch_edits: true          # false saves every edit at once; true lets people hold edits and save them as one commit (needs migration 005)
    inference: true            # false opts out of model-inferred statuses (needs INFERENCE_PROVIDER)
-   accept: none               # which built items may be accepted without a person's check: none, internal or all
+   accept: none               # built items that can be accepted together: none, internal (changes customers won't notice) or all
+   accept_approval: review    # what approves a `reviewed` item: review, or merge for a project with one person
+   accept_auto: false         # true accepts them without anyone pressing a button, once CI passed (needs migration 017)
    ```
 
 4. **Optionally, keep your workflows off Project Magic's edits**, which come from the branch

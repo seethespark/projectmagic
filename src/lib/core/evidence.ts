@@ -11,6 +11,11 @@ export interface PrEvidence {
 	ci: 'success' | 'failure' | 'pending' | null;
 	/** The preview deployment's URL for the head commit, or null. */
 	preview: string | null;
+	/** People who can write to the repository and whose latest review approves it (PM68). Absent on
+	 * evidence stored before reviews were read. */
+	approvals?: string[];
+	/** The person who merged it; null when an App did. */
+	mergedBy?: string | null;
 }
 
 export interface Evidence extends Partial<PrEvidence> {
