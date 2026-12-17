@@ -21,8 +21,13 @@ export function refreshIn(ms: number): () => void {
 	let t = setTimeout(async function look() {
 		const ok = await reachable();
 		if (stopped) return;
-		if (ok) await refreshAll().catch(() => {});
-		else t = setTimeout(look, RETRY_MS);
+		const done =
+			ok &&
+			(await refreshAll().then(
+				() => true,
+				() => false
+			));
+		if (!done && !stopped) t = setTimeout(look, RETRY_MS);
 	}, ms);
 	return () => {
 		stopped = true;

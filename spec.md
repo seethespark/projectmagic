@@ -612,9 +612,9 @@ set up. `scripts/sync.ts` (§12) never sets up repositories.
 - **A burst collapses.** A sync claims the project by setting `sync_started_at`; a request while one
   runs sets `sync_again`, and the running sync goes once more when it finishes. A claim older than
   five minutes is presumed dead and may be taken.
-- **On page load**, the overview revalidates its projects: one that isn't syncing, wasn't synced in
-  the last ten minutes, and whose last sync failed or has had no webhook for a day, is re-synced in
-  the background (stale-while-revalidate). The page always shows its sync time.
+- **On page load**, the overview revalidates its projects: one that isn't syncing, wasn't synced or
+  tried in the last ten minutes, and whose last sync failed or has had no webhook for a day, is
+  re-synced in the background (stale-while-revalidate). The page always shows its sync time.
 - **After each sync** that ran, inference (§13) runs in the background for the project.
 - **A daily Vercel Cron run** (`GET /api/cron/sync`, `0 5 * * *`, `maxDuration` 300 s, with
   `Authorization: Bearer <CRON_SECRET>`; 503 if the secret isn't set, 401 if it is wrong) does, in

@@ -4,7 +4,9 @@
 export interface Read {
 	lastSyncAt: string | null;
 	lastError: string | null;
+	/** A sync is running now, where that is known: a failed first read being tried again. */
+	syncing?: boolean;
 }
 
 export const firstRead = (p: Read): 'reading' | 'failed' | 'done' =>
-	p.lastSyncAt ? 'done' : p.lastError ? 'failed' : 'reading';
+	p.lastSyncAt ? 'done' : p.lastError && !p.syncing ? 'failed' : 'reading';

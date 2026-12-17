@@ -24,7 +24,8 @@
 		{ href: `${base}/docs`, label: 'Docs' }
 	]);
 	// Until the first read ends, every page would say that the project has nothing in it (BUG11).
-	lookAgain(() => (firstRead(p) === 'reading' ? p : null));
+	const read = $derived(firstRead({ ...p, syncing: p.sync.syncing }));
+	lookAgain(() => (read === 'reading' ? p : null));
 	const b = $derived(p.batch);
 	// Look again when a batch is due: loading the page is what saves it (PM25).
 	$effect(() => {
@@ -179,9 +180,9 @@
 	{/if}
 {/if}
 
-{#if firstRead(p) === 'done'}
+{#if read === 'done'}
 	<ProjectTabs {base} {tabs}>{@render children()}</ProjectTabs>
-{:else if firstRead(p) === 'reading'}
+{:else if read === 'reading'}
 	<p role="status">
 		Reading this repository for the first time. Its backlog, branches and documents appear here,
 		usually within a minute.

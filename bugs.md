@@ -121,7 +121,8 @@ first read failed is also no longer listed as without a backlog: it says that it
 
 Found on the way, and fixed: when a page refreshed itself and the connection or the server failed, the whole
 page became "Something went wrong", losing what was being typed. The refresh that saves batch edits did this
-too. Such a refresh now checks first that the server answers, and otherwise leaves the page alone and tries again.
+too. Such a refresh now checks first that the server answers, and otherwise leaves the page alone and tries again. And a repository that had never been
+read successfully was tried again by every Overview that loaded; now it is at most every ten minutes.
 
 ### BUG12 Activity can't be reached on a phone
 **Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.mistral

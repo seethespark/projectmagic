@@ -5,6 +5,7 @@ vi.mock('$app/state', () => ({ page: { data: {} } }));
 vi.mock('$app/navigation', () => ({ refreshAll: vi.fn() }));
 
 import Overview from '#lib/components/Overview.svelte';
+import { firstRead } from '#lib/first-read.ts';
 import { demo } from '#lib/server/demo/index.ts';
 import { summarise } from '#lib/server/summary.ts';
 
@@ -36,5 +37,10 @@ describe('repositories with no card (BUG11)', () => {
 	it('lists one that was read and has none, even when a later sync failed', () => {
 		const text = overview(card('shop', { lastSyncAt: '2026-12-01T00:00:00Z', lastError: 'x' }));
 		expect(text).toContain('without a backlog: shop.');
+	});
+	it('counts a failed one that is being tried again as being read', () => {
+		const p = { lastSyncAt: null, lastError: 'GitHub 500' };
+		expect(firstRead(p)).toBe('failed');
+		expect(firstRead({ ...p, syncing: true })).toBe('reading');
 	});
 });
