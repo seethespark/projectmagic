@@ -13,9 +13,13 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 	const invitation = { tenantName: i.tenantName, role: i.role, to: i.githubLogin };
 	if (i.email)
 		return {
-			invitation,
-			forYou: true,
-			me: locals.user?.label ?? null,
+			invitation: { ...invitation, to: i.email },
+			// Someone else who signs in by email can't take it as themselves.
+			forYou:
+				!locals.user ||
+				!!locals.user.githubId ||
+				locals.user.loginEmail?.toLowerCase() === i.email.toLowerCase(),
+			me: locals.user ? (locals.user.loginEmail ?? locals.user.label) : null,
 			// Signed out, they join as the person the address belongs to.
 			byEmail: locals.user ? null : { email: i.email, known: await knownByEmail(i.email) }
 		};
@@ -33,7 +37,7 @@ export const actions: Actions = {
 		const i = await invitationByToken(params.token);
 		if (!i) return fail(404, { reason: 'That invitation has expired or was withdrawn.' });
 		if (locals.user) {
-			const r = await acceptInvitation(locals.user, i.id, !!i.email);
+			const r = await acceptInvitation(locals.user, i.id, !!i.email && !!locals.user.githubId);
 			if (!r.ok) return fail(400, { reason: r.reason });
 		} else {
 			if (!i.email) redirect(303, '/signin');

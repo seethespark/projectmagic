@@ -20,7 +20,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					chosen.id,
 					t.access ?? 'github',
 					t.defaultProjectRole ?? 'none',
-					t.emailMembers
+					!!t.emailMembers
 				)
 			: []
 	};

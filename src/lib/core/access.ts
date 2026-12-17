@@ -113,16 +113,17 @@ const WHEN_NOT_ACTIVE: readonly Action[] = ['tenant.view', 'tenant.billing'];
 /** What a support session allows: looking, never changing. */
 const SUPPORT_ALLOWED: readonly Action[] = ['tenant.view', 'view'];
 
-const asMember = (t: TenantContext): TenantContext => (t.role ? { ...t, role: 'member' } : t);
-
 /** The user's role on a project: a tenant admin is a maintainer on every project in the tenant. */
 export function roleOn(user: User, ctx: Ctx): ProjectRole | null {
 	const { tenant, project } = ctx;
 	if (!tenant || !project || project.tenantId !== tenant.id) return null;
 	if (user.byEmail) {
-		if (!tenant.emailMembers) return null;
-		const role = roleOn({ ...user, byEmail: false }, { ...ctx, tenant: asMember(tenant) });
-		return role && projectRank(role) > projectRank(BY_EMAIL_MOST) ? BY_EMAIL_MOST : role;
+		if (!tenant.emailMembers || !tenant.role) return null;
+		// Only a role set for them on this project: never the tenant's default, which would open
+		// projects nobody chose to show them, and those added later.
+		const set = ctx.memberships.find((m) => m.userId === user.id && m.projectId === project.id);
+		if (!set || set.role === 'none') return null;
+		return projectRank(set.role) > projectRank(BY_EMAIL_MOST) ? BY_EMAIL_MOST : set.role;
 	}
 	if (tenant.role === 'admin') return 'maintainer';
 	if (tenant.role !== 'member') return null;
@@ -154,6 +155,8 @@ export function can(user: User | null, action: Action, ctx: Ctx): boolean {
 	if (tenant.support) {
 		if (user.platformRole !== 'admin' || !SUPPORT_ALLOWED.includes(action)) return false;
 	} else if (!tenant.role) return false;
+	// Nothing at all once the team stops taking people with no GitHub account (PM70).
+	if (user.byEmail && !tenant.emailMembers) return false;
 
 	if (action in TENANT_ACTIONS) {
 		if (tenant.support) return true;

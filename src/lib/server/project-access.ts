@@ -22,7 +22,7 @@ export async function projectAccess(
 	projectId: string,
 	access: AccessMode,
 	defaultRole: 'none' | ProjectRole,
-	emailMembers = false
+	emailMembers: boolean
 ): Promise<ProjectMemberRow[]> {
 	const rows = await db()<
 		{
@@ -65,7 +65,7 @@ export async function projectAccess(
 			return {
 				...base,
 				role: role ?? ('none' as const),
-				source: r.ms_role ? ('manual' as const) : role ? ('default' as const) : ('none' as const)
+				source: r.ms_role ? ('manual' as const) : ('none' as const)
 			};
 		}
 		if (r.role === 'admin')

@@ -24,7 +24,10 @@ const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 
 /** Whether people can sign in by email here: email is on, and migration 021 has run. */
 export async function emailPeopleOn(): Promise<boolean> {
-	if (!emailOn()) return false;
+	return emailOn() && (await migrated());
+}
+
+async function migrated(): Promise<boolean> {
 	const [r] = await db()<
 		{ there: boolean }[]
 	>`select to_regclass('sign_in_link') is not null as there`;
@@ -132,12 +135,15 @@ export async function acceptByEmail(
 				select id, disabled_at from app_user where lower(login_email) = ${email.toLowerCase()}`;
 			if (u?.disabled_at) throw new Refused('That account has been disabled.');
 			if (!u) {
-				const called = name.trim().replace(/\s+/g, ' ');
+				// Invisible and direction-changing characters could make a name read as another's.
+				const called = name.replace(/\s+/g, ' ').replace(/\p{C}/gu, '').trim();
 				if (called.length < 2 || called.length > 80)
 					throw new Refused('Give your name, in 2 to 80 characters.');
 				[u] = await tx<{ id: string; disabled_at: null }[]>`
 					insert into app_user (login_email, name, platform_role) values (${email}, ${called}, 'none')
-					returning id, disabled_at`;
+					on conflict (lower(login_email)) do nothing returning id, disabled_at`;
+				// Accepted in another tab at the same moment.
+				if (!u) throw new Refused('That invitation has just been accepted. Sign in by email.');
 			}
 			const userId = String(u.id);
 			const r = await acceptIn(
@@ -208,7 +214,8 @@ export async function useSignIn(
 
 /** For the cron: spent links go, and so do the addresses of invitations nobody accepted. */
 export async function tidyEmailPeople(): Promise<void> {
-	if (!(await emailPeopleOn())) return;
+	// Whether or not email is still on: what is kept must go either way.
+	if (!(await migrated())) return;
 	await db()`delete from sign_in_link where created_at < now() - interval '1 day'`;
 	await db()`update invitation set email = null where email is not null and expires_at < now()`;
 }

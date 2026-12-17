@@ -17,7 +17,8 @@
 			<p class="panel">This invitation has expired or was withdrawn. Ask for a new one.</p>
 		{:else if !data.forYou}
 			<p class="panel">
-				This invitation to <b>{data.invitation.tenantName}</b> is for the GitHub account
+				This invitation to <b>{data.invitation.tenantName}</b> is for
+				{#if !data.invitation.to?.includes('@')}the GitHub account{/if}
 				<b>{data.invitation.to}</b>, and you are signed in as <b>{data.me}</b>. Sign out and sign in
 				as {data.invitation.to} to accept it.
 			</p>

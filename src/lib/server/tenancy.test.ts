@@ -881,12 +881,12 @@ describe.skipIf(!sql)('tenancy', () => {
 
 			it('shows who has what on a project, with where it comes from', async () => {
 				await pa.setProjectRole(team, boss, teamWeb, dev, 'viewer');
-				const rows = await pa.projectAccess(team, teamWeb, 'managed', 'editor');
+				const rows = await pa.projectAccess(team, teamWeb, 'managed', 'editor', false);
 				expect(rows.map((r) => [r.login, r.role, r.source])).toEqual([
 					['boss1', 'maintainer', 'admin'],
 					['dev1', 'viewer', 'manual']
 				]);
-				expect((await pa.projectAccess(team, teamWeb, 'github', 'none')).length).toBe(2);
+				expect((await pa.projectAccess(team, teamWeb, 'github', 'none', false)).length).toBe(2);
 				expect(await pa.setProjectRole(team, boss, teamWeb, '1', 'viewer')).toMatchObject({
 					ok: false
 				});

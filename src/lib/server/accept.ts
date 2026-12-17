@@ -22,13 +22,14 @@ import { projectById } from './projects.ts';
 export const fingerprint = (source: string) =>
 	createHash('sha256').update(source).digest('hex').slice(0, 16);
 
-/** The logins and `For:` names that make "Sam's check" a routine one. */
+/** The logins and `For:` names that make "Sam's check" a routine one. Not the names of people with no
+ * GitHub account (PM70): they choose those, so one could be chosen to make a check look routine. */
 async function peopleOf(projectId: string, s: ProjectState): Promise<string[]> {
 	const members = await db()<{ login: string }[]>`
-		select coalesce(u.github_login, u.name) as login from project p
+		select u.github_login as login from project p
 		join tenant_member m on m.tenant_id = p.tenant_id
 		join app_user u on u.id = m.user_id
-		where p.id = ${projectId}`;
+		where p.id = ${projectId} and u.github_login is not null`;
 	const named = s.items.flatMap((i) => i.assignee?.match(/^person\.([a-z0-9_-]+)/i)?.[1] ?? []);
 	return [...new Set([...members.map((m) => m.login), ...named])];
 }

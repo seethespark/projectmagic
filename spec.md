@@ -1553,8 +1553,9 @@ Off until a tenant admin turns on *Members → People without a GitHub account*
 - **`can()` is their only limit**, as GitHub has no permission to refuse them by, so it holds them down
   itself: at most `BY_EMAIL_MOST` (`viewer`, for now) on a project and `member` in the tenant, whatever
   their rows say, and nothing at all once the tenant turns the setting off. The pages refuse to give more.
-- **Roles come from an admin**, under either kind of access: on the invitation, on *Access*, or as managed
-  access's default. Each is audited.
+- **Roles come from an admin**, one project at a time, under either kind of access: on the invitation or on
+  *Access*. Each is audited. Managed access's default never applies to them, so a project nobody gave them,
+  or one added later, stays closed.
 - **Invitations** are emailed, at most ten a day for a tenant, and their link is never shown to the admin:
   whoever opens it is taken to be the person. `/invite/[token]` is therefore public. Signed out, they give a
   name and join, which signs them in; signed in with GitHub, they can join as that account instead, whose

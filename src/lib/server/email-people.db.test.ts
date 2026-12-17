@@ -122,6 +122,19 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 		expect(await may(pat, 'edit', ids.web)).toBe(false);
 	});
 
+	it.each(['viewer', 'editor'] as const)(
+		'keeps a project nobody gave them closed when the team’s default is %s',
+		async (role) => {
+			const pat = await join();
+			await A.setAccessMode(ids.tenant, ids.ana, 'managed', role);
+			expect(await may(pat, 'view', ids.web)).toBe(true);
+			expect(await may(pat, 'view', ids.secret)).toBe(false);
+			const rows = await A.projectAccess(ids.tenant, ids.secret, 'managed', role, true);
+			expect(rows.find((r) => r.userId === pat)).toMatchObject({ role: 'none', source: 'none' });
+			await A.setAccessMode(ids.tenant, ids.ana, 'github', 'none');
+		}
+	);
+
 	it('holds them to a viewer, and never an admin, whatever the rows say', async () => {
 		const pat = await join();
 		await sql!`update membership set role = 'maintainer' where user_id = ${pat}`;
@@ -149,6 +162,7 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 		const pat = await join();
 		await P.setEmailMembers(ids.tenant, ids.ana, false);
 		expect(await may(pat, 'view', ids.web)).toBe(false);
+		expect(await may(pat, 'tenant.view', ids.web)).toBe(false);
 		const rows = await A.projectAccess(ids.tenant, ids.web, 'github', 'none', false);
 		expect(rows.find((r) => r.userId === pat)).toMatchObject({ role: 'none', byEmail: true });
 	});
@@ -160,6 +174,23 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 		expect(i).toMatchObject({ email: null, accepted_at: expect.any(Date) });
 		const logs = await sql!`select target, data_json from audit_log`;
 		expect(JSON.stringify(logs)).not.toContain('pat@x.test');
+	});
+
+	it('accepts once when two tabs do it together', async () => {
+		await invite();
+		const t = tokenIn('invite');
+		const both = await Promise.all([P.acceptByEmail(t, 'Pat'), P.acceptByEmail(t, 'Pat')]);
+		expect(both.filter((r) => r.ok)).toHaveLength(1);
+	});
+
+	it('is not for someone else who signs in by email', async () => {
+		const sam = await join('sam@x.test', 'Sam\u202e Hill');
+		expect((await U.sessionUser(sam))!.user.label).toBe('Sam Hill');
+		await invite();
+		const i = (await M.invitationByToken(tokenIn('invite')))!;
+		const me = { id: sam, githubId: null, loginEmail: 'sam@x.test' };
+		expect(await M.acceptInvitation(me, i.id)).toMatchObject({ ok: false });
+		expect(await M.tenantInvitations(ids.tenant)).toHaveLength(1);
 	});
 
 	it('makes no account when they can’t join', async () => {
