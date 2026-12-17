@@ -74,8 +74,11 @@ with **Add** in Project Magic. The conventions are in Project Magic's \`specs/co
 
 /** Whether a backlog's preamble is only the text it started with, which is for agents and people
  * reading the file, and says nothing about the project (PM79). */
-export const isStarterPreamble = (preamble: string): boolean =>
-	preamble.includes(HOW_TO.slice(0, HOW_TO.indexOf('\n')));
+export function isStarterPreamble(preamble: string): boolean {
+	const prefix = preamble.match(/^ {4}### ([A-Z]+)1 A first item$/m)?.[1];
+	const text = preamble.replace(/^\s*# Backlog\s*\n/, '').trim();
+	return !!prefix && text === HOW_TO.replaceAll('{{PREFIX}}', prefix);
+}
 
 /** What to give a coding agent to fill an empty backlog (PM79). */
 export const firstItemPrompt = (): string =>

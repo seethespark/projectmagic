@@ -90,6 +90,8 @@ describe('the starter text', () => {
 	it('is told from a preamble someone wrote', () => {
 		expect(isStarterPreamble(backlogTemplate('SH'))).toBe(true);
 		expect(isStarterPreamble('Things for the shop.')).toBe(false);
+		// Kept, with a description of the project added under it.
+		expect(isStarterPreamble(`${backlogTemplate('SH')}\nThings for the shop.\n`)).toBe(false);
 	});
 	it('ends the agent’s text with the address, so nothing sticks to it when copied', () => {
 		expect(firstItemPrompt()).toMatch(/conventions\.md$/);
