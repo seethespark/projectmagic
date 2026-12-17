@@ -228,7 +228,8 @@ export async function syncAll(
 }
 
 /** On page load (§7.4): a project whose last sync failed, or that has had no webhook for a day,
- * re-syncs in the background, at most every ten minutes. */
+ * re-syncs in the background, at most every ten minutes. That counts attempts and not only syncs that
+ * worked, so a project that keeps failing isn't tried again by every page that loads (BUG11). */
 export async function revalidate(projectIds: string[]): Promise<void> {
 	if (!projectIds.length) return;
 	const stale = await db()<{ id: string }[]>`
@@ -236,5 +237,14 @@ export async function revalidate(projectIds: string[]): Promise<void> {
 		and sync_started_at is null
 		and (last_sync_at is null or last_sync_at < now() - interval '10 minutes')
 		and (last_error is not null or last_webhook_at is null or last_webhook_at < now() - interval '1 day')`;
-	for (const p of stale) syncInBackground(String(p.id), 'page');
+	if (!stale.length) return;
+	const tried = await db()<{ project_id: string }[]>`
+		select distinct project_id from job_run where kind = 'sync'
+		and project_id in ${db()(stale.map((p) => p.id))}
+		and started_at > now() - interval '10 minutes'`.catch((e) => {
+		if (!missingSchema(e)) throw e;
+		return [];
+	});
+	const recent = new Set(tried.map((r) => String(r.project_id)));
+	for (const p of stale) if (!recent.has(String(p.id))) syncInBackground(String(p.id), 'page');
 }

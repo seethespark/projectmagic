@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import type { ItemPage } from '#lib/server/project-views.ts';
 	import StatusPill from '#lib/components/StatusPill.svelte';
-	import { refreshAll } from '$app/navigation';
+	import { refreshIn } from '#lib/background-refresh.svelte.ts';
 	import { ago } from '#lib/format.ts';
 	import { firstMention } from '#lib/core/assignee.ts';
 	import Evidence from '#lib/components/Evidence.svelte';
@@ -12,8 +12,7 @@
 	// An item just added that the sync hasn't brought in yet: look again shortly (PM17).
 	$effect(() => {
 		if (!data.adding) return;
-		const t = setTimeout(() => refreshAll(), 2000);
-		return () => clearTimeout(t);
+		return refreshIn(2000);
 	});
 	const base = $derived(page.data.project.base as string);
 	const editUrl = $derived(`${base}/i/${encodeURIComponent(page.params.id!)}/edit`);

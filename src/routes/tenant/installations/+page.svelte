@@ -1,7 +1,11 @@
 <script lang="ts">
-	import { ago } from '#lib/format.ts';
+	import { lookAgain } from '#lib/background-refresh.svelte.ts';
+	import { ago, plural } from '#lib/format.ts';
 
 	let { data, form } = $props();
+	const reading = $derived(data.repos.filter((r) => r.read === 'reading').length);
+	const ready = $derived(data.repos.filter((r) => r.read === 'done').length);
+	lookAgain(() => (reading || data.adding ? data.repos : null));
 </script>
 
 <svelte:head><title>Installations · Project Magic</title></svelte:head>
@@ -12,6 +16,13 @@
 </p>
 
 {#if data.ok}<p class="flash" role="status">{data.ok}</p>{/if}
+{#if reading}
+	<p role="status">Reading {plural(reading, 'repository', 'repositories')} for the first time…</p>
+{:else if data.ok && ready}
+	<p role="status">
+		{plural(ready, 'repository is', 'repositories are')} ready. <a href="/">Open the Overview</a>
+	</p>
+{/if}
 {#if data.error}<p class="flash error" role="alert">{data.error}</p>{/if}
 {#if form?.done}<p class="flash" role="status">{form.done}</p>{/if}
 {#if form?.reason}<p class="flash error" role="alert">{form.reason}</p>{/if}
@@ -66,7 +77,10 @@
 						<td>{r.name}</td>
 						<td
 							>{#if r.over}<span class="pill suspended">over the plan: not synced</span
-								>{:else if r.pinned}<span class="pill active">pinned</span>{/if}</td
+								>{:else if r.pinned}<span class="pill active">pinned</span>{/if}
+							{#if r.read === 'reading'}<span class="muted small">reading…</span>
+							{:else if r.read === 'failed'}<span class="muted small">couldn’t be read yet</span
+								>{/if}</td
 						>
 						<td>
 							{#if data.projectLimit !== null}

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Evidence from '#lib/components/Evidence.svelte';
 	import StatusPill from '#lib/components/StatusPill.svelte';
+	import { firstRead } from '#lib/first-read.ts';
+	import { lookAgain } from '#lib/background-refresh.svelte.ts';
 	import { ago, duration, plural, STATUS_ORDER } from '#lib/format.ts';
 
 	import type { Summary } from '#lib/server/summary.ts';
@@ -22,7 +24,12 @@
 		};
 	} = $props();
 	const tracked = $derived(data.cards.filter((c) => c.hasBacklog));
-	const others = $derived(data.cards.filter((c) => !c.hasBacklog));
+	const cardless = $derived(data.cards.filter((c) => !c.hasBacklog));
+	const others = $derived(cardless.filter((c) => firstRead(c) === 'done'));
+	const reading = $derived(cardless.filter((c) => firstRead(c) === 'reading'));
+	const unread = $derived(cardless.filter((c) => firstRead(c) === 'failed'));
+	// Both end by themselves, in the background (BUG11).
+	lookAgain(() => (reading.length || data.start?.connected ? data.now : null));
 	const waiting = $derived(tracked.reduce((n, c) => n + c.waitingCount, 0));
 	/** Four figures with nothing in any of them. */
 	const quiet = (d: ReturnType<typeof cardLine>) =>
@@ -78,6 +85,17 @@
 			</p>
 		{/if}
 	</section>
+{/if}
+
+{#snippet names(list: typeof others)}
+	{#each list as o, i (o.repo)}{i ? ', ' : ''}<a href={o.base}>{o.repo}</a>{/each}
+{/snippet}
+
+{#if reading.length}
+	<p class="reading" role="status">
+		Reading {@render names(reading)} for the first time. {reading.length === 1 ? 'It' : 'They'} will appear
+		here, usually within a minute.
+	</p>
 {/if}
 
 <div class="cards">
@@ -241,15 +259,21 @@
 
 {#if others.length}
 	<p class="muted small others">
-		Also installed, without a backlog: {#each others as o, i (o.repo)}{i ? ', ' : ''}<a
-				href={o.base}>{o.repo}</a
-			>{/each}.
+		Also installed, without a backlog: {@render names(others)}.
+	</p>
+{/if}
+{#if unread.length}
+	<p class="muted small others">
+		Couldn’t be read yet: {@render names(unread)}. Open {unread.length === 1 ? 'it' : 'one'} to see why.
 	</p>
 {/if}
 
 <style>
 	.fresh {
 		margin: 0.6rem 0 0;
+	}
+	.reading {
+		margin: 0 0 1rem;
 	}
 	.start {
 		max-width: 40rem;
