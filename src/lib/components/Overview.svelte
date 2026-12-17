@@ -2,7 +2,7 @@
 	import Evidence from '#lib/components/Evidence.svelte';
 	import StatusPill from '#lib/components/StatusPill.svelte';
 	import { firstRead } from '#lib/first-read.ts';
-	import { lookAgain } from '#lib/look-again.svelte.ts';
+	import { lookAgain } from '#lib/background-refresh.svelte.ts';
 	import { ago, duration, plural, STATUS_ORDER } from '#lib/format.ts';
 
 	import type { Summary } from '#lib/server/summary.ts';

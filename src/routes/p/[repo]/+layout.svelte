@@ -5,7 +5,7 @@
 	import { wantsReview } from '#lib/core/approve.ts';
 	import { pathOf, shownUrl } from '#lib/address.ts';
 	import { firstRead } from '#lib/first-read.ts';
-	import { lookAgain } from '#lib/look-again.svelte.ts';
+	import { lookAgain, refreshIn } from '#lib/background-refresh.svelte.ts';
 	import { ago } from '#lib/format.ts';
 	import { sendInPlace } from '#lib/in-place.ts';
 	import type { LayoutProps } from './$types';
@@ -29,8 +29,7 @@
 	// Look again when a batch is due: loading the page is what saves it (PM25).
 	$effect(() => {
 		if (b.dueInMs === null) return;
-		const t = setTimeout(() => void refreshAll(), b.dueInMs + 2000);
-		return () => clearTimeout(t);
+		return refreshIn(b.dueInMs + 2000);
 	});
 	// These buttons sit above every page, the forms included, so they answer without leaving it (BUG4).
 	const back = $derived(pathOf(shownUrl(page)));

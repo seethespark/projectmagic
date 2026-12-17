@@ -853,7 +853,10 @@ order; repositories without one are listed in a line below ("Also installed, wit
 each linking to its project). A repository that has never been synced is neither (BUG11): "Reading
 <names> for the first time." above the cards, or, when its first sync failed, "Couldn’t be read yet: …"
 below. Its own pages and *Installations* say the same, and all three look again every four seconds,
-for up to three minutes, while one is being read. Each card shows:
+for up to three minutes, while one is being read. The Overview also does with GitHub connected and no
+projects yet, and *Installations* for two minutes after connecting, as repositories are added one by one. A page
+that reloads by itself, here or when a batch of edits is due, first asks `/api/health` whether the
+database answers; if it doesn't, the page stays as it is and tries again ten seconds later. Each card shows:
 
 - the project's name (linking to it) and its last commit on any branch, with its age and branch;
 - badges: `<n> pending edits` (items changed by pending edits, §10.3), and `<n> notices` (the health

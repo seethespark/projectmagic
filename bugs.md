@@ -119,6 +119,10 @@ projectmagic…" for a project that has never synced, and look again every few s
 repository has no backlog.md" too. They update by themselves, for up to three minutes. A repository whose
 first read failed is also no longer listed as without a backlog: it says that it couldn't be read.
 
+Found on the way, and fixed: when a page refreshed itself and the connection or the server failed, the whole
+page became "Something went wrong", losing what was being typed. The refresh that saves batch edits did this
+too. Such a refresh now checks first that the server answers, and otherwise leaves the page alone and tries again.
+
 ### BUG12 Activity can't be reached on a phone
 **Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.mistral
 

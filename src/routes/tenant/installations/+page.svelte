@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { lookAgain } from '#lib/look-again.svelte.ts';
+	import { lookAgain } from '#lib/background-refresh.svelte.ts';
 	import { ago, plural } from '#lib/format.ts';
 
 	let { data, form } = $props();
