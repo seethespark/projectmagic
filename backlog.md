@@ -133,7 +133,7 @@ and say there when it is assumed.
 Stop and comment on the item, rather than deciding, if something here doesn't fit the code.
 
 ### PM68 Acceptance rules: accept built items in bulk or automatically
-**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+**Status:** in progress · **Size:** M · **Branch:** `feat/pm68-acceptance-rules` · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
 
 Raised by Nick on 2026-12-16. Agents finish items faster than one person can accept them. Nick
 already clears the queue by asking an agent in chat, and what he asks for depends on the stage:
