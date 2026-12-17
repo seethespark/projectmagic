@@ -1,33 +1,16 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import StatusPill from './StatusPill.svelte';
-	import { BACKLOG_SOURCE } from '#lib/core/status.ts';
 	import type { Row } from '#lib/server/item-view.ts';
 
-	let { item, repo }: { item: Row; repo: string } = $props();
-
-	// PM77: "the backlog" is the usual answer, so it says nothing — leave it out of the row, and
-	// show no empty line when there is nothing else to say. The item page still says it.
-	const parts = $derived.by(() => {
-		const out: { cls: string; html: string; title?: string }[] = [];
-		if (item.source !== BACKLOG_SOURCE) out.push({ cls: '', html: item.source });
-		if (item.waitingHtml) out.push({ cls: 'waiting', html: `waiting on ${item.waitingHtml}` });
-		if (item.noMeta) out.push({ cls: 'nometa', html: 'no meta line' });
-		if (item.inferred && !page.data.ai?.optedOut)
-			out.push({
-				cls: 'inferred',
-				html: `inferred ${item.inferred.status}${item.inferred.waiting ? `, waiting on ${item.inferred.waiting}` : ''}`,
-				title: `Proposed by ${item.inferred.model} from the item's text`
-			});
-		return out;
-	});
+	let { item, base }: { item: Row; base: string } = $props();
 </script>
 
 <details class="row">
 	<summary>
-		<span class="pill"><StatusPill status={item.status} /></span>
+		<span class="status"><StatusPill status={item.status} /></span>
 		<span class="title">
-			<a class="id" href="/p/{repo}/i/{encodeURIComponent(item.id)}">{item.id}</a>
+			<a class="id" href="{base}/i/{encodeURIComponent(item.id)}">{item.id}</a>
 			{#if item.star}<span class="star" title="On the cut line">★</span>{/if}
 			<span>{@html item.titleHtml}</span>
 		</span>
@@ -45,14 +28,17 @@
 			{#if item.epic}<span class="tag mono" title="Epic">{item.epic}</span>{/if}
 			{#if item.size}<span class="tag size">{item.size}</span>{/if}
 		</span>
-		{#if parts.length}
-			<span class="source">
-				{#each parts as p, i (i)}{#if i}
-						·
-					{/if}{#if p.cls}<span class={p.cls} title={p.title ?? ''}>{@html p.html}</span
-						>{:else}{p.html}{/if}{/each}
-			</span>
-		{/if}
+		<span class="source">
+			{item.source}{#if item.waitingHtml}
+				· <span class="waiting">waiting on {@html item.waitingHtml}</span>{/if}{#if item.noMeta}
+				· <span class="nometa">no meta line</span
+				>{/if}{#if item.inferred && !page.data.ai?.optedOut}
+				·
+				<span class="inferred" title="Proposed by {item.inferred.model} from the item's text"
+					>inferred {item.inferred.status}{#if item.inferred.waiting}, waiting on {item.inferred
+							.waiting}{/if}</span
+				>{/if}
+		</span>
 	</summary>
 	{#if item.bodyHtml}<div class="body prose">{@html item.bodyHtml}</div>{/if}
 </details>
@@ -76,7 +62,7 @@
 	summary:hover {
 		background: var(--surface-1);
 	}
-	.pill {
+	.status {
 		justify-self: start;
 	}
 	.title {
