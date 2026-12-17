@@ -126,6 +126,47 @@ interface Pull {
 }
 
 /**
+ * Who approves a pull request (PM68): people, not Apps, whose latest review that approves or asks for
+ * changes approves it. `writersOnly`, because on a public repository anyone at all can review.
+ */
+async function approvalsOf(gh: GitHubClient, base: string, number: number): Promise<string[]> {
+	const [, , owner, name] = base.split('/');
+	const r = await gh.graphql<{
+		repository: {
+			pullRequest: {
+				latestOpinionatedReviews: {
+					nodes: { state: string; author: { __typename: string; login: string } | null }[];
+				} | null;
+			} | null;
+		} | null;
+	}>(
+		`query ($owner: String!, $name: String!, $number: Int!) {
+			repository(owner: $owner, name: $name) {
+				pullRequest(number: $number) {
+					latestOpinionatedReviews(first: 50, writersOnly: true) {
+						nodes { state author { __typename login } }
+					}
+				}
+			}
+		}`,
+		{ owner, name, number }
+	);
+	const reviews = r.repository?.pullRequest?.latestOpinionatedReviews?.nodes;
+	if (!reviews) throw new Error(`no reviews for PR #${number}`);
+	// Someone who can write still asks for changes: the approval is not the last word.
+	if (reviews.some((v) => v.state === 'CHANGES_REQUESTED')) return [];
+	return reviews
+		.filter((v) => v.state === 'APPROVED' && v.author?.__typename === 'User')
+		.map((v) => v.author!.login);
+}
+
+/** Evidence to read again: none yet, none of its reviews (before PM68), or CI that hadn't finished. */
+export function evidenceStale(e: PrEvidence | null | undefined, mergedAt: string, now: number) {
+	if (!e || e.approvals === undefined) return true;
+	return e.ci === 'pending' && now - Date.parse(mergedAt) < 2 * 86_400_000;
+}
+
+/**
  * What a person checks before accepting a built item (PM39): the diff's size, CI on the PR's head
  * commit and its preview deployment. Null when GitHub won't say, so the next sync tries again.
  */
@@ -137,10 +178,14 @@ export async function prEvidence(
 ): Promise<PrEvidence | null> {
 	try {
 		const full = (
-			await gh.rest<{ additions: number; deletions: number; changed_files: number }>(
-				`${base}/pulls/${p.number}`
-			)
+			await gh.rest<{
+				additions: number;
+				deletions: number;
+				changed_files: number;
+				merged_by?: { login: string; type: string } | null;
+			}>(`${base}/pulls/${p.number}`)
 		).body;
+		const approvals = await approvalsOf(gh, base, p.number);
 		const sha = encodeURIComponent(p.head.sha);
 		const runs = (
 			await gh
@@ -204,7 +249,9 @@ export async function prEvidence(
 			deletions: full.deletions,
 			files: full.changed_files,
 			ci: ciSummary(checked),
-			preview
+			preview,
+			approvals,
+			mergedBy: full.merged_by?.type === 'User' ? full.merged_by.login : null
 		};
 	} catch (e) {
 		report('delivery', {}, e, {
@@ -245,7 +292,11 @@ async function syncPrs(
 		const lacking = merged
 			.filter((p) => {
 				const d = stored.get(String(p.number));
-				return d && !d.evidence && Date.parse(p.merged_at!) > recent;
+				return (
+					d &&
+					evidenceStale(d.evidence as PrEvidence | null, p.merged_at!, Date.now()) &&
+					Date.parse(p.merged_at!) > recent
+				);
 			})
 			.slice(0, Math.max(0, EVIDENCE_PER_SYNC - backfilled));
 		for (const p of lacking) {

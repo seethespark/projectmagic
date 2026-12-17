@@ -31,14 +31,21 @@ export interface Config {
 	 * a person for every built item, `internal` also covers internal changes (`routine`, and
 	 * `reviewed` once its pull request is approved), `all` also covers customer-facing ones. */
 	accept: AcceptPolicy;
+	/** What counts as a person approving a `reviewed` item (PM68): an approving review, or, for a
+	 * project with one person, who can't approve their own pull request, a person's merge too. */
+	acceptApproval: AcceptApproval;
+	/** Whether the items `accept` covers are accepted without anyone pressing a button. */
+	acceptAuto: boolean;
 	/** Glob-like names (`*` only) of the GitHub deployment environments that count as production. */
 	productionEnvironments: string[];
 }
 
-/** The `accept` setting (PM68): `none` waits for a person on every built item, `internal` also
- * accepts internal changes automatically, `all` accepts every built item automatically. */
+/** The `accept` setting (PM68): which built items can be accepted in bulk, or by themselves with
+ * `accept_auto`. */
 export type AcceptPolicy = 'none' | 'internal' | 'all';
 export const ACCEPT_POLICIES: readonly AcceptPolicy[] = ['none', 'internal', 'all'];
+
+export type AcceptApproval = 'review' | 'merge';
 
 export interface ConfigResult {
 	config: Config;
@@ -77,6 +84,8 @@ export function defaults(repo: RepoFacts): Config {
 		batchEdits: true,
 		inference: true,
 		accept: 'none',
+		acceptApproval: 'review',
+		acceptAuto: false,
 		productionEnvironments: ['Production*']
 	};
 }
@@ -98,6 +107,8 @@ const KEYS = [
 	'batch_edits',
 	'inference',
 	'accept',
+	'accept_approval',
+	'accept_auto',
 	'production_environments'
 ];
 
@@ -203,6 +214,15 @@ export function parseConfig(text: string | null, repo: RepoFacts): ConfigResult 
 		if (ACCEPT_POLICIES.includes(y.accept as AcceptPolicy))
 			config.accept = y.accept as AcceptPolicy;
 		else bad('accept', "'none', 'internal' or 'all'");
+	}
+	if ('accept_approval' in y) {
+		if (y.accept_approval === 'review' || y.accept_approval === 'merge')
+			config.acceptApproval = y.accept_approval;
+		else bad('accept_approval', "'review' or 'merge'");
+	}
+	if ('accept_auto' in y) {
+		if (typeof y.accept_auto === 'boolean') config.acceptAuto = y.accept_auto;
+		else bad('accept_auto', 'true or false');
 	}
 	if ('production_environments' in y) {
 		if (isStrings(y.production_environments))

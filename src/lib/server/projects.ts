@@ -64,6 +64,15 @@ export async function allProjects(tenantId: string): Promise<ProjectRow[]> {
 	return projects;
 }
 
+/** A project for work no request started, such as automatic acceptance (PM68). Its `param` may be
+ * ambiguous, so it isn't for links. */
+export async function projectById(id: string): Promise<ProjectRow | null> {
+	const [r] = await db()<Row[]>`
+		select ${db().unsafe(COLUMNS)} from project p
+		where id = ${id} and (to_jsonb(p)->>'uninstalled_at') is null and not over_limit`;
+	return r ? toProject(r) : null;
+}
+
 /** A project of this tenant by its address, `/p/{repo}` or `/p/{owner}--{repo}` (§5). A bare name
  * two projects share finds neither, rather than the wrong one. */
 export async function projectByRepo(tenantId: string, param: string): Promise<ProjectRow | null> {

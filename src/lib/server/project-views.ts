@@ -1,6 +1,7 @@
 // What a project's pages show, built from its state: the List, Board, Plan, Done and an item. The
 // loaders under /p/[repo] add what only the database knows; the demo (PM74) uses these alone. So
 // nothing here may reach the database, which src/lib/server/demo/demo.test.ts checks.
+import type { Acceptance, Verdict } from '#lib/core/accept.ts';
 import { diffLines } from '#lib/core/diff.ts';
 import { driftAsk, driftText, type Drift } from '#lib/core/drift.ts';
 import type { Evidence } from '#lib/core/evidence.ts';
@@ -154,6 +155,12 @@ export interface ItemPage {
 	repoUrl?: string;
 	main?: string;
 	accept?: ProjectState['accept'];
+	/** Whether the project's accept setting covers a built item, and if not why (PM68). */
+	verdict?: (Verdict & { auto: boolean }) | null;
+	/** Who or which rule accepted an item that is done (PM68). */
+	accepted?: Acceptance | null;
+	/** For a bug: items it names that a rule accepted (PM68). */
+	behind?: Acceptance[];
 	/** The person's own edit of this item that didn't reach GitHub (PM54). */
 	failed?: FailedEdit | null;
 }

@@ -14,6 +14,8 @@
 				base: string;
 				canEdit: boolean;
 				delivery: ReturnType<typeof cardLine> | null;
+				/** Built items the project's accept setting covers (PM68). */
+				acceptable?: number;
 			})[];
 			start: { pending: boolean; admin: boolean; connected: boolean } | null;
 			now: number;
@@ -125,9 +127,14 @@
 				</p>
 			{/if}
 
-			{#if c.waiting.length}
+			{#if c.waiting.length || (c.canEdit && c.acceptable)}
 				<div class="block">
-					<div class="label">Waiting on you · {c.waitingCount}</div>
+					<div class="waiting-head">
+						<div class="label">Waiting on you · {c.waitingCount}</div>
+						{#if c.canEdit && c.acceptable}<a class="small" href="{c.base}/accept"
+								>Accept {plural(c.acceptable, 'item')} together</a
+							>{/if}
+					</div>
 					<ul class="waiting">
 						{#each c.waiting as w, i (i)}
 							<li>
@@ -340,6 +347,12 @@
 	.accept {
 		display: inline;
 		margin-left: 0.4rem;
+	}
+	.waiting-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 1rem;
 	}
 	.waiting li {
 		display: grid;

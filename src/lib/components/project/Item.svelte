@@ -67,6 +67,8 @@
 	const forOptions = $derived(
 		[...new Set([...(data.item?.forChoices ?? []), forValue].filter(Boolean))].sort()
 	);
+	const acceptedBy = (a: { by: string | null; rule: string | null }) =>
+		a.by ? `@${a.by}${a.rule ? `, under the rule “${a.rule}”` : ''}` : `the rule “${a.rule}”`;
 	const RULES: Record<number, string> = {
 		1: 'done in the backlog',
 		2: 'a linked pull request is open',
@@ -119,7 +121,9 @@
 						><code>{data.done.commit.slice(0, 7)}</code></a
 					>{/if}
 				{#if data.done.pr}· <a href="{data.repoUrl}/pull/{data.done.pr}">PR #{data.done.pr}</a
-					>{/if}. Its last text on main:
+					>{/if}. {#if data.accepted}Accepted {ago(data.accepted.at)} by {acceptedBy(
+						data.accepted
+					)}.{/if} Its last text on main:
 			</p>
 			<div class="prose">{@html data.done.bodyHtml}</div>
 		</div>
@@ -283,6 +287,30 @@
 							>
 						{/if}
 					</div>
+				{/each}
+				{#if data.accepted}
+					<p class="small">
+						Accepted {ago(data.accepted.at)} by {acceptedBy(data.accepted)}.
+					</p>
+				{/if}
+				{#if data.verdict}
+					<p class="small">
+						{#if data.verdict.rule}
+							Covered by the rule “{data.verdict.rule}”{#if page.data.project.canEdit}: <a
+									href="{base}/accept">accept it with others</a
+								>{/if}.
+							{#if data.verdict.auto && data.verdict.autoWhy}Not accepted automatically: {data
+									.verdict.autoWhy}.{/if}
+						{:else}
+							Waits for a person: {data.verdict.why}.
+						{/if}
+					</p>
+				{/if}
+				{#each data.behind ?? [] as a (a.itemId)}
+					<p class="small">
+						Names <a href="{base}/i/{encodeURIComponent(a.itemId)}"><code>{a.itemId}</code></a>,
+						accepted {ago(a.at)} by {acceptedBy(a)}.
+					</p>
 				{/each}
 				{#if it.evidence}
 					<p class="small"><Evidence evidence={it.evidence} /></p>

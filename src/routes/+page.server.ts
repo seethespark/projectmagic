@@ -1,4 +1,5 @@
 import { can, visibleProjects } from '#lib/core/access.ts';
+import { verdicts } from '#lib/server/accept.ts';
 import { cardLine, loadDelivery } from '#lib/server/delivery.ts';
 import { loadProjectState } from '#lib/server/project-state.ts';
 import { projectsFor } from '#lib/server/projects.ts';
@@ -22,6 +23,15 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const lines = await Promise.all(
 		states.map((s, i) => loadDelivery(s, projects[i].id).then(cardLine, () => null))
 	);
+	// How many built items each project's accept setting covers (PM68): a count, linking to the list.
+	const covered = await Promise.all(
+		states.map(async (s, i) => {
+			if (s.accept === 'none' || !s.items.some((x) => x.status === 'built')) return 0;
+			const saved = await loadProjectState(projects[i].id, { pending: false });
+			const found = await verdicts(projects[i].id, saved).catch(() => ({}));
+			return Object.values(found).filter((v) => v.rule).length;
+		})
+	);
 	// Projects with a backlog first; the rest are repositories the App can see but that aren't tracked yet.
 	const cards = states
 		.map((s, i) => ({
@@ -30,7 +40,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 			repo: projects[i].param,
 			base: `/p/${projects[i].param}`,
 			canEdit: can(locals.user, 'edit', accessCtx(locals, projects[i])),
-			delivery: lines[i]
+			delivery: lines[i],
+			acceptable: covered[i]
 		}))
 		.sort((a, b) => Number(b.hasBacklog) - Number(a.hasBacklog));
 	// No projects yet (PM57): say what to do next, which depends on how far the tenant has got.
