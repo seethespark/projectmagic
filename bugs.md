@@ -134,3 +134,12 @@ read successfully was tried again by every Overview that loaded; now it is at mo
 
 Found by PM78. At 760px and below the header links to Overview and Search, and neither it nor the user menu
 links to Activity. Add it to the user menu at that width.
+
+### BUG13 An item in a backlog without sections can't be moved from its Edit page
+**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.mistral
+
+Found by PM70. Where `backlog.md` has no `##` headings, as a new project's doesn't, the *Move* menu offers only
+"Top of Bugs", and choosing it is refused. Dragging in the list works. The Add page has the same case and
+offers the backlog itself, as section -1.
+
+**Done when:** the menu offers the top of the backlog and a place after each of its items.

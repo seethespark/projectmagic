@@ -22,7 +22,12 @@ export const opName = (op: Op): string => (op.op === 'edit' && op.accepted ? 'ac
 
 export const opItem = (op: Op): string => (op.op === 'add' ? op.item.id : op.id);
 
-export function applyBatch(text: string, edits: PendingOp[]): BatchResult {
+/** `refuse` may turn an edit down for what it would do to the file (PM70). */
+export function applyBatch<E extends PendingOp>(
+	text: string,
+	edits: E[],
+	refuse?: (e: E, before: string, after: string) => string | null
+): BatchResult {
 	const applied: number[] = [];
 	const conflicts: BatchResult['conflicts'] = [];
 	for (const e of edits) {
@@ -39,7 +44,13 @@ export function applyBatch(text: string, edits: PendingOp[]): BatchResult {
 			}
 		}
 		try {
-			text = splice(text, e.op);
+			const next = splice(text, e.op);
+			const why = refuse?.(e, text, next);
+			if (why) {
+				conflicts.push({ id: e.id, detail: why });
+				continue;
+			}
+			text = next;
 			applied.push(e.id);
 		} catch (err) {
 			if (!(err instanceof SpliceError)) throw err;

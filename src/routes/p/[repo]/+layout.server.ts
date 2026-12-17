@@ -44,6 +44,8 @@ export const load: LayoutServerLoad = async ({ locals, params }) => {
 			hasBacklog: s.hasBacklog,
 			hasPlan: !!s.plan,
 			canEdit: can(locals.user, 'edit', accessCtx(locals, project)),
+			canEditFiles: can(locals.user, 'edit-files', accessCtx(locals, project)),
+			canAccept: can(locals.user, 'accept', accessCtx(locals, project)),
 			canMerge: can(locals.user, 'merge', accessCtx(locals, project)),
 			edits: project.edits,
 			batch: {

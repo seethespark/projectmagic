@@ -58,7 +58,8 @@
 		</label>
 		<p class="muted small">
 			A role set here beats the one from GitHub or the default, up or down. GitHub still refuses a
-			write the person has no right to.
+			write the person has no right to, except for someone with no GitHub account: the role here is
+			their only limit. As an editor they change the backlog and bugs, not documents or the plan.
 		</p>
 		<p class="small">
 			<a href="/p/{data.project.param}/edits">Edits that need a review</a>
@@ -78,7 +79,7 @@
 							{#if m.source === 'admin'}
 								maintainer <span class="muted small">(team admin)</span>
 							{:else}
-								<form method="POST" action="?/role" class="inline">
+								<form method="POST" action="?/role&project={data.project.param}" class="inline">
 									<input type="hidden" name="project" value={data.project.id} />
 									<input type="hidden" name="user" value={m.userId} />
 									<select
@@ -88,8 +89,14 @@
 									>
 										<option value="none" selected={m.role === 'none'}>no access</option>
 										<option value="viewer" selected={m.role === 'viewer'}>viewer</option>
-										{#if !m.byEmail}
-											<option value="editor" selected={m.role === 'editor'}>editor</option>
+										<option value="editor" selected={m.role === 'editor' && !m.mayAccept}
+											>editor</option
+										>
+										{#if m.byEmail}
+											<option value="editor+accept" selected={m.role === 'editor' && m.mayAccept}
+												>editor, can accept</option
+											>
+										{:else}
 											<option value="maintainer" selected={m.role === 'maintainer'}
 												>maintainer</option
 											>
@@ -102,7 +109,7 @@
 						</td>
 						<td>
 							{#if m.source === 'manual'}
-								<form method="POST" action="?/role">
+								<form method="POST" action="?/role&project={data.project.param}">
 									<input type="hidden" name="project" value={data.project.id} />
 									<input type="hidden" name="user" value={m.userId} />
 									<input type="hidden" name="role" value="inherit" />
@@ -122,8 +129,12 @@
 <style>
 	.inline {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 		align-items: center;
+	}
+	.inline select {
+		max-width: 8.5rem;
 	}
 	.pick {
 		display: flex;

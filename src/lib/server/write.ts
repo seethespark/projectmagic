@@ -6,8 +6,9 @@ import { EDIT_BRANCH } from '#lib/core/branchref.ts';
 import { parseBacklog } from '#lib/core/backlog.ts';
 import { describe, itemSource, splice, SpliceError, type Op } from '#lib/core/splice.ts';
 import { wantsReview } from '#lib/core/approve.ts';
-import { approveAndMerge, type Approver, type MergeReply } from './approve.ts';
+import { approveAndMerge, vouch, type Approver, type MergeReply } from './approve.ts';
 import type { GitHubClient } from './github-client.ts';
+import { plainMessage } from '#lib/core/by-email.ts';
 
 export const EDITS_PR_TITLE = 'Project Magic edits';
 
@@ -24,6 +25,9 @@ export interface WriteTarget {
 	approver?: Approver | null;
 	/** Told of every commit made on the edits branch, merges of main included (PM71). */
 	wrote?(sha: string): Promise<void>;
+	/** Set when the App writes for someone with no GitHub account (PM70): who, read after the change is
+	 * made, and the checks it makes before merging, as GitHub's own limits are the App's, not theirs. */
+	forSomeone?: { note(): string; checks: Approver };
 }
 
 export type WriteResult =
@@ -66,12 +70,12 @@ const enc = encodeURIComponent;
 const ok = (status: number) => status >= 200 && status < 300;
 
 /** "Your GitHub account can't write to this repository" and friends (§11.2). */
-function refusal(status: number, body: unknown, doing: string): WriteResult {
+function refused(app: boolean, status: number, body: unknown, doing: string): WriteResult {
 	const message = (body as { message?: string } | null)?.message ?? '';
 	if (status === 403 || status === 404)
 		return {
 			kind: 'refused',
-			detail: `Your GitHub account can’t ${doing} in this repository (${status} ${message}).`
+			detail: `${app ? 'Project Magic’s GitHub App' : 'Your GitHub account'} can’t ${doing} in this repository (${status} ${message}).`
 		};
 	return { kind: 'refused', detail: `GitHub refused to ${doing}: ${status} ${message}` };
 }
@@ -118,6 +122,8 @@ export async function applyChange(
 	base: string | null = null
 ): Promise<WriteResult> {
 	const repo = `/repos/${enc(t.owner)}/${enc(t.repo)}`;
+	const refusal = (status: number, body: unknown, doing: string) =>
+		refused(!!t.forSomeone, status, body, doing);
 
 	// 1. The branch's state decides what happens first (§10.2's table).
 	const mainRef = await gh.send<Ref>('GET', `${repo}/git/ref/heads/${enc(t.main)}`);
@@ -236,12 +242,13 @@ export async function applyChange(
 		}
 		if (next === text) return cleanup({ kind: 'unchanged' });
 		message = change.describe(text);
+		if (t.forSomeone) message = plainMessage(message);
 
 		const put = await gh.send<{ commit: { sha: string } }>(
 			'PUT',
 			`${repo}/contents/${t.path.split('/').map(enc).join('/')}`,
 			{
-				message,
+				message: t.forSomeone ? `${message}\n\n${t.forSomeone.note()}` : message,
 				content: Buffer.from(next, 'utf8').toString('base64'),
 				...(missing ? {} : { sha: file.body.sha }),
 				branch: EDIT_BRANCH
@@ -275,10 +282,25 @@ export async function applyChange(
 			gh.send<MergeReply['body']>('PUT', `${repo}/pulls/${number}/merge`, {
 				merge_method: 'squash',
 				commit_title: `${message} (#${number})`,
-				commit_message: '',
+				commit_message: t.forSomeone?.note() ?? '',
 				...(sha ? { sha } : {})
 			});
-		const merged = await merge();
+		// The App could merge anything that is on the branch, so it looks first, and merges that commit.
+		let checked: string | undefined;
+		if (t.forSomeone) {
+			const r = await vouch(t.forSomeone.checks, repo, number, commit);
+			if ('why' in r)
+				return {
+					kind: 'pending',
+					commit,
+					pr: number,
+					message,
+					baseOid,
+					reason: `someone with a GitHub account needs to merge it: ${r.why}`
+				};
+			checked = r.sha;
+		}
+		const merged = await merge(checked);
 		let why = merged.body?.message ?? `status ${merged.status}`;
 		let sha = ok(merged.status) ? merged.body!.sha! : null;
 		if (sha === null && t.approver && wantsReview(why)) {

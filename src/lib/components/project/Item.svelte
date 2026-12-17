@@ -174,7 +174,7 @@
 			{#if it.reply}
 				<div class="reply-notice small" role="status">
 					<span>An agent replied to a comment on {it.reply}. Its reply is under Comments.</span>
-					{#if page.data.project.canEdit}
+					{#if page.data.project.canEdit && (it.status !== 'built' || page.data.project.canAccept)}
 						<form method="POST" action="{editUrl}?/read" use:enhance>
 							<button class="button">Mark read</button>
 						</form>
@@ -297,7 +297,7 @@
 				{#if data.verdict}
 					<p class="small">
 						{#if data.verdict.rule}
-							Covered by the rule “{data.verdict.rule}”{#if page.data.project.canEdit}: <a
+							Covered by the rule “{data.verdict.rule}”{#if page.data.project.canAccept}: <a
 									href="{base}/accept">accept it with others</a
 								>{/if}.
 							{#if data.verdict.auto && data.verdict.autoWhy}Not accepted automatically: {data
@@ -316,7 +316,7 @@
 				{#if it.evidence}
 					<p class="small"><Evidence evidence={it.evidence} /></p>
 				{/if}
-				{#if page.data.project.canEdit && (it.status === 'built' || it.status === 'in review')}
+				{#if page.data.project.canAccept && (it.status === 'built' || it.status === 'in review')}
 					<form
 						class="accept-row"
 						method="POST"

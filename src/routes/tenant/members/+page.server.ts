@@ -75,7 +75,7 @@ export const actions: Actions = {
 		const email = String(f.get('email') ?? '').trim();
 		const roles: Record<string, ProjectRole> = {};
 		for (const [k, v] of f.entries())
-			if (k.startsWith('view_') && v === 'on') roles[k.slice(5)] = 'viewer';
+			if (k.startsWith('role_') && (v === 'viewer' || v === 'editor')) roles[k.slice(5)] = v;
 		const res = await inviteByEmail(locals.tenant!, locals.user!.id, email, roles, url.origin);
 		return res.ok
 			? { done: `Invited ${email}. The link to accept it has been emailed to them.` }

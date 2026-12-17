@@ -47,7 +47,9 @@
 								value={form && 'name' in form ? form.name : ''}
 								required
 							/>
-							<small class="muted">Your team sees it.</small>
+							<small class="muted"
+								>Your team sees it, and it is written in the repository with the edits you make.</small
+							>
 						</label>
 					{/if}
 				{/if}

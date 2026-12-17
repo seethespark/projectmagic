@@ -41,7 +41,7 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 	const team = (emailMembers = true) => ({ id: ids.tenant, name: 'Acme', emailMembers });
 	const invite = (
 		email = 'pat@x.test',
-		roles: Record<string, 'viewer'> = { [ids.web]: 'viewer' }
+		roles: Record<string, 'viewer' | 'editor'> = { [ids.web]: 'viewer' }
 	) => P.inviteByEmail(team(), ids.ana, email, roles, O);
 	const join = async (email = 'pat@x.test', name = 'Pat Lee') => {
 		expect(await invite(email)).toEqual({ ok: true });
@@ -135,12 +135,12 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 		}
 	);
 
-	it('holds them to a viewer, and never an admin, whatever the rows say', async () => {
+	it('holds them to the backlog, and never an admin, whatever the rows say', async () => {
 		const pat = await join();
 		await sql!`update membership set role = 'maintainer' where user_id = ${pat}`;
 		await sql!`update tenant_member set role = 'admin' where user_id = ${pat}`;
-		expect(await may(pat, 'view', ids.web)).toBe(true);
-		for (const a of ['edit', 'merge', 'hide', 'manage-members'] as const)
+		expect(await may(pat, 'edit', ids.web)).toBe(true);
+		for (const a of ['edit-files', 'accept', 'merge', 'hide', 'manage-members'] as const)
 			expect(await may(pat, a, ids.web), a).toBe(false);
 		// An admin row doesn't open the projects they weren't given, nor the team's pages.
 		expect(await may(pat, 'view', ids.secret)).toBe(false);
@@ -150,12 +150,31 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 	it('refuses to give them more from the pages', async () => {
 		const pat = await join();
 		expect(await M.setMemberRole(ids.tenant, ids.ana, pat, 'admin')).toMatchObject({ ok: false });
-		expect(await A.setProjectRole(ids.tenant, ids.ana, ids.web, pat, 'editor')).toMatchObject({
+		expect(await A.setProjectRole(ids.tenant, ids.ana, ids.web, pat, 'maintainer')).toMatchObject({
 			ok: false
 		});
 		expect(
-			await P.inviteByEmail(team(), ids.ana, 'q@x.test', { [ids.web]: 'editor' }, O)
+			await P.inviteByEmail(team(), ids.ana, 'q@x.test', { [ids.web]: 'maintainer' }, O)
 		).toMatchObject({ ok: false });
+	});
+
+	it('lets them accept only when an admin says so, apart from editing', async () => {
+		const pat = await join();
+		const set = (role: 'viewer' | 'editor', accept?: boolean) =>
+			A.setProjectRole(ids.tenant, ids.ana, ids.web, pat, role, accept);
+		expect(await set('viewer', true)).toMatchObject({ ok: false });
+		await set('editor');
+		expect([await may(pat, 'edit', ids.web), await may(pat, 'accept', ids.web)]).toEqual([
+			true,
+			false
+		]);
+		await set('editor', true);
+		expect(await may(pat, 'accept', ids.web)).toBe(true);
+		expect(await may(pat, 'accept', ids.secret)).toBe(false);
+		// Changing the role takes it away again.
+		await set('viewer');
+		await set('editor');
+		expect(await may(pat, 'accept', ids.web)).toBe(false);
 	});
 
 	it('shuts them out as soon as the team turns it off', async () => {

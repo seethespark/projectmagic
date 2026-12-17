@@ -57,7 +57,15 @@ const actions = [
 ] as Action[];
 const ofUser = (u: User | null, c: Ctx) => actions.filter((a) => can(u, a, c));
 
-const PROJECT_ALL: Action[] = ['view', 'edit', 'merge', 'hide', 'manage-members'];
+const PROJECT_ALL: Action[] = [
+	'view',
+	'edit',
+	'edit-files',
+	'accept',
+	'merge',
+	'hide',
+	'manage-members'
+];
 const TENANT_ALL = Object.keys(TENANT_ACTIONS) as Action[];
 
 describe('can: project roles, every role against every action', () => {
@@ -65,7 +73,7 @@ describe('can: project roles, every role against every action', () => {
 		['signed out', null, []],
 		['member with no project role', user('n'), ['tenant.view']],
 		['viewer', user('v'), ['tenant.view', 'view']],
-		['editor', user('e'), ['tenant.view', 'view', 'edit']],
+		['editor', user('e'), ['tenant.view', 'view', 'edit', 'edit-files', 'accept']],
 		['maintainer', user('m'), ['tenant.view', ...PROJECT_ALL]],
 		['disabled maintainer', user('x', 'none', '2026-10-01'), []]
 	];
@@ -178,7 +186,9 @@ describe('default and overridden project roles', () => {
 		]);
 		expect(ofUser(user('n'), managed('editor')).filter((a) => a in PROJECT_ACTIONS)).toEqual([
 			'view',
-			'edit'
+			'edit',
+			'edit-files',
+			'accept'
 		]);
 		expect(ofUser(user('n'), managed('none')).filter((a) => a in PROJECT_ACTIONS)).toEqual([]);
 	});

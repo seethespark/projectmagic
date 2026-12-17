@@ -62,7 +62,10 @@ export async function inviteByEmail(
 	const problem = emailProblem(email);
 	if (problem) return { ok: false, reason: problem };
 	if (Object.values(projectRoles).some((r) => !BY_EMAIL_ROLES.includes(r)))
-		return { ok: false, reason: 'Someone with no GitHub account can only be a viewer.' };
+		return {
+			ok: false,
+			reason: 'Someone with no GitHub account can only be a viewer or an editor.'
+		};
 	const [already] = await db()`
 		select 1 from tenant_member m join app_user u on u.id = m.user_id
 		where m.tenant_id = ${team.id} and lower(u.login_email) = ${email.toLowerCase()}`;

@@ -44,7 +44,7 @@ export async function heldEdits(userId: string): Promise<Map<string, number>> {
 	const rows = await db()<{ project_id: string; n: number }[]>`
 		select e.project_id, count(*)::int as n
 		from pending_edit e join app_user u on u.id = e.user_id
-		where e.user_id = ${userId} and e.conflict is null
+		where e.user_id = ${userId} and e.conflict is null and u.github_id is not null
 			and (u.refresh_token_enc is null or u.refresh_token_expires_at < now()
 				or (to_jsonb(u)->>'refresh_error') is not null)
 		group by e.project_id`;

@@ -43,7 +43,8 @@ export const actions: Actions = {
 	},
 	role: async ({ locals, request }) => {
 		const f = await request.formData();
-		const role = String(f.get('role'));
+		// `editor+accept` is offered only for someone with no GitHub account (PM70).
+		const [role, extra] = String(f.get('role')).split('+');
 		if (![...PROJECT_ROLES, 'none', 'inherit'].includes(role))
 			return fail(400, { reason: 'Choose a role.' });
 		const res = await setProjectRole(
@@ -51,7 +52,8 @@ export const actions: Actions = {
 			locals.user!.id,
 			String(f.get('project')),
 			String(f.get('user')),
-			role as ProjectRole | 'none' | 'inherit'
+			role as ProjectRole | 'none' | 'inherit',
+			extra === 'accept'
 		);
 		return res.ok ? { done: 'Saved.' } : fail(400, { reason: res.reason });
 	}

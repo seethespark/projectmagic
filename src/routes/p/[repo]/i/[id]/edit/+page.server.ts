@@ -1,6 +1,7 @@
 import { assigneeProblem, quoteAgentMentions } from '#lib/core/assignee.ts';
 import { assigneesInUse, epicsInUse } from '#lib/server/item-view.ts';
 import { settleEpic } from '#lib/server/epic-field.ts';
+import { writtenName } from '#lib/core/by-email.ts';
 import { bugsPosition } from '#lib/core/bugs.ts';
 import { checkId, splice, type Op, type Position } from '#lib/core/splice.ts';
 import { editChange, formValues, statusChange } from '#lib/core/edit-form.ts';
@@ -74,7 +75,7 @@ export const actions: Actions = {
 			...accepting(it, v.status)
 		};
 		try {
-			const result = await edits.edit(locals.user!, locals.project!, op, base, it.file);
+			const result = await edits.edit(locals.user!, locals.project!, op, base, it.file, it.source);
 			if (result.kind === 'conflict') {
 				// What this edit would make of the item: the change applied to what the form opened.
 				const mine = base ? splice(base, op) : '';
@@ -155,7 +156,8 @@ export const actions: Actions = {
 				locals.project!,
 				{ op: 'edit', id: it.id, change, ...accepting(it, status) },
 				null,
-				it.file
+				it.file,
+				it.source
 			);
 			return respond(result, safeBack(form.get('back'), `/p/${params.repo}/board`));
 		} catch (e) {
@@ -184,13 +186,14 @@ export const actions: Actions = {
 		const op: Op = {
 			op: 'comment',
 			id: it.id,
-			by: locals.user!.label,
+			by: locals.user!.byEmail ? writtenName(locals.user!.name) : locals.user!.label,
+			...(locals.user!.byEmail ? { named: true } : {}),
 			date: new Date().toISOString().slice(0, 10),
 			text,
 			...(assignee !== undefined && assignee !== (it.assignee ?? '') ? { assignee } : {})
 		};
 		try {
-			const result = await edits.edit(locals.user!, locals.project!, op, null, it.file);
+			const result = await edits.edit(locals.user!, locals.project!, op, null, it.file, it.source);
 			if (result.kind !== 'conflict' && result.kind !== 'blocked' && result.kind !== 'refused')
 				await edits.commentOnPrs(
 					locals.user!,
@@ -215,7 +218,7 @@ export const actions: Actions = {
 			change: { meta: updateMeta(it.meta ?? [], { reply: '' }) }
 		};
 		try {
-			const result = await edits.edit(locals.user!, locals.project!, op, null, it.file);
+			const result = await edits.edit(locals.user!, locals.project!, op, null, it.file, it.source);
 			return respond(result, `/p/${params.repo}/i/${encodeURIComponent(it.id)}`);
 		} catch (e) {
 			return asMessage(e);
@@ -238,7 +241,7 @@ export const actions: Actions = {
 					}
 				: { op: 'remove', id: it.id };
 		try {
-			const result = await edits.edit(locals.user!, locals.project!, op, null, it.file);
+			const result = await edits.edit(locals.user!, locals.project!, op, null, it.file, it.source);
 			return respond(
 				result,
 				mode === 'done' ? `/p/${params.repo}/i/${encodeURIComponent(it.id)}` : `/p/${params.repo}`

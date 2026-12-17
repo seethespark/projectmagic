@@ -11,6 +11,8 @@ export interface ProjectMemberRow {
 	tenantRole: 'admin' | 'member';
 	/** No GitHub account (PM70): held to BY_EMAIL_MOST. */
 	byEmail: boolean;
+	/** Whether they may accept items, which for them is given apart from editing. */
+	mayAccept: boolean;
 	/** The role they effectively have, and where it comes from. */
 	role: ProjectRole | 'none';
 	source: RoleSource;
@@ -32,8 +34,10 @@ export async function projectAccess(
 			role: 'admin' | 'member';
 			ms_role: ProjectRole | 'none' | null;
 			ms_source: 'manual' | 'github' | null;
+			may_accept: string | null;
 		}[]
-	>`select m.user_id, coalesce(u.github_login, u.name) as github_login, u.github_id is null as by_email, m.role, ms.role as ms_role, ms.source as ms_source
+	>`select m.user_id, coalesce(u.github_login, u.name) as github_login, u.github_id is null as by_email, m.role, ms.role as ms_role, ms.source as ms_source,
+			to_jsonb(ms)->>'may_accept' as may_accept
 		from tenant_member m join app_user u on u.id = m.user_id
 		left join membership ms on ms.user_id = m.user_id and ms.project_id = ${projectId}
 		where m.tenant_id = ${tenantId} order by lower(coalesce(u.github_login, u.name))`;
@@ -42,7 +46,8 @@ export async function projectAccess(
 			userId: String(r.user_id),
 			login: r.github_login,
 			tenantRole: r.role,
-			byEmail: r.by_email
+			byEmail: r.by_email,
+			mayAccept: r.by_email && r.may_accept === 'true'
 		};
 		if (r.by_email) {
 			const id = base.userId;
@@ -86,7 +91,9 @@ export async function setProjectRole(
 	actorId: string,
 	projectId: string,
 	userId: string,
-	role: ProjectRole | 'none' | 'inherit'
+	role: ProjectRole | 'none' | 'inherit',
+	/** For someone with no GitHub account: whether they may also accept items (PM70). */
+	mayAccept = false
 ): Promise<SetResult> {
 	const [ok] = await db()<{ by_email: boolean }[]>`
 		select u.github_id is null as by_email from project p join tenant_member m on m.tenant_id = p.tenant_id
@@ -94,7 +101,23 @@ export async function setProjectRole(
 		where p.id = ${projectId} and p.tenant_id = ${tenantId} and m.user_id = ${userId}`;
 	if (!ok) return { ok: false, reason: 'That person or project is not in this team.' };
 	if (ok.by_email && !['none', 'inherit', ...BY_EMAIL_ROLES].includes(role))
-		return { ok: false, reason: 'Someone with no GitHub account can only be a viewer.' };
+		return {
+			ok: false,
+			reason: 'Someone with no GitHub account can only be a viewer or an editor.'
+		};
+	if (mayAccept && !ok.by_email)
+		return { ok: false, reason: 'Someone with a GitHub account can accept items as an editor.' };
+	const [column] = ok.by_email
+		? await db()`select 1 from information_schema.columns where table_schema = current_schema()
+			and table_name = 'membership' and column_name = 'may_accept'`
+		: [];
+	if (mayAccept && (!column || role !== 'editor'))
+		return {
+			ok: false,
+			reason: column
+				? 'Only an editor can accept items.'
+				: 'This isn’t available yet: the database needs migration 022.'
+		};
 	await db().begin(async (tx) => {
 		if (role === 'inherit')
 			await tx`delete from membership where user_id = ${userId} and project_id = ${projectId} and source = 'manual'`;
@@ -103,8 +126,10 @@ export async function setProjectRole(
 				values (${userId}, ${projectId}, ${role}, ${actorId}, 'manual')
 				on conflict (user_id, project_id) do update set role = excluded.role, granted_by = excluded.granted_by,
 					granted_at = now(), source = 'manual', synced_at = null`;
+		if (column && role !== 'inherit')
+			await tx`update membership set may_accept = ${mayAccept} where user_id = ${userId} and project_id = ${projectId}`;
 		await tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
-			values (${tenantId}, ${actorId}, 'access.role', ${`project:${projectId}`}, ${tx.json({ user: userId, role })})`;
+			values (${tenantId}, ${actorId}, 'access.role', ${`project:${projectId}`}, ${tx.json({ user: userId, role, ...(ok.by_email ? { mayAccept } : {}) })})`;
 	});
 	return { ok: true };
 }

@@ -22,6 +22,10 @@ export async function settleEpic(
 	if (c.kind === 'none') return { epic: '' };
 	if (c.kind === 'id') return { epic: c.id };
 	if (c.kind === 'bad') return { message: c.message };
+	if (user.byEmail)
+		return {
+			message: `“${c.title}” would be a new epic, and starting one needs a GitHub account. Choose one from the list.`
+		};
 	if (!s.epicsPath)
 		return {
 			message: `“${c.title}” would be a new epic, but this project doesn't read an epics file (the epics key in .projectmagic.yml). Use an epic id such as EP3.`

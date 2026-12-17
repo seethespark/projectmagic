@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { renderMarkdown } from '#lib/core/render.ts';
 	import { STATUSES, TYPES } from '#lib/core/meta.ts';
 
@@ -42,6 +43,12 @@
 	let v = $state({ ...values });
 	let preview = $state(false);
 	const html = $derived(preview ? renderMarkdown(v.body) : '');
+	// Making an item built or done is accepting it, which not everyone who edits may do (PM70).
+	const statuses = $derived(
+		STATUSES.filter(
+			(s) => page.data.project.canAccept || (s !== 'built' && s !== 'done') || s === v.status
+		)
+	);
 	const showWaiting = $derived(['blocked', 'built'].includes(v.status) || !!v.waiting);
 </script>
 
@@ -65,7 +72,7 @@
 	<label>
 		<span class="label">Status</span>
 		<select name="status" bind:value={v.status}>
-			{#each STATUSES as s (s)}<option value={s}>{s}</option>{/each}
+			{#each statuses as s (s)}<option value={s}>{s}</option>{/each}
 		</select>
 		<small class="muted">A branch or pull request can move it to in progress or in review.</small>
 	</label>
@@ -118,7 +125,11 @@
 		<datalist id="epics"
 			>{#each epics as e, ix (ix)}<option value={e.id}>{e.title ?? ''}</option>{/each}</datalist
 		>
-		<small class="muted">Pick an epic, or type a new name to start one. Empty is none.</small>
+		<small class="muted"
+			>{page.data.project.canEditFiles
+				? 'Pick an epic, or type a new name to start one.'
+				: 'Pick an epic.'} Empty is none.</small
+		>
 	</label>
 	<label class="check">
 		<input type="checkbox" name="star" bind:checked={v.star} />
