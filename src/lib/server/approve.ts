@@ -10,13 +10,13 @@ export const APPROVAL_BODY =
 
 export interface Approver {
 	app: GitHubClient;
-	/** Whether everyone whose edit is on this pull request may edit the project now: the same decision
-	 * as any edit's. */
-	allowed(pr: number): Promise<boolean>;
+	/** Whether everyone whose edit is on this pull request, or in these commits, may edit the project
+	 * now: the same decision as any edit's. */
+	allowed(pr: number, shas: string[]): Promise<boolean>;
 	/** Of these commits, the ones Project Magic made for a person. */
 	ours(shas: string[]): Promise<string[]>;
-	/** Notes that an approval may stand on this pull request, or (null) that none does. */
-	mark(pr: number | null): Promise<void>;
+	/** Notes that an approval may stand on this pull request, or that none does. */
+	mark(pr: number, standing: boolean): Promise<void>;
 	sleep?(ms: number): Promise<void>;
 }
 
@@ -71,9 +71,6 @@ export async function approveAndMerge(
 	expected: string | null = null
 ): Promise<Approved> {
 	const sleep = a.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-	if (!(await a.allowed(number)))
-		return { why: 'someone whose edit it holds can no longer edit here' };
-
 	// GitHub can answer with the branch as it was a moment ago, so wait for the commit just made.
 	let pr: PullFacts;
 	for (let attempt = 0; ; attempt++) {
@@ -98,14 +95,17 @@ export async function approveAndMerge(
 		return { why: `GitHub wouldn’t show .projectmagic.yml: ${messageOf(config)}` };
 	const text =
 		config.status === 404 ? null : Buffer.from(config.body.content, 'base64').toString('utf8');
+	const shas = commits.map((c) => c.sha);
 	const decision = mayApprove(pr, files, commits, {
 		paths: reviewFreePaths(parseConfig(text, { name: repo, defaultBranch: base }).config),
-		ours: await a.ours(commits.map((c) => c.sha))
+		ours: await a.ours(shas)
 	});
 	if (!decision.ok) return { why: decision.why };
+	if (!(await a.allowed(number, shas)))
+		return { why: 'someone whose edit it holds can no longer edit here' };
 
 	// Noted first: if this request dies between the two, the next sync withdraws the approval.
-	await a.mark(number);
+	await a.mark(number, true);
 	let merged: string | null = null;
 	let why = '';
 	try {
@@ -116,20 +116,21 @@ export async function approveAndMerge(
 		});
 		if (!ok(review.status)) why = `GitHub refused the approval: ${messageOf(review)}`;
 		else
-			// The approval can take a moment to count.
+			// The approval can take a moment to count. Any other refusal ends it at once, above all that
+			// the branch was modified: until it is withdrawn, it counts for what was just pushed.
 			for (let attempt = 0; attempt < 3 && merged === null; attempt++) {
 				if (attempt) await sleep(1500);
 				const r = await merge(pr.head.sha);
 				if (ok(r.status) && r.body?.sha) merged = r.body.sha;
 				else {
 					why = `GitHub still refused the merge: ${messageOf(r)}`;
-					if (!wantsReview(messageOf(r))) break;
+					if (r.status === 409 || !wantsReview(messageOf(r))) break;
 				}
 			}
 	} finally {
 		// Left marked if it can't be withdrawn now, so that the next sync tries again.
 		if (merged !== null || (await withdraw(a.app, repo, number).catch(() => false)))
-			await a.mark(null);
+			await a.mark(number, false);
 	}
 	return merged === null ? { why } : { merged };
 }

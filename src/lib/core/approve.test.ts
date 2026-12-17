@@ -90,4 +90,6 @@ it('knows a missing review from GitHub’s other refusals', () => {
 	expect(wantsReview('At least 1 approving review is required by reviewers.')).toBe(true);
 	expect(wantsReview('Required status check "ci" is expected.')).toBe(false);
 	expect(wantsReview('Pull Request is not mergeable')).toBe(false);
+	for (const b of ['Head', 'Base'])
+		expect(wantsReview(`${b} branch was modified. Review and try the merge again.`)).toBe(false);
 });

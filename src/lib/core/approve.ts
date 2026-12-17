@@ -55,5 +55,7 @@ export function mayApprove(
 	return { ok: true };
 }
 
-/** Whether GitHub refused a merge for want of a review, which is all an approval can answer. */
-export const wantsReview = (message: string): boolean => /\breview|\bapprov/i.test(message);
+/** Whether GitHub refused a merge for want of a review, which is all an approval can answer. Not
+ * "Head branch was modified. Review and try the merge again.", nor the same of the base. */
+export const wantsReview = (message: string): boolean =>
+	!/\bwas modified\b/i.test(message) && /\breview|\bapprov/i.test(message);

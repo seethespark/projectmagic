@@ -86,12 +86,14 @@ export async function approverFor(
 	if (!(await approveSetting(project.id)).on) return null;
 	return {
 		app: installationClient(project.installationId),
-		async allowed(pr) {
-			// The approval covers the whole pull request, so also those whose edits it already holds. One
+		async allowed(pr, shas) {
+			// The approval covers the whole pull request, so also those whose edits it already holds, some
+			// perhaps from an earlier pull request closed without merging. One
 			// with no person, from a rule or a deleted account, can't be checked.
 			const held = await db()<{ user_id: string | null }[]>`
 				select distinct user_id from edit_log
-				where project_id = ${project.id} and pr_number = ${pr} and error is null`;
+				where project_id = ${project.id} and error is null
+					and (pr_number = ${pr} or commit_oid in ${db()(shas)})`;
 			if (held.some((h) => h.user_id === null)) return false;
 			const ids = new Set([...people(), ...held.map((h) => String(h.user_id))]);
 			const all = await Promise.all([...ids].map((id) => mayEdit(id, project)));
@@ -106,13 +108,16 @@ export async function approverFor(
 					and commit_oid in ${db()(shas)}`;
 			return rows.map((r) => r.oid);
 		},
-		async mark(pr) {
-			const write = db()`update project set approving_pr = ${pr},
-				approving_at = ${pr === null ? null : new Date()} where id = ${project.id}`;
-			// Without the note there is no approval; a note that can't be cleared only costs a look later.
-			if (pr === null)
-				await write.catch((e) => failed('edits state', { projectId: project.id }, e));
-			else await write;
+		async mark(pr, standing) {
+			// Without the note there is no approval, so this one may fail the attempt.
+			if (standing)
+				await db()`update project set approving_pr = ${pr}, approving_at = now() where id = ${project.id}`;
+			// A note that can't be cleared only costs the next sync a look.
+			else
+				await db()`update project set approving_pr = null, approving_at = null
+					where id = ${project.id} and approving_pr = ${pr}`.catch((e) =>
+					failed('edits state', { projectId: project.id }, e)
+				);
 		}
 	};
 }

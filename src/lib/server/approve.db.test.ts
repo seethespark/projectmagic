@@ -237,6 +237,9 @@ describe.skipIf(!url)('edits where main needs a review (PM71)', () => {
 			detail: expect.stringMatching(/can no longer edit/)
 		});
 		expect(await edit('AA2')).toMatchObject({ kind: 'pending' });
+		// The same commit, carried over from a pull request closed without merging.
+		await sql!`update edit_log set pr_number = 6`;
+		expect(await mergeEdits(as(user), await project())).toMatchObject({ ok: false });
 		await sql!`delete from app_user where id = ${other}`;
 		expect(await mergeEdits(as(user), await project())).toMatchObject({ ok: false });
 		expect(gh().did).toEqual([]);

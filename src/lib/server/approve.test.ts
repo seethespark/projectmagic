@@ -15,6 +15,9 @@ class Hub implements GitHubClient {
 	stale = 0;
 	refuseApproval = false;
 	refuseDismissal = false;
+	/** Someone pushes as soon as the approval is given. */
+	pushed = false;
+	tries = 0;
 	dieOnMerge = false;
 	merged: string | null = null;
 	reviews: { id: number; state: string; body: string; user: { type: string } }[] = [];
@@ -56,6 +59,7 @@ class Hub implements GitHubClient {
 			if (this.refuseApproval) return r(422, { message: 'Can not approve your own pull request' });
 			expect(b.commit_id).toBe(this.head);
 			this.reviews.push({ id: 1, state: 'APPROVED', body: b.body, user: { type: 'Bot' } });
+			if (this.pushed) this.head = 'theirs';
 			return r(200, { id: 1 });
 		}
 		const d = p.match(/reviews\/(\d+)\/dismissals$/);
@@ -68,8 +72,13 @@ class Hub implements GitHubClient {
 	}
 	/** The person's merge, under main's protection. */
 	merge = async (sha: string) => {
+		this.tries++;
 		if (this.dieOnMerge) throw new Error('GitHub 502');
-		if (sha !== this.head) return { status: 409, body: { message: 'Head branch was modified' } };
+		if (sha !== this.head)
+			return {
+				status: 409,
+				body: { message: 'Head branch was modified. Review and try the merge again.' }
+			};
 		if (!this.reviews.some((x) => x.state === 'APPROVED') || this.lag-- > 0)
 			return { status: 405, body: { message: 'At least 1 approving review is required' } };
 		if (this.checksFail)
@@ -81,12 +90,12 @@ class Hub implements GitHubClient {
 
 const setUp = (over: Partial<Approver> = {}) => {
 	const hub = new Hub();
-	const marks: (number | null)[] = [];
+	const marks: boolean[] = [];
 	const a: Approver = {
 		app: hub,
 		allowed: async () => true,
 		ours: async (shas) => shas.filter((s) => s.startsWith('c')),
-		mark: async (pr) => void marks.push(pr),
+		mark: async (_, standing) => void marks.push(standing),
 		sleep: async () => {},
 		...over
 	};
@@ -103,7 +112,7 @@ describe('approveAndMerge', () => {
 		hub.lag = 1;
 		expect(await run()).toEqual({ merged: 'squashed' });
 		expect(hub.merged).toBe('c1');
-		expect(marks).toEqual([7, null]);
+		expect(marks).toEqual([true, false]);
 	});
 
 	it('never approves for someone who may not edit, another’s commit, or another file', async () => {
@@ -149,8 +158,17 @@ describe('approveAndMerge', () => {
 		for (const t of [refused, died]) {
 			expect(t.hub.reviews).toHaveLength(1);
 			expect(standing(t.hub)).toBe(0);
-			expect(t.marks).toEqual([7, null]);
+			expect(t.marks).toEqual([true, false]);
 		}
+	});
+
+	it('withdraws at once when someone pushes after the approval', async () => {
+		const { hub, marks, run } = setUp();
+		hub.pushed = true;
+		expect(await run()).toMatchObject({ why: expect.stringMatching(/was modified/) });
+		expect(hub.tries).toBe(1);
+		expect(standing(hub)).toBe(0);
+		expect(marks).toEqual([true, false]);
 	});
 
 	it('stays marked when it can’t withdraw, so the next sync tries again', async () => {
@@ -158,14 +176,14 @@ describe('approveAndMerge', () => {
 		hub.checksFail = true;
 		hub.refuseDismissal = true;
 		await run();
-		expect(marks).toEqual([7]);
+		expect(marks).toEqual([true]);
 	});
 
 	it('says so when GitHub refuses the approval', async () => {
 		const { hub, marks, run } = setUp();
 		hub.refuseApproval = true;
 		expect(await run()).toMatchObject({ why: expect.stringMatching(/your own pull request/) });
-		expect(marks).toEqual([7, null]);
+		expect(marks).toEqual([true, false]);
 	});
 });
 

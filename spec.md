@@ -1245,7 +1245,8 @@ review (`src/lib/core/approve.ts`); anything else waits for a person, and the no
   GitHub's lists of files and commits are complete.
 
 **No approval is left behind**, because one outlives the commit it names and would count for whatever is
-pushed next. If the merge doesn't happen, the App dismisses its approval. `approving_pr` is set before
+pushed next. If the merge doesn't happen, the App dismisses its approval: at once, if GitHub says
+the branch was modified. It tries the merge again only while GitHub still asks for a review. `approving_pr` is set before
 it approves and cleared when that is settled, so if a request dies in between, or the dismissal fails,
 a sync at least two minutes later withdraws it.
 
