@@ -65,6 +65,7 @@
 			{values}
 			jobs={data.jobs}
 			tasks={data.tasks}
+			hasPlan={data.hasPlan}
 			assignees={data.assignees}
 			epics={data.epics}
 			idHint="Next free: {data.suggested}. Or a plan task’s number, to add its reasoning."

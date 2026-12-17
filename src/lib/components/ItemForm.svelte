@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { renderMarkdown } from '#lib/core/render.ts';
-	import { STATUSES } from '#lib/core/meta.ts';
+	import { STATUSES, TYPES } from '#lib/core/meta.ts';
 
 	interface Values {
 		id: string;
@@ -10,6 +10,7 @@
 		size: string;
 		status: string;
 		waiting: string;
+		type: string;
 		plan: string;
 		branch: string;
 		assignee: string;
@@ -20,6 +21,7 @@
 		values,
 		jobs,
 		tasks,
+		hasPlan = true,
 		assignees = ['person', 'agent'],
 		epics = [],
 		idHint = null,
@@ -28,6 +30,7 @@
 		values: Values;
 		jobs: string[];
 		tasks: { number: string; title: string }[];
+		hasPlan?: boolean;
 		assignees?: string[];
 		epics?: { id: string; title: string | null }[];
 		idHint?: string | null;
@@ -64,12 +67,26 @@
 		<select name="status" bind:value={v.status}>
 			{#each STATUSES as s (s)}<option value={s}>{s}</option>{/each}
 		</select>
+		<small class="muted">A branch or pull request can move it to in progress or in review.</small>
 	</label>
 	<label>
-		<span class="label">Job</span>
+		<span class="label">Type</span>
+		<select name="type" bind:value={v.type}>
+			{#each TYPES as t (t)}<option value={t}>{t}</option>{/each}
+			{#if v.type && !(TYPES as readonly string[]).includes(v.type)}<option value={v.type}
+					>{v.type}</option
+				>{/if}
+		</select>
+		<small class="muted">The kind of work: feature, bug or chore.</small>
+	</label>
+	<label>
+		<span class="label">Area</span>
 		<input name="job" list="jobs" bind:value={v.job} autocomplete="off" />
 		<datalist id="jobs"
 			>{#each jobs as j (j)}<option value={j}></option>{/each}</datalist
+		>
+		<small class="muted"
+			>The part of the product this belongs to, such as MONEY. It is shown after the title.</small
 		>
 	</label>
 	<label>
@@ -78,6 +95,7 @@
 		<datalist id="sizes"
 			>{#each ['S', 'S–M', 'M', 'M–L', 'L'] as s (s)}<option value={s}></option>{/each}</datalist
 		>
+		<small class="muted">S, M or L, or a range like S–M.</small>
 	</label>
 	<label>
 		<span class="label">For</span>
@@ -104,7 +122,7 @@
 	</label>
 	<label class="check">
 		<input type="checkbox" name="star" bind:checked={v.star} />
-		<span>★ On the cut line</span>
+		<span>★ On the cut line <small class="muted">Needed for the next release.</small></span>
 	</label>
 	{#if showWaiting}
 		<label class="wide">
@@ -114,13 +132,18 @@
 	{:else}
 		<input type="hidden" name="waiting" value={v.waiting} />
 	{/if}
-	<label class="wide">
-		<span class="label">Plan tasks</span>
-		<input name="plan" list="tasks" bind:value={v.plan} placeholder="46, 49" autocomplete="off" />
-		<datalist id="tasks"
-			>{#each tasks as t, ix (ix)}<option value={t.number}>{t.title}</option>{/each}</datalist
-		>
-	</label>
+	{#if hasPlan}
+		<label class="wide">
+			<span class="label">Plan tasks</span>
+			<input name="plan" list="tasks" bind:value={v.plan} placeholder="46, 49" autocomplete="off" />
+			<datalist id="tasks"
+				>{#each tasks as t, ix (ix)}<option value={t.number}>{t.title}</option>{/each}</datalist
+			>
+			<small class="muted">Which tasks in the plan build this, such as 3.4.</small>
+		</label>
+	{:else}
+		<input type="hidden" name="plan" value={v.plan} />
+	{/if}
 	<label class="wide">
 		<span class="label">Branch</span>
 		<input
@@ -130,6 +153,9 @@
 			placeholder="feat/nw9-dxf-export"
 			autocomplete="off"
 		/>
+		<small class="muted"
+			>Named &lt;type&gt;/&lt;id&gt;-&lt;slug&gt;, such as feat/nw9-dxf-export.</small
+		>
 	</label>
 </div>
 

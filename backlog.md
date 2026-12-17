@@ -77,7 +77,7 @@ add form on a desktop. Still to look at, adding what is found to this epic:
 - the Epics, Plan, Delivery, Docs, Activity and Ask pages.
 
 ### PM22 Make the item form explain itself, and add Type
-**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm22-form-hints-type` · **Change:** routine
 
 Raised by Nick on 2026-10-15: the add item screen has no **Type**, and **Job** and **Plan tasks**
 don't say what they are.

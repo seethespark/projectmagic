@@ -218,7 +218,7 @@ The prose, exactly as today …
   | ---------- | -------------------------------------------------------------- | ------------------- |
   | `Status`   | `todo` · `in progress` · `blocked` · `in review` · `built` · `done` | the card's column |
   | `Size`     | `S` · `M` · `L` · ranges like `S–M`                            | shown; weights (§16) |
-  | `Job`      | free text; overrides the heading tag                          | shown, filterable   |
+  | `Job`      | free text; overrides the heading tag; shown as *Area* (PM22) | shown, filterable   |
   | `Branch`   | branch names, in backticks, comma-separated                    | links (§6)          |
   | `Plan`     | `PROGRESS.md` task numbers, comma-separated                    | links (§6)          |
   | `Waiting`  | free text: who or what it waits on                             | shown with blocked and built |
@@ -894,13 +894,13 @@ Branches (active branches, main included). Board, Plan, Delivery and Docs have n
   another status, *bug*, job, `For:`, epic, size), and the source line, with "waiting on …", "no meta
   line" and the inferred status (§13) after it, all joined by ` · `. Above the list, "In the file’s
   order, which is its priority." Filters: **Status** (`all`, or each in the order of Appendix D),
-  **Job** (`all`, or each job in use, sorted), **Show done** (a tick-box with the count of done items
+  **Area** (`all`, or each area in use, sorted; the `Job` key and heading tag, PM22), **Show done** (a tick-box with the count of done items
   on main; done items are hidden unless asked for, or a status is chosen, which disables the box,
   PM26), **Type** (`all`, or each type in use; shown when any item has one), **Epic** (`any`, or each
   epic as `<id> <title>`; shown when any exist), and **For** (`anyone`, `mine` when signed in, then
   `people`, `agents` and each other value in use, sorted). Each is mirrored in the URL (`status`,
   `job`, `done=1`, `type`, `epic`, `for`, by a shallow replace) so a filtered list can be shared.
-  While a Status, Job, Type, Epic or For filter is set, notes and the preamble are hidden. A section
+  While a Status, Area, Type, Epic or For filter is set, notes and the preamble are hidden. A section
   is shown only when it has a row to show, unless nothing is filtered *and* done items are shown: so
   by default a section with only done items, only notes, or nothing is hidden. *Add item* and *Add
   bug* for editors (`/new` and `/new?bug=1`). A **Health** panel (collapsed, `#health`, shown when
@@ -1032,18 +1032,20 @@ project and the item, linking to both. With nothing: "Nothing in the last 14 day
 ### 10.1 Operations
 
 - **Edit an item** (`/p/{repo}/i/{id}/edit`): title, meta as fields and body as markdown (with a
-  *Write* / *Preview* switch). The fields: **Id**, **Title**, **Status** (the six), **Job**
-  (suggesting the jobs in use), **Size** (suggesting S, S–M, M, M–L, L), **For** (suggesting
+  *Write* / *Preview* switch). The fields: **Id**, **Title**, **Status** (the six), **Type** (feature, bug or chore), **Area**
+  (suggesting the areas in use; "The part of the product this belongs to, such as MONEY. It is shown
+  after the title."), **Size** (suggesting S, S–M, M, M–L, L), **For** (suggesting
   `person`, `agent` and the values in use; "person.<login> or agent.claude… Empty is anyone's."),
   **Epic** (suggesting declared epics; "Pick an epic, or type a new name to start one. Empty is
   none."), **★ On the cut line**, **Waiting on** (shown for blocked and
-  built, or when it has a value), **Plan tasks** (suggesting current tasks) and **Branch**. The form
-  is read with values trimmed, the title's and waiting reason's whitespace collapsed, the job
-  upper-cased, the epic's whitespace collapsed, `For:` without spaces, and CRLF in the body made LF. It is refused with a message when
-  the title is empty ("A title is needed.") or more than one line, the job isn't one capitalised
-  word, `For:` is bad, the epic is a bad name (below), a plan task isn't a task number, or a changed
+  built, or when it has a value), **Plan tasks** (suggesting current tasks; "Which tasks in the plan build this, such as 3.4"; hidden
+  when the project has no plan) and **Branch** (named `<type>/<id>-<slug>`). The form
+  is read with values trimmed, the title's and waiting reason's whitespace collapsed, the area
+  upper-cased, the type collapsed to a single word, the epic's whitespace collapsed, `For:` without spaces, and CRLF in the body made LF. It is refused with a message when
+  the title is empty ("A title is needed.") or more than one line, the area isn't one capitalised
+  word, the type isn't a single word, `For:` is bad, the epic is a bad name (below), a plan task isn't a task number, or a changed
   id is taken. The messages: "A title is needed.", "The title is one line of text." (also for a
-  title starting `###`), "A job is one word in capitals, such as PRO.", "For <the §5.1 problem>.",
+  title starting `###`), "An area is one word in capitals, such as MONEY.", "Type is a single word, such as bug or chore.", "For <the §5.1 problem>.",
   "Plan tasks are numbers such as 46 or 5.8, separated by commas.", "An epic's name is at most 80
   characters.", "An epic is an id such as EP3, or a name in plain text.", and §10.1's id messages.
   **The Epic field** takes an epic id (`EP3`, any case), or a name: the name of an
