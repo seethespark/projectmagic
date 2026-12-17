@@ -20,7 +20,7 @@ pages keep `tenant`.
 updated, and `npm run check`, `npm run lint` and `npx vitest --run` pass.
 
 ### PM74 A demo project anyone can look at without signing in
-**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+**Status:** in progress · **Size:** M · **Branch:** `feat/pm74-demo-project` · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
 
 A stranger has to sign in with GitHub, then wait for approval, before seeing anything real. Give them a
 read-only project with made-up content, linked from the home page and usable in the launch plan.
@@ -92,7 +92,7 @@ don't say what they are.
 written in the file, a trailing ` — WORD`, doesn't change.
 
 ### PM72 Read the acceptance setting and each item's kind of change
-**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm72-accept-setting-change-key` · **Change:** routine
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Change:** routine
 
 The first step of PM68, split out because it only reads and shows two values. Nothing is accepted by
 this item: no button, no edit and no change to how a status is worked out.
