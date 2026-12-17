@@ -216,7 +216,7 @@ The prose, exactly as today …
   | ---------- | -------------------------------------------------------------- | ------------------- |
   | `Status`   | `todo` · `in progress` · `blocked` · `in review` · `built` · `done` | the card's column |
   | `Size`     | `S` · `M` · `L` · ranges like `S–M`                            | shown; weights (§16) |
-  | `Job`      | free text; overrides the heading tag                          | shown, filterable   |
+  | `Job`      | free text; overrides the heading tag; shown as *Area* (PM22) | shown, filterable   |
   | `Branch`   | branch names, in backticks, comma-separated                    | links (§6)          |
   | `Plan`     | `PROGRESS.md` task numbers, comma-separated                    | links (§6)          |
   | `Waiting`  | free text: who or what it waits on                             | shown with blocked and built |

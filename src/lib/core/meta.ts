@@ -174,6 +174,7 @@ export interface MetaFields {
 	branch?: string;
 	plan?: string[];
 	waiting?: string;
+	type?: string;
 	for?: string;
 	epic?: string;
 	comment?: string;
@@ -187,6 +188,7 @@ const FIELD_KEYS: [keyof MetaFields, string][] = [
 	['branch', 'Branch'],
 	['plan', 'Plan'],
 	['waiting', 'Waiting'],
+	['type', 'Type'],
 	['for', 'For'],
 	['epic', 'Epic'],
 	['comment', 'Comment'],

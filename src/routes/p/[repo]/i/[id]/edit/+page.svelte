@@ -84,6 +84,7 @@
 			{values}
 			jobs={data.jobs}
 			tasks={data.tasks}
+			hasPlan={data.hasPlan}
 			assignees={data.assignees}
 			epics={data.epics}
 		/>{/key}

@@ -16,6 +16,11 @@ export function readItemForm(form: FormData): ItemFormValues {
 		size: get('size'),
 		status: (STATUSES as readonly string[]).includes(status) ? status : 'todo',
 		waiting: get('waiting').replace(/\s+/g, ' '),
+		type: ['feature', 'bug', 'chore'].includes(get('type'))
+			? get('type')
+			: form.get('bug') === '1'
+				? 'bug'
+				: 'feature',
 		plan: get('plan'),
 		branch: get('branch'),
 		assignee: get('assignee').replace(/\s+/g, ''),
@@ -32,7 +37,7 @@ export function readBase(form: FormData): string {
 export function problems(v: ItemFormValues): string | null {
 	if (!v.title) return 'A title is needed.';
 	if (/^###|\n/.test(v.title)) return 'The title is one line of text.';
-	if (v.job && !/^[A-Z]+$/.test(v.job)) return 'A job is one word in capitals, such as PRO.';
+	if (v.job && !/^[A-Z]+$/.test(v.job)) return 'An area is one word in capitals, such as MONEY.';
 	if (v.assignee && assigneeProblem(v.assignee)) return `For ${assigneeProblem(v.assignee)}.`;
 	if (v.plan && v.plan.split(',').some((n) => !/^[0-9]+(\.[0-9]+)*[a-z]?$/.test(n.trim())))
 		return 'Plan tasks are numbers such as 46 or 5.8, separated by commas.';

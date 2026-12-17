@@ -82,6 +82,20 @@ Body.
 		const change = editChange(bare, formValues(bare));
 		expect(change.meta).toEqual([{ key: 'Status', value: 'todo' }]);
 	});
+
+	it('writes Type only when it changes from feature, and keeps an existing one (PM22)', () => {
+		// Default is feature, so an untouched form adds no Type key.
+		expect(editChange(item, formValues(item)).meta).toBeUndefined();
+		const out = splice(text, {
+			op: 'edit',
+			id: 'C1',
+			change: editChange(item, { ...formValues(item), type: 'bug' })
+		});
+		expect(out).toContain('**Type:** bug');
+		// formValues reads it back.
+		const edited = editable(parseBacklog(out).items[0]);
+		expect(formValues(edited).type).toBe('bug');
+	});
 });
 
 describe('statusChange (the Board drag, PM27)', () => {

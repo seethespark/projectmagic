@@ -12,6 +12,7 @@ export interface ItemFormValues {
 	size: string;
 	status: Status;
 	waiting: string;
+	type: string;
 	plan: string;
 	branch: string;
 	/** Who it is for (PM16); '' is anyone's. */
@@ -47,6 +48,7 @@ export function formValues(it: EditableItem): ItemFormValues {
 			? status
 			: 'todo') as Status,
 		waiting: meta('waiting'),
+		type: meta('type') || 'feature',
 		plan: meta('plan'),
 		branch: meta('branch').replace(/`/g, ''),
 		assignee: meta('for').replace(/`/g, ''),
@@ -85,6 +87,7 @@ export function editChange(it: EditableItem, v: ItemFormValues): ItemChange {
 			? { plan: v.plan ? v.plan.split(',') : [] }
 			: {}),
 		...(v.waiting !== was.waiting ? { waiting: v.waiting } : {}),
+		...(v.type !== was.type ? { type: v.type } : {}),
 		...(v.assignee !== was.assignee ? { for: v.assignee } : {}),
 		...(v.epic !== was.epic ? { epic: v.epic } : {}),
 		...(metaJob && v.job !== was.job ? { job: v.job } : {})
