@@ -43,8 +43,16 @@ such as the section for the people who run it.
 It also recommends "a GitHub action to merge immediately" where main is protected. There isn't one yet:
 take that out until PM71 ships.
 
-**Built:** about 550 words, from 1,330, with screenshots of the demo that `make screenshots` retakes. The
-founder's note and the section for the people who run it moved to `/about`.
+**Built:** shorter, with a screenshot of the demo that `make screenshots` retakes. The section for the
+people who run it moved to `/about`.
+
+**Sent back by Nick on 2026-12-17**: it showed how tracking software works, which everyone knows, and lost
+why Project Magic is different, which is how close the backlog is to the code. "Every branch is read, not
+only main" made no sense.
+
+**Rebuilt** around that: the first screen is one commit holding the code and the backlog change together;
+then the same moments in a tracker and in the repository; then what Project Magic adds, which is reading
+it all. The board and item pictures are gone, and the founder's words are back.
 
 ### PM76 The batch edits switch moves to Settings
 **Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral

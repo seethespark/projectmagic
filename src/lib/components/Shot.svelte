@@ -12,23 +12,20 @@
 		name,
 		href,
 		alt,
-		eager = false,
-		framed = false
+		eager = false
 	}: {
-		name: 'overview' | 'item' | 'board';
+		name: 'overview';
 		href: string;
 		alt: string;
 		/** For one in the first screen. */
 		eager?: boolean;
-		/** For a picture without an edge of its own, which would read as part of the page. */
-		framed?: boolean;
 	} = $props();
 	const src = (suffix: string) => files[`../assets/home/${name}${suffix}.webp`];
 	const desktop = $derived(sizes[name]);
 	const phone = $derived(sizes[`${name}-phone`]);
 </script>
 
-<a {href} class:framed>
+<a {href}>
 	<picture>
 		<source
 			media="(max-width: 600px) and (prefers-color-scheme: dark)"
@@ -46,10 +43,6 @@
 		display: block;
 		border-radius: 12px;
 	}
-	.framed {
-		border: 1px solid var(--line-strong);
-		padding: 1.5rem;
-	}
 	a:hover {
 		box-shadow: 0 0 0 3px var(--surface-3);
 	}
@@ -57,10 +50,5 @@
 		display: block;
 		width: 100%;
 		height: auto;
-	}
-	@media (max-width: 600px) {
-		.framed {
-			padding: 0.8rem;
-		}
 	}
 </style>
