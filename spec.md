@@ -825,6 +825,23 @@ Postgres, a SvelteKit host; three steps; a link to the README's setup guide), *A
 (connect on Tenant → Installations, the set-up PR of §7.3a, then add items), and a footer. The full
 text is Appendix F.
 
+### The demo (`/demo`, anyone)
+
+A made-up project, *Acme website*, that a stranger can look round without signing in (PM74), linked
+from the public pages' header and the home page's hero. `/demo` is the overview with its one card, and
+`/demo/acme` is the project with the List, Board, Plan, Done and item pages. A line above them says it
+is a demo and that nothing can be changed.
+
+- **It is fixed data, not a synced repository.** `src/lib/server/demo/` holds a `backlog.md`, a plan,
+  branches, pull requests and shipped items. Commit times are ages, so it never goes stale.
+- **Everything after the sync is the product's own**: the same parsers, status rules, view builders
+  (`project-views.ts`) and components (`components/project/`), so the demo can't show what the product
+  doesn't do.
+- **It is apart from the access rules.** Its routes take no `[repo]`, have no actions or endpoints, and
+  import nothing that reaches the database, GitHub or a person's projects; a test walks the imports.
+- **Links to GitHub** go to `/demo/github/…`, which says what the link would open, and shows the text of
+  `backlog.md` for a link to the file.
+
 ### The overview (`/`, signed in)
 
 Signed in with no tenant, `/` redirects to `/welcome`. Otherwise it is one card per project, which is
@@ -1484,7 +1501,7 @@ and install it on the chosen repositories (*Only select repositories*).
 ```
 src/lib/core/      pure, no I/O and no imports from the shell:
                    markdown.ts (the remark parser), backlog.ts, meta.ts, progress.ts, config.ts,
-                   glob.ts, branchref.ts, link.ts, status.ts, state.ts (assembles a project's state),
+                   glob.ts, blob.ts (one file's parse), branchref.ts, link.ts, status.ts, state.ts (assembles a project's state),
                    history.ts, splice.ts, edit-form.ts, batch.ts, bugs.ts, epics.ts, assignee.ts,
                    render.ts, diff.ts (line LCS diff), search.ts, activity.ts, ask.ts, inference.ts,
                    delivery.ts, access.ts (can()), tenants.ts, github-roles.ts, plans.ts (quotas,
@@ -1493,13 +1510,15 @@ src/lib/server/    shell: db.ts, github-client.ts (no SvelteKit imports, used by
                    github-app.ts, user-token.ts, crypto.ts, session.ts, routes.ts (the route table),
                    sync.ts, sync-runner.ts, settle.ts, delivery-sync.ts, init-repo.ts, webhook.ts,
                    project-state.ts (loads and caches a state), write.ts, edits.ts, batch.ts,
-                   edit-actions.ts, item-form.ts, item-view.ts, views.ts (rendering cache), docs.ts,
+                   edit-actions.ts, item-form.ts, item-view.ts, project-views.ts (what each project page
+                   shows), demo/ (the demo project), views.ts (rendering cache), docs.ts,
                    image.ts, models.ts, inference.ts, ask.ts, delivery.ts, summary.ts, projects.ts,
                    tenants.ts, users.ts, members.ts, installations.ts, github-access.ts,
                    github-roles.ts, project-access.ts, platform.ts, support.ts, plans.ts,
                    plan-queries.ts, tiers.ts, billing.ts, feedback.ts
 src/lib/components/ Overview, Landing, ItemRow, ItemForm, StatusPill, FilterBar, AssigneeFilter,
-                   EpicFilter, Tabs, WeekBars, FeedbackButton
+                   EpicFilter, Tabs, ProjectTabs, WeekBars, FeedbackButton; project/ has the pages a
+                   project and the demo share
 src/lib/format.ts, src/lib/move.ts   shared by server and browser: ages, durations, drag and drop
 src/routes/        pages and the webhook, cron and edit endpoints (Appendix A)
 src/hooks.server.ts, src/env.ts, src/app.css, src/app.html
@@ -2455,6 +2474,7 @@ tenant and 404 for a project the person can't view.
 | Route | Needs | What |
 | ----- | ----- | ---- |
 | `/` | public | home page signed out; overview signed in |
+| `/demo`, `/demo/acme` (List), `…/board`, `…/plan`, `…/done`, `…/i/[id]`, `/demo/github/[...path]` | public | the demo project (§9, PM74): fixed data, no database |
 | `/about`, `/privacy` | public | About and the privacy policy (PM59), framed like the home page |
 | `/signin`, `/auth/github`, `/auth/github/callback`, `/auth/signout` | public | §11.1 |
 | `/api/github/webhook`, `/api/cron/sync` | machine | §7.4 |
@@ -2669,8 +2689,8 @@ Newsreader optical sizes 6–72 at 400/500 and italic 400.
 2026-10-26. **The difference from a tracker is the point**: the backlog, the plan and the docs live in
 the repository, versioned and branched with the code, and Project Magic reads every branch's copy.
 
-- **Header:** brand; *Self-host* (`#self-host`) and *Sign in* (`/signin`). The page is short enough
-  to need no other links, and the hero has only the sign-in button.
+- **Header:** brand; *Demo* (`/demo`), *Self-host* (`#self-host`) and *Sign in* (`/signin`). The hero has
+  the sign-in button and *See a demo project*.
 - **Hero:** "Your backlog belongs next to your code. Project Magic reads every version of it." The lede
   says the truth about the product is versioned, branched, reviewed and merged like the code, and
   that Project Magic reads every branch's copy, reports, and guides people and agents to delivery.

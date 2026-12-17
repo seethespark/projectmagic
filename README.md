@@ -21,6 +21,8 @@ commit to the backlog, made as you.
 - **Editing:** change an item, add one, drag to reorder, remove one. Each edit is a commit on a
   `projectmagic` branch whose pull request is merged straight away, so main is never behind.
 
+**Have a look first:** the [demo project](https://www.projectmagic.work/demo) needs no sign-in.
+
 It runs on your own accounts: a GitHub App, a Postgres database and a host for a SvelteKit app.
 [Setting up](#setting-up) takes under an hour.
 
