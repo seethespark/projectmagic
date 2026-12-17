@@ -53,6 +53,23 @@ describe('digestEmail', () => {
 		expect(m.html).not.toMatch(/<img|<b>web|href="http:\/\/evil|test\/"x/);
 	});
 
+	it('puts what needs the person first, and is sent for that alone', () => {
+		const n = {
+			title: 'Acme: <web> isn’t syncing',
+			text: 'Refresh it.',
+			url: 'https://pm.test/p/web'
+		};
+		const alone = digestEmail([], links, [n])!;
+		expect(alone.subject).toBe('1 thing needs you in Project Magic');
+		expect(alone.html).toContain('&lt;web&gt;');
+		expect(alone.html).not.toContain('waiting on a person');
+		const both = digestEmail([{ name: 'web', url: 'x', items: [item()] }], links, [n, n])!;
+		expect(both.subject).toBe(
+			'2 things need you, and 1 item is waiting on a person in Project Magic'
+		);
+		expect(both.text.indexOf('Refresh it.')).toBeLessThan(both.text.indexOf('W1'));
+	});
+
 	it('cuts a long project short, and says by how much', () => {
 		const items = Array.from({ length: 23 }, (_, i) => item({ id: `W${i}` }));
 		const m = digestEmail([{ name: 'web', url: 'https://pm.test/p/web', items }], links)!;

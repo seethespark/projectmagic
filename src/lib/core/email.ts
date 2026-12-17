@@ -55,17 +55,47 @@ const about = (i: DigestItem) => {
 };
 const why = (i: DigestItem) => (i.waiting && i.kind !== 'reply' ? i.waiting : null);
 
-/** The daily digest, or null when nothing waits: an empty one is never sent. */
+/** Something that needs this person, rather than an item waiting on whoever takes it (PM83). */
+export interface Notice {
+	title: string;
+	/** What to do about it. */
+	text: string;
+	url: string;
+}
+
+/** The daily digest, or null when nothing waits and nothing needs them: an empty one is never sent. */
 export function digestEmail(
 	projects: DigestProject[],
-	links: { settings: string; unsubscribe: string }
+	links: { settings: string; unsubscribe: string },
+	notices: Notice[] = []
 ): Email | null {
 	const some = projects.filter((p) => p.items.length);
-	if (!some.length) return null;
+	if (!some.length && !notices.length) return null;
 	const total = some.reduce((n, p) => n + p.items.length, 0);
-	const head = `${total} ${total === 1 ? 'item is' : 'items are'} waiting on a person`;
-	const html = [`<p style="font-size:18px"><b>${head}</b></p>`];
-	const text = [head];
+	const waiting = total
+		? `${total} ${total === 1 ? 'item is' : 'items are'} waiting on a person`
+		: null;
+	const needs = notices.length
+		? `${notices.length} ${notices.length === 1 ? 'thing needs' : 'things need'} you`
+		: null;
+	const html: string[] = [];
+	const text: string[] = [];
+	if (needs) {
+		html.push(
+			`<p style="font-size:18px"><b>${needs}</b></p><ul style="margin:0 0 24px;padding-left:20px">`
+		);
+		text.push(needs);
+		for (const n of notices) {
+			html.push(`<li style="margin:0 0 8px">${link(n.url, n.title)}<br>${esc(n.text)}</li>`);
+			text.push(`- ${n.title}. ${n.text}`, `  ${n.url}`);
+		}
+		html.push('</ul>');
+		if (waiting) text.push('');
+	}
+	if (waiting) {
+		html.push(`<p style="font-size:18px"><b>${waiting}</b></p>`);
+		text.push(waiting);
+	}
 	for (const p of some) {
 		html.push(
 			`<h2 style="font-size:16px;margin:24px 0 8px">${link(p.url, p.name)}</h2><ul style="margin:0;padding-left:20px">`
@@ -86,7 +116,7 @@ export function digestEmail(
 		html.push('</ul>');
 	}
 	return {
-		subject: `${head} in Project Magic`,
+		subject: `${[needs, waiting].filter(Boolean).join(', and ')} in Project Magic`,
 		html: page(
 			html.join(''),
 			`You asked for this daily email. ${link(links.unsubscribe, 'Stop it')}, or change it in ${link(links.settings, 'your settings')}. ${NO_REPLY}.`

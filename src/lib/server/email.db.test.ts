@@ -3,7 +3,7 @@
 // ops.db.test.ts.
 import { readdirSync, readFileSync } from 'node:fs';
 import postgres from 'postgres';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const url = process.env.TEST_DATABASE_URL;
 const sql = url
@@ -20,6 +20,10 @@ vi.mock('$app/env/private', () => ({
 	SESSION_SECRET: 's',
 	POSTMARK_SERVER_TOKEN: 'token',
 	EMAIL_FROM: undefined,
+	GITHUB_APP_ID: '1',
+	GITHUB_APP_PRIVATE_KEY: 'k',
+	GITHUB_WEBHOOK_SECRET: 's',
+	CRON_SECRET: 'x',
 	TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64')
 }));
 // One item waits in every project, except one that can't be read.
@@ -245,6 +249,82 @@ describe.skipIf(!sql)('email', () => {
 		expect(await sql!`select error from job_run where kind = 'email'`).toEqual([
 			{ error: 'bad cache' }
 		]);
+	});
+
+	describe('what needs the person themselves', () => {
+		const text = (l: string) => sent.find((m) => m.To === `${l}@x.test`)?.TextBody ?? '';
+		beforeEach(async () => {
+			await sql!`update app_user set refresh_token_enc = 'x', refresh_token_expires_at = now() + interval '1 day'`;
+		});
+		afterEach(async () => {
+			await sql!`update project set last_error = null, failing_since = null, fail_count = 0`;
+			await sql!`delete from pending_edit`;
+			await sql!`delete from invitation`;
+		});
+
+		it('tells only a team’s admins that a project has stopped syncing, once it has lasted', async () => {
+			await confirmed('ana');
+			await confirmed('bo');
+			const fail = (
+				since: string
+			) => sql!`update project set last_error = 'GitHub 500', fail_count = 3,
+				failing_since = now() - ${since}::interval where id = ${ids.web}`;
+			await fail('1 hour');
+			await digests();
+			expect(text('ana')).not.toContain('syncing');
+			sent = [];
+			await sql!`update user_email set digest_sent_on = null`;
+			await fail('7 hours');
+			await digests();
+			expect(text('ana')).toContain('Acme: acme/web isn’t syncing');
+			expect(text('ana')).toContain(`${O}/p/web`);
+			expect(text('bo')).not.toContain('syncing');
+		});
+
+		it('tells the author, and nobody else, that their edits are held', async () => {
+			await confirmed('ana');
+			await confirmed('bo');
+			const op = sql!.json({ type: 'remove' });
+			for (const project of [ids.web, ids.secret])
+				await sql!`insert into pending_edit (project_id, user_id, item_id, op)
+					values (${project}, ${ids.bo}, 'W1', ${op})`;
+			await digests();
+			expect(text('bo')).not.toContain('Sign in again');
+			sent = [];
+			await sql!`update user_email set digest_sent_on = null`;
+			await sql!`update app_user set refresh_token_expires_at = now() - interval '1 day' where id = ${ids.bo}`;
+			await digests();
+			// The edit in a project Bo can no longer open isn't named.
+			expect(text('bo')).toContain('Sign in again to save your edit in web');
+			expect(text('bo')).toContain(`${O}/auth/github?next=%2Fp%2Fweb`);
+			expect(text('ana')).not.toMatch(/Sign in again|held/);
+		});
+
+		it('sends the rest when what needs the person can’t be read', async () => {
+			await confirmed('ana');
+			await sql!`alter table invitation rename to invitation_gone`;
+			try {
+				expect(await digests()).toMatchObject({ sent: 1, failed: 0 });
+			} finally {
+				await sql!`alter table invitation_gone rename to invitation`;
+			}
+			expect(text('ana')).toContain('/p/web');
+		});
+
+		it('mentions an invitation once, to someone in no team, who has nothing else', async () => {
+			await confirmed('di');
+			expect(await digests()).toMatchObject({ sent: 0 });
+			await sql!`update user_email set digest_sent_on = current_date - 1`;
+			await sql!`insert into invitation (tenant_id, github_id, github_login, role, token_hash, invited_by, expires_at)
+				values (${ids.tenant}, 4, 'di', 'member', 'tok', ${ids.ana}, now() + interval '14 days')`;
+			expect(await digests()).toMatchObject({ sent: 1 });
+			expect(text('di')).toContain('You are invited to join Acme');
+			expect(text('di')).not.toContain('/p/');
+			sent = [];
+			await sql!`update user_email set digest_sent_on = current_date - 1`;
+			await sql!`update invitation set created_at = now() - interval '2 days'`;
+			expect(await digests()).toMatchObject({ sent: 0 });
+		});
 	});
 
 	it('asks for an address once, whatever the answer', async () => {

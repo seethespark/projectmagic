@@ -631,7 +631,12 @@ set up. `scripts/sync.ts` (§12) never sets up repositories.
   projects `can()` lets them view at that moment, up to 20 items a project. Each is claimed before it is
   sent and given back if it fails; a run stops after 60 s, or after three failures in a row that aren't
   an address's fault, and whoever is left is first the next day. A project that can't be read is left out
-  and recorded, and the rest is sent. It answers `{ok: true, result:
+  and recorded, and the rest is sent. Above the items, and sent even when none waits, comes what needs the
+  person themselves (PM83, `notices.ts`): their own batched edits held by an expired GitHub sign-in, with a
+  link to sign in, in projects they can still open; for an admin of an active tenant, its Health list (§22)
+  less other people's held edits, projects over the plan, and a sync failing for under six hours; and
+  each open invitation created since the day of their last run, so once, or twice for one made that day
+  before the run. It answers `{ok: true, result:
   {"<owner>/<repo>": "ran" | "queued" | "deferred"}, digests: {sent, failed}}`. Each later step
   catches its own failure, so one doesn't stop the rest.
 - **A Refresh button** on every project page (`POST /p/{repo}/sync`) syncs now. It and the
