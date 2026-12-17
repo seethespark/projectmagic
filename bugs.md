@@ -88,3 +88,35 @@ with a star, a bug label, a long For, an epic and a size.
 On the List, Status, Job and Type have the app's style, while Epic and For don't; on the Board none do.
 The style is in the List page's own `<style>`, which doesn't reach `EpicFilter.svelte` and
 `AssigneeFilter.svelte`. Put one style where all of them get it, such as `FilterBar.svelte`.
+
+### BUG9 On a phone, short pages spread the header down the screen
+**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.mistral
+
+Found by PM78 at 390px. On any page shorter than the screen, such as Welcome, waiting for approval, or a new
+project's List, the logo, the project picker and the page drift apart with large gaps. A new person meets
+this on every page of their first visit. `.shell` in `src/routes/+layout.svelte` is a wrapping flex box with
+`min-height: 100vh`, so its lines stretch to fill it. Add `align-content: flex-start` at 760px and below.
+
+### BUG10 Some pages are wider than a phone
+**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.mistral
+
+Found by PM78. At 390px these scroll sideways: Docs (200px too wide, so text runs off the screen), Audit
+(137), Installations (102), Branches (98), Members (95) and the add form (4). Let long names wrap, and
+let a wide table scroll inside its own box. The Board doesn't scroll, but its introduction is squeezed
+beside the tab picker: put it below.
+
+**Done when:** no page is wider than the screen at 390px.
+
+### BUG11 A project still on its first sync is listed as "without a backlog"
+**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.claude.opus
+
+Found by PM78. Straight after connecting GitHub, the Overview says "Also installed, without a backlog:
+projectmagic" of a repository that has one but hasn't been read yet. It stays until the page is loaded
+again, as nothing refreshes it. The Installations page also counts only the projects added so far. Say "Reading
+projectmagic…" for a project that has never synced, and look again every few seconds until all have.
+
+### BUG12 Activity can't be reached on a phone
+**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.mistral
+
+Found by PM78. At 760px and below the header links to Overview and Search, and neither it nor the user menu
+links to Activity. Add it to the user menu at that width.
