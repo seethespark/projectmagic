@@ -8,7 +8,7 @@ all your repositories, and shows what is planned, what is in flight, what is don
 waiting on you. When you need to change something, an edit made in Project Magic is an ordinary
 commit to the backlog, made as you.
 
-![Project Magic's home page, with an example project card](docs/home.png)
+![A project on Project Magic's overview: what is waiting on you, and what is in flight](docs/home.png)
 
 - **One place for every project.** A card per repository: what is in progress and on which
   branch, what is in review, what is blocked and why, the plan's progress and its next task.

@@ -343,6 +343,7 @@
 	.waiting li {
 		display: grid;
 		grid-template-columns: 1fr auto;
+		align-items: start;
 		gap: 0 0.5rem;
 	}
 	.waiting .muted {

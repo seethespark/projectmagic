@@ -20,7 +20,7 @@ pages keep `tenant`.
 updated, and `npm run check`, `npm run lint` and `npx vitest --run` pass.
 
 ### PM74 A demo project anyone can look at without signing in
-**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** person.nickwhiteley · **Change:** customer
+**Status:** done · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** person.nickwhiteley · **Change:** customer
 
 A stranger has to sign in with GitHub, then wait for approval, before seeing anything real. Give them a
 read-only project with made-up content, linked from the home page and usable in the launch plan.
@@ -33,10 +33,8 @@ It must show the List, Board, an item, *Waiting on you* and the Plan, with editi
 name and import nothing that reaches the database, which a test checks, so the demo can't open a team's
 project. The parsers, status rules and pages are the product's own (`spec.md` §9, *The demo*).
 
-To check: the made-up content in `src/lib/server/demo/backlog.md` reads well to a stranger.
-
 ### PM75 A shorter home page, with real screenshots
-**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check of the new wording · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** person.nickwhiteley · **Change:** customer
 
 The home page mostly explains the idea, at length. Say who it is for in the first screen, show the
 product with real screenshots (of PM74's demo), and cut or move what a first-time visitor doesn't need,
@@ -44,6 +42,9 @@ such as the section for the people who run it.
 
 It also recommends "a GitHub action to merge immediately" where main is protected. There isn't one yet:
 take that out until PM71 ships.
+
+**Built:** about 550 words, from 1,330, with screenshots of the demo that `make screenshots` retakes. The
+founder's note and the section for the people who run it moved to `/about`.
 
 ### PM76 The batch edits switch moves to Settings
 **Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral

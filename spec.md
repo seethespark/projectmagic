@@ -814,16 +814,10 @@ teal, done green. Light and dark follow `prefers-color-scheme`.
 
 ### The home page (`/`, signed out)
 
-A page explaining Project Magic (PM12), with its own header (brand; *Set it up* and *GitHub* links to
-the repository; *Sign in*). Title "Project Magic: see every project your agents are building". A hero:
-"See every project your agents are building, without asking each one.", a lede, *Run it for your
-projects* and *How it works*, and a sample overview card built from made-up data (Orchard). Three
-reasons ("One place for every project", "What is waiting on you", "The files stay the record"), *How
-it works* in three steps (the conventions, with a sample heading and meta line; a GitHub App reads
-the repositories; you read, and edit when you need to), *Run it for your projects* (a GitHub account,
-Postgres, a SvelteKit host; three steps; a link to the README's setup guide), *Add a repository*
-(connect on Tenant → Installations, the set-up PR of §7.3a, then add items), and a footer. The full
-text is Appendix F.
+A short page for a first-time visitor (PM12, PM58, PM75): who it is for, the product itself, and how to
+start. Its pictures are screenshots of the demo, which each one opens; `make screenshots` retakes them
+(`scripts/screenshots.ts`, light and dark, desktop and phone) and should be run after a change to how a
+project looks. The text is in Appendix F.
 
 ### The demo (`/demo`, anyone)
 
@@ -2685,33 +2679,24 @@ Newsreader optical sizes 6–72 at 400/500 and italic 400.
 
 ## Appendix F. The home page's text (§9)
 
-`src/lib/components/Landing.svelte` holds the text; this is its argument, rewritten for PM58 on
-2026-10-26. **The difference from a tracker is the point**: the backlog, the plan and the docs live in
-the repository, versioned and branched with the code, and Project Magic reads every branch's copy.
+`src/lib/components/Landing.svelte` holds the text; this is its argument, shortened for PM75 on
+2026-12-17. It follows one item, the demo's AW12, from the file to its branch to the board, rather than
+describing each feature.
 
-- **Header:** brand; *Demo* (`/demo`), *Self-host* (`#self-host`) and *Sign in* (`/signin`). The hero has
-  the sign-in button and *See a demo project*.
-- **Hero:** "Your backlog belongs next to your code. Project Magic reads every version of it." The lede
-  says the truth about the product is versioned, branched, reviewed and merged like the code, and
-  that Project Magic reads every branch's copy, reports, and guides people and agents to delivery.
-  The button follows the sign-up mode (§17, tenants §8.1): *Start with GitHub* (open), *Request
-  access with GitHub* (approval), *Sign in with GitHub* (closed), each with a line under it. The
-  sample card is unchanged (made-up data, *Orchard*).
-- **Why the backlog lives in the repository** (`#why`): a spreadsheet or Jira holds one copy kept
-  elsewhere, which drifts. Three reasons: *Versioned with the code*, *Branched with the code*, *Where
-  the agents already work*. Then the catch: the truth is spread across repositories and branches,
-  and Project Magic reads it all.
-- **What Project Magic sees** (`#sees`): *Into every branch* (§7.1, §7.2 rule 3, unlinked branches),
-  *Where the versions disagree* (§7.2 disagreements and drift), *What shipped, from git* (§7.3,
-  cross-repository epics and references).
-- **It reports** (overview, *Waiting on you* with evidence and the Slack digest, delivery, Ask,
-  search, activity) and **It guides people and agents** (conventions written into `AGENTS.md` and
-  `CLAUDE.md`, comments to agents, *Ask the agent*, edits as commits made as you).
-- **For a team, not just you**: joining by GitHub access, roles from GitHub permissions, invitations,
-  several organisations, the switcher.
-- **How it works** (`#how`): *Connect GitHub*, *Your agents keep to a few conventions* (with the
-  sample item), *You read, and decide*.
-- **What it reads, writes and keeps** (`#trust`): reads, writes, keeps, AI and its opt-outs.
-- **Pricing**: the intent to charge for larger hosted teams, with more people and projects.
-- **Or run your own copy** (`#self-host`): *Read the setup guide* and *Source on GitHub*.
+- **Header:** brand; *Demo* (`/demo`), *Self-host* (`#self-host`) and *Sign in* (`/signin`).
+- **Hero:** "One version of the truth, for software products", then who it is for: people with AI agents
+  building their software and more going on than they can follow. The first button follows the sign-up
+  mode (§17, tenants §8.1): *Start with GitHub* (open), *Request access with GitHub* (approval), *Sign in
+  with GitHub* (closed), each with a line under it; the second is *See a demo project*. Beside it, the
+  demo's overview card.
+- **The backlog is a file in your repository** (`#how`): an item's markdown, and a link to the demo's
+  whole file.
+- **Every branch is read, not only main**: the item's page, with its branch's changes (§7.2 rule 3).
+- **The board moves when the work does**: status is derived, and an edit is a commit as you.
+- **Getting started** (`#start`): connect GitHub, the set-up pull request that merges itself (§7.3a),
+  let the agents work.
+- **What it reads, writes and keeps** (`#trust`): reads, writes, keeps, AI and its opt-outs. Where main
+  needs a review, an edit waits in its pull request; there is nothing to recommend until PM71.
+- **Pricing**, and **Or run your own copy** (`#self-host`).
 
+The founder's note and the section for the people who run it for a team are on `/about`.
