@@ -61,7 +61,8 @@ export function heldNotice(held: { project: ProjectRow; n: number }[], origin: s
 	};
 }
 
-/** Invitations since the last daily email, so that each is mentioned once. */
+/** Invitations since the day of the last daily email. Only the day is kept, so one made that day
+ * before it was sent is mentioned a second time, rather than one made after it never. */
 export async function newInvitations(
 	githubId: string,
 	since: string | null,

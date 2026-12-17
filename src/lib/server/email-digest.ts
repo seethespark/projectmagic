@@ -21,6 +21,14 @@ const BUDGET_MS = 60_000;
 /** Failures in a row that aren't an address's fault before giving up: the token or Postmark is bad. */
 const GIVE_UP = 3;
 
+/** What needs the person is extra: if it can't be read, that is recorded and the rest still goes. */
+const without =
+	<T>(nothing: T) =>
+	async (e: unknown): Promise<T> => {
+		await failed('email', { trigger: 'digest' }, e);
+		return nothing;
+	};
+
 export async function sendEmailDigests(
 	now = Date.now()
 ): Promise<{ sent: number; failed: number; left: number }> {
@@ -71,7 +79,7 @@ export async function sendEmailDigests(
 		try {
 			const found = await sessionUser(userId);
 			const projects: DigestProject[] = [];
-			const held = await heldEdits(userId);
+			const held = await heldEdits(userId).catch(without(new Map<string, number>()));
 			const mineHeld: { project: ProjectRow; n: number }[] = [];
 			const notices: Notice[] = [];
 			for (const tenant of found ? await tenantsOf(userId) : []) {
@@ -100,7 +108,10 @@ export async function sendEmailDigests(
 				}
 			}
 			if (mineHeld.length) notices.unshift(heldNotice(mineHeld, r.origin));
-			if (found) notices.push(...(await newInvitations(found.user.githubId, r.last, r.origin)));
+			if (found)
+				notices.push(
+					...(await newInvitations(found.user.githubId, r.last, r.origin).catch(without([])))
+				);
 			const unsubscribe = emailLink('unsubscribe', r.origin, userId, r.email);
 			const email = digestEmail(
 				projects,

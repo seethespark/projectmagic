@@ -174,7 +174,7 @@ policy say the address is for the daily email only, so change both if the invita
 
 Built: all three are in the daily email, above the items, under "needs you", and it is sent for them alone.
 A sync failure is mentioned only after six hours, to the team's admins, with the rest of the team's Health
-list. An invitation is mentioned once, so it can take a day: the inviter still gets a link to send. The
+list. An invitation is mentioned once (twice if made overnight), and can take a day: the inviter still gets a link to send. The
 address is still used only for the daily email, so the privacy policy doesn't change.
 
 ### PM44 Email digest

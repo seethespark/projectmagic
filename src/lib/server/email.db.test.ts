@@ -300,6 +300,17 @@ describe.skipIf(!sql)('email', () => {
 			expect(text('ana')).not.toMatch(/Sign in again|held/);
 		});
 
+		it('sends the rest when what needs the person can’t be read', async () => {
+			await confirmed('ana');
+			await sql!`alter table invitation rename to invitation_gone`;
+			try {
+				expect(await digests()).toMatchObject({ sent: 1, failed: 0 });
+			} finally {
+				await sql!`alter table invitation_gone rename to invitation`;
+			}
+			expect(text('ana')).toContain('/p/web');
+		});
+
 		it('mentions an invitation once, to someone in no team, who has nothing else', async () => {
 			await confirmed('di');
 			expect(await digests()).toMatchObject({ sent: 0 });

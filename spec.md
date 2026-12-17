@@ -635,7 +635,8 @@ set up. `scripts/sync.ts` (§12) never sets up repositories.
   person themselves (PM83, `notices.ts`): their own batched edits held by an expired GitHub sign-in, with a
   link to sign in, in projects they can still open; for an admin of an active tenant, its Health list (§22)
   less other people's held edits, projects over the plan, and a sync failing for under six hours; and
-  each open invitation created since the day of their last run, so once. It answers `{ok: true, result:
+  each open invitation created since the day of their last run, so once, or twice for one made that day
+  before the run. It answers `{ok: true, result:
   {"<owner>/<repo>": "ran" | "queued" | "deferred"}, digests: {sent, failed}}`. Each later step
   catches its own failure, so one doesn't stop the rest.
 - **A Refresh button** on every project page (`POST /p/{repo}/sync`) syncs now. It and the
