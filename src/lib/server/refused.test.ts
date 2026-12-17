@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { refuse } from './refused.ts';
 
 const event = (over: object = {}, accept = 'text/html', method = 'GET') => {
-	const fetch = vi.fn(async (_path: string) => new Response('<h1>Not found</h1>', { status: 404 }));
+	const fetch = vi.fn<(path: string) => Promise<Response>>(
+		async () => new Response('<h1>Not found</h1>', { status: 404 })
+	);
 	return {
 		fetch,
 		isDataRequest: false,
@@ -32,8 +34,10 @@ describe('a refused page (BUG5)', () => {
 		await expect(refuse(e, 'project')).rejects.toMatchObject({ status: 403 });
 		expect(e.fetch).not.toHaveBeenCalled();
 	});
-	it('still refuses when the error page can’t be drawn', async () => {
-		const e = event({ fetch: async () => new Response('', { status: 500 }) });
-		await expect(refuse(e, 'not-found')).rejects.toMatchObject({ status: 404 });
+	it.each([
+		['fails', async () => new Response('', { status: 500 })],
+		['can’t be asked for', () => Promise.reject(new Error('aborted'))]
+	])('still refuses when the error page %s', async (_, fetch) => {
+		await expect(refuse(event({ fetch }), 'not-found')).rejects.toMatchObject({ status: 404 });
 	});
 });

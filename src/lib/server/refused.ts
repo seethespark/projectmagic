@@ -24,8 +24,10 @@ export async function refuse(event: RequestEvent, why: Refusal): Promise<Respons
 		!event.isSubRequest &&
 		!!event.request.headers.get('accept')?.includes('text/html');
 	if (opening) {
-		const page = await event.fetch(`/refused/${why}`, { headers: { accept: 'text/html' } });
-		if (page.status === status)
+		const page = await event
+			.fetch(`/refused/${why}`, { headers: { accept: 'text/html' } })
+			.catch(() => null);
+		if (page?.status === status)
 			return new Response(await page.text(), {
 				status,
 				headers: {
