@@ -181,7 +181,7 @@
 								{#if it.waitingHtml && (it.status === 'blocked' || it.status === 'built' || it.blocked)}
 									<div class="waiting {it.status}">{@html it.waitingHtml}</div>
 								{/if}
-								<div class="source">{it.source}</div>
+								{#if it.source !== 'the backlog'}<div class="source">{it.source}</div>{/if}
 							</a>
 						{/each}
 					</div>

@@ -4,6 +4,13 @@
 	import type { Row } from '#lib/server/item-view.ts';
 
 	let { item, repo }: { item: Row; repo: string } = $props();
+
+	// PM77: "the backlog" is the usual answer, so it says nothing — leave it out of the row, and
+	// show no empty line when there is nothing else to say. The item page still says it.
+	const showSource = $derived(item.source !== 'the backlog');
+	const extras = $derived(
+		!!(item.waitingHtml || item.noMeta || (item.inferred && !page.data.ai?.optedOut))
+	);
 </script>
 
 <details class="row">
@@ -28,17 +35,25 @@
 			{#if item.epic}<span class="tag mono" title="Epic">{item.epic}</span>{/if}
 			{#if item.size}<span class="tag size">{item.size}</span>{/if}
 		</span>
-		<span class="source">
-			{item.source}{#if item.waitingHtml}
-				· <span class="waiting">waiting on {@html item.waitingHtml}</span>{/if}{#if item.noMeta}
-				· <span class="nometa">no meta line</span
-				>{/if}{#if item.inferred && !page.data.ai?.optedOut}
-				·
-				<span class="inferred" title="Proposed by {item.inferred.model} from the item's text"
-					>inferred {item.inferred.status}{#if item.inferred.waiting}, waiting on {item.inferred
-							.waiting}{/if}</span
-				>{/if}
-		</span>
+		{#if showSource || extras}
+			<span class="source">
+				{#if showSource}{item.source}{#if extras}
+						·
+					{/if}{/if}{#if item.waitingHtml}<span class="waiting"
+						>waiting on {@html item.waitingHtml}</span
+					>{#if item.noMeta || (item.inferred && !page.data.ai?.optedOut)}
+						·
+					{/if}{/if}{#if item.noMeta}<span class="nometa">no meta line</span
+					>{#if item.inferred && !page.data.ai?.optedOut}
+						·
+					{/if}{/if}{#if item.inferred && !page.data.ai?.optedOut}<span
+						class="inferred"
+						title="Proposed by {item.inferred.model} from the item's text"
+						>inferred {item.inferred.status}{#if item.inferred.waiting}, waiting on {item.inferred
+								.waiting}{/if}</span
+					>{/if}
+			</span>
+		{/if}
 	</summary>
 	{#if item.bodyHtml}<div class="body prose">{@html item.bodyHtml}</div>{/if}
 </details>
