@@ -5,6 +5,8 @@
 import { EDIT_BRANCH } from '#lib/core/branchref.ts';
 import { parseBacklog } from '#lib/core/backlog.ts';
 import { describe, itemSource, splice, SpliceError, type Op } from '#lib/core/splice.ts';
+import { wantsReview } from '#lib/core/approve.ts';
+import { approveAndMerge, type Approver, type MergeReply } from './approve.ts';
 import type { GitHubClient } from './github-client.ts';
 
 export const EDITS_PR_TITLE = 'Project Magic edits';
@@ -18,6 +20,10 @@ export interface WriteTarget {
 	autoMerge: boolean;
 	/** Whether the project allows batch edits (PM25); only edits.ts reads it. */
 	batchEdits?: boolean;
+	/** Set when the App may approve an edit that main's protection wants reviewed (PM71). */
+	approver?: Approver | null;
+	/** Told of every commit made on the edits branch, merges of main included (PM71). */
+	wrote?(sha: string): Promise<void>;
 }
 
 export type WriteResult =
@@ -148,7 +154,7 @@ export async function applyChange(
 			`${repo}/compare/${enc(t.main)}...${EDIT_BRANCH}`
 		);
 		if (ok(cmp.status) && cmp.body.behind_by > 0) {
-			const merged = await gh.send('POST', `${repo}/merges`, {
+			const merged = await gh.send<{ sha?: string } | null>('POST', `${repo}/merges`, {
 				base: EDIT_BRANCH,
 				head: t.main,
 				commit_message: `Merge ${t.main} into ${EDIT_BRANCH}`
@@ -162,6 +168,7 @@ export async function applyChange(
 				};
 			if (!ok(merged.status))
 				return refusal(merged.status, merged.body, `merge ${t.main} into the edits branch`);
+			if (merged.body?.sha) await t.wrote?.(merged.body.sha);
 		}
 	} else {
 		// No open PR. If everything on the branch is already in main, start it again from main;
@@ -242,6 +249,7 @@ export async function applyChange(
 		);
 		if (ok(put.status)) {
 			commit = put.body.commit.sha;
+			await t.wrote?.(commit);
 			break;
 		}
 		if ((put.status === 409 || put.status === 422) && attempt < 2) continue;
@@ -262,24 +270,30 @@ export async function applyChange(
 
 	// 6. Merge at once, squashed into one commit on main, and delete the branch (§10.2).
 	if (t.autoMerge) {
-		const merged = await gh.send<{ sha: string; message?: string }>(
-			'PUT',
-			`${repo}/pulls/${pr.number}/merge`,
-			{
+		const number = pr.number;
+		const merge = (sha?: string) =>
+			gh.send<MergeReply['body']>('PUT', `${repo}/pulls/${number}/merge`, {
 				merge_method: 'squash',
-				commit_title: `${message} (#${pr.number})`,
-				commit_message: ''
-			}
-		);
-		if (ok(merged.status)) {
-			await gh.send('DELETE', `${repo}/git/refs/heads/${EDIT_BRANCH}`);
-			return { kind: 'merged', commit: merged.body.sha, pr: pr.number, message, baseOid };
+				commit_title: `${message} (#${number})`,
+				commit_message: '',
+				...(sha ? { sha } : {})
+			});
+		const merged = await merge();
+		let why = merged.body?.message ?? `status ${merged.status}`;
+		let sha = ok(merged.status) ? merged.body!.sha! : null;
+		if (sha === null && t.approver && wantsReview(why)) {
+			const r = await approveAndMerge(t.approver, repo, number, merge, commit);
+			if ('merged' in r) sha = r.merged;
+			else why += `. Project Magic couldn’t approve it: ${r.why}`;
 		}
-		const why = (merged.body as { message?: string } | null)?.message ?? `status ${merged.status}`;
+		if (sha !== null) {
+			await gh.send('DELETE', `${repo}/git/refs/heads/${EDIT_BRANCH}`);
+			return { kind: 'merged', commit: sha, pr: number, message, baseOid };
+		}
 		return {
 			kind: 'pending',
 			commit,
-			pr: pr.number,
+			pr: number,
 			message,
 			baseOid,
 			reason: `GitHub refused the merge: ${why}`

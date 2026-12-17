@@ -2,6 +2,7 @@
 	import { refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import ProjectTabs from '#lib/components/ProjectTabs.svelte';
+	import { wantsReview } from '#lib/core/approve.ts';
 	import { pathOf, shownUrl } from '#lib/address.ts';
 	import { ago } from '#lib/format.ts';
 	import { sendInPlace } from '#lib/in-place.ts';
@@ -115,6 +116,9 @@
 				Edits are waiting in
 				<a href="https://github.com/{p.owner}/{p.repo}/pull/{p.edits.pr}">PR #{p.edits.pr}</a>
 				and aren’t on {p.main} yet: {p.edits.detail}
+				{#if p.canMerge && wantsReview(p.edits.detail ?? '')}
+					<a href="{base}/edits">Approval settings</a>
+				{/if}
 			</span>
 			{#if p.canMerge}
 				<form method="POST" action="{base}/edits/merge" onsubmit={inPlace}>

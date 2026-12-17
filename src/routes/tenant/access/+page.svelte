@@ -60,6 +60,10 @@
 			A role set here beats the one from GitHub or the default, up or down. GitHub still refuses a
 			write the person has no right to.
 		</p>
+		<p class="small">
+			<a href="/p/{data.project.param}/edits">Edits that need a review</a>
+			<span class="muted">where the main branch is protected.</span>
+		</p>
 		<table class="data">
 			<thead><tr><th>Person</th><th>Role</th><th></th></tr></thead>
 			<tbody>
