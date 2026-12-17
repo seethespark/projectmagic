@@ -199,7 +199,7 @@ export async function setUserDisabled(
 		});
 	} catch (e) {
 		if ((e as { code?: string }).code === '23514')
-			return { ok: false, reason: 'They are the last admin of a tenant or of the service.' };
+			return { ok: false, reason: 'They are the last admin of a team or of the service.' };
 		throw e;
 	}
 	return { ok: true };

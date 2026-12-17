@@ -11,9 +11,9 @@ export async function startSupport(
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
 	const why = reason.trim();
 	if (why.length < 5)
-		return { ok: false, reason: 'Say why, in a few words: the tenant’s admins can read it.' };
+		return { ok: false, reason: 'Say why, in a few words: the team’s admins can read it.' };
 	const [t] = await db()`select 1 from tenant where id = ${tenantId} and status <> 'deleted'`;
-	if (!t) return { ok: false, reason: 'No such tenant.' };
+	if (!t) return { ok: false, reason: 'No such team.' };
 	await db().begin(async (tx) => {
 		await tx`update support_session set ended_at = now() where user_id = ${userId} and ended_at is null`;
 		await tx`insert into support_session (tenant_id, user_id, reason, expires_at)

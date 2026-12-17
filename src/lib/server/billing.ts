@@ -124,7 +124,7 @@ export async function startCheckout(
 	const [tenant] = await db()<
 		{ id: string; name: string; status: string }[]
 	>`select id, name, status from tenant where id = ${tenantId}`;
-	if (!tenant || tenant.status === 'deleted') return { ok: false, reason: 'No such tenant.' };
+	if (!tenant || tenant.status === 'deleted') return { ok: false, reason: 'No such team.' };
 	await p.ensureCustomer({ id: tenantId, name: tenant.name });
 	const [sub] = await db()<{ id: string }[]>`
 		insert into subscription (tenant_id, tier_id, price_id, provider) values (${tenantId}, ${tierId}, ${price.id}, ${p.name}) returning id`;

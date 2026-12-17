@@ -292,7 +292,7 @@ export async function acceptInvitation(
 			await tx`select 1 from tenant_member where tenant_id = ${i.tenant_id} and user_id = ${user.id}`;
 		const limit = (await planOf(String(i.tenant_id))).limits.members;
 		if (!already && !hasRoom(members.n, limit))
-			return { ok: false, reason: 'This tenant is full. Ask its admins to make room.' } as const;
+			return { ok: false, reason: 'This team is full. Ask its admins to make room.' } as const;
 		if (String(i.github_id) !== user.githubId)
 			return { ok: false, reason: 'That invitation is for a different GitHub account.' } as const;
 		await tx`insert into tenant_member (tenant_id, user_id, role, source, invited_by)
