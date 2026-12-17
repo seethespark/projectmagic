@@ -7,6 +7,14 @@ test('signed out, the home page explains Project Magic', async ({ page }) => {
 		'href',
 		'/signin'
 	);
+	// Its pictures are the demo, and open it (PM75).
+	for (const img of await page.locator('picture img').all()) {
+		await img.scrollIntoViewIfNeeded();
+		await expect(img).toHaveJSProperty('complete', true);
+		expect(await img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+	}
+	await page.getByRole('link', { name: /^The board/ }).click();
+	await expect(page).toHaveURL(/\/demo\/acme\/board$/);
 });
 
 test('the sign-in page starts the GitHub sign-in, and project pages need it', async ({ page }) => {
