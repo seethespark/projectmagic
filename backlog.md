@@ -34,7 +34,7 @@ name and import nothing that reaches the database, which a test checks, so the d
 project. The parsers, status rules and pages are the product's own (`spec.md` §9, *The demo*).
 
 ### PM75 A shorter home page, with real screenshots
-**Status:** built · **Waiting:** Nick's check of the new wording · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** person.nickwhiteley · **Change:** customer
+**Status:** done · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** person.nickwhiteley · **Change:** customer
 
 The home page mostly explains the idea, at length. Say who it is for in the first screen, show the
 product with real screenshots (of PM74's demo), and cut or move what a first-time visitor doesn't need,
@@ -191,7 +191,7 @@ App; and the rule recorded on each acceptance and named on Delivery beside a pro
 back to it. This repository's own setting is still `none`.
 
 ### PM71 Edits land without a wait in repositories with branch protection
-**Status:** todo · **Size:** M · **Type:** feature · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check on an organisation's repository · **Size:** M · **Type:** feature · **For:** agent.claude.opus · **Change:** customer
 
 Raised by Nick on 2026-12-16. Where main needs a review or a status check, GitHub refuses the merge
 of the `projectmagic` pull request (`spec.md` §10.2), so edits sit as pending and main's backlog goes
@@ -230,6 +230,15 @@ with no workflow. Recommended:
 - **Clear the pending notice** when the pull request was merged or closed on GitHub: only Project
   Magic's own merge clears it today.
 - Correct what the home page says (PM75), and test on an organisation's repository.
+
+**Built** as recommended (`spec.md` §10.2a): the App approves, then the person's merge goes ahead, also from
+the *Merge* button. An admin of the repository turns it on at `/p/{repo}/edits`, linked from the notice
+about waiting edits. It needs migration 018; until then it can't be turned on and edits wait as before.
+
+**Not tried on GitHub itself** since the spike: the tests use a stand-in. Still to check for real are an
+organisation's repository, a ruleset rather than branch protection, and another person as code owner.
+An acceptance made by rule (PM68) is never approved, so on a protected main it
+still waits for a person, along with any edit made after it on the same pull request.
 
 ### PM70 Members without a GitHub account can edit and reorder the backlog
 **Status:** todo · **Size:** L · **Type:** feature · **For:** agent.claude.opus

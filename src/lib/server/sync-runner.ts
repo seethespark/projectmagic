@@ -10,6 +10,7 @@ import { forgetState } from './project-state.ts';
 import { initialiseRepo } from './init-repo.ts';
 import { syncInstallations, syncProject, type SyncSummary } from './sync.ts';
 import type { GitHubClient } from './github-client.ts';
+import { settleEdits } from './approve-edits.ts';
 import { errorText, isRateLimited, STUCK_MS } from '#lib/core/ops.ts';
 import { failed, missingSchema, startJob, track } from './ops.ts';
 
@@ -85,6 +86,7 @@ async function runOnce(projectId: string, trigger: Trigger): Promise<SyncSummary
 			repo: p.repo,
 			config: p.config_json
 		});
+		await settleEdits(c.gh, p).catch((e) => failed('edits state', { projectId, trigger }, e));
 		const after = await head();
 		// The cron found main moved, and no webhook came since the last sync: GitHub's delivery was
 		// lost or never sent (PM52).

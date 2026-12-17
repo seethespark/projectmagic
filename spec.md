@@ -671,7 +671,8 @@ project         id, github_repo_id unique, owner, repo, installation_id, tenant_
                 hidden, pinned, over_limit, config_json, last_sync_at, last_error,
                 sync_started_at, sync_again, last_webhook_at,
                 edit_state pending|edits-not-merged|needs-merge-by-hand, edit_detail, edit_pr,
-                uninstalled_at, initialised_at, accept_claimed_at;  unique (owner, repo)
+                uninstalled_at, initialised_at, accept_claimed_at,
+                approve_edits_at, approve_edits_by, approve_edits_tenant, approving_pr, approving_at;  unique (owner, repo)
 membership      (user_id, project_id) pk, role none|viewer|editor|maintainer, source manual|github,
                 synced_at, granted_by, granted_at
 ref             (project_id, name) pk, head_oid, committed_at, ahead, behind, active,
@@ -683,6 +684,7 @@ history_cursor  project_id pk, last_commit_oid, present_json {id: {title, text, 
 doc_blob        oid pk, text
 blob_text       oid pk, text, fetched_at                       -- backlog texts for replaying batches
 edit_log        id, project_id, user_id null, item_id, op, base_oid, commit_oid, pr_number, at, error, rule null
+edit_commit     project_id, oid, at;  primary key (project_id, oid)
                 index (project_id, at desc)
 webhook_delivery delivery_id pk, project_id null, event, received_at
 item_inference  (project_id, item_id) pk, source, status, waiting, model, created_at
@@ -768,7 +770,8 @@ installations, audit log, `project.tenant_id` and `over_limit`, `membership.sour
 `ops_alert`, `project.failing_since` and `fail_count`, `webhook_delivery.outcome`, `detail` and `ms`,
 `installation.token_error`, `app_user.refresh_error`, `tenant_setting.digest_last_error` and
 `digest_failed_at`, §22); `017_acceptance`
-(`edit_log.rule` and `project.accept_claimed_at`, §10.1a).
+(`edit_log.rule` and `project.accept_claimed_at`, §10.1a); `018_approve_edits`
+(`edit_commit`, and `project.approve_edits_*` and `approving_*`, §10.2a).
 
 ## 9. The views
 
@@ -1217,7 +1220,38 @@ shows "Edits need a merge by hand" with a link to the PR ("Main has changed in a
 with the pending edits in PR #n. Resolve it on GitHub, then edit again."), and the edit stops.
 
 The project's `edit_state`, `edit_detail` and `edit_pr` record what the last edit left: cleared by
-a merged edit or the Merge button, `pending` with the reason and PR, or the blocked state.
+a merged edit, the Merge button, or a sync that finds the pull request closed on GitHub, `pending` with the reason and PR, or the blocked state.
+
+### 10.2a The App approves edits where main needs a review (PM71)
+
+**Off until an admin of the repository turns it on**, at `/p/{repo}/edits`, because it answers a review
+their team asked for. Being an admin is read from GitHub, as them, when they press the button; any
+maintainer may turn it off. Each change is in the audit log (`edits.approve`). It holds only in the
+team that turned it on: a project that moves to another team has it off.
+
+When GitHub refuses a person's merge and its message mentions a review or an approval, Project Magic
+checks the pull request and, if every rule below holds, the **App approves the commit it checked and the
+person's merge is tried again**, naming that commit. The *Merge* button does the same. It needs no new
+App permission, and GitHub still requires everything else, such as checks. The rules stand in for the
+review (`src/lib/core/approve.ts`); anything else waits for a person, and the notice says why:
+
+- **Everyone whose edit it is may edit the project**, by the same `can()` as any request. An acceptance
+  no person made (§10.1a) is never approved, nor is a pull request that holds one.
+- **Only the backlog, bugs, epics and plan files changed**, added or modified, as named by
+  `.projectmagic.yml` **on the default branch**. Never that file itself or anything in `.github/`.
+- **Project Magic made every commit on it, for a person**: each edit, and each merge of main into the branch, is
+  recorded in `edit_commit`.
+- It is open, not a draft, from `projectmagic` in the same repository into the default branch, and
+  GitHub's lists of files and commits are complete.
+
+**No approval is left behind**, because one outlives the commit it names and would count for whatever is
+pushed next. If the merge doesn't happen, the App dismisses its approval. `approving_pr` is set before
+it approves and cleared when that is settled, so if a request dies in between, or the dismissal fails,
+a sync at least two minutes later withdraws it.
+
+*Not covered:* a required check that never starts, or a code owner's review the App can't give. A team
+can add the App to a ruleset's bypass list, but Project Magic doesn't merge as the App. The evidence
+is in `spikes/0.4-branch-protection/RESULT.md`.
 
 ### 10.3 The write path
 
@@ -1469,7 +1503,7 @@ from the person's GitHub permission on the repository by default, or set by admi
   `editor` without push access to the repository gets GitHub's refusal, shown as "your GitHub
   account can't write to this repository". Project Magic never uses the App's token to write on
   a user's behalf (only to set up a new repository, §7.3a), so it can't grant someone more than
-  GitHub does.
+  GitHub does. The exception a repository's admin can turn on is the App's approving review (§10.2a).
 - **Membership screens** are the tenant's Members and Access pages, and the platform's Users page
   (§17.9). A tenant and the service each keep an active admin, enforced by the database (§8).
 - **Redirect targets** from forms (`back`, `next`) are only ever local paths: starting with one `/`
@@ -2539,7 +2573,7 @@ tenant and 404 for a project the person can't view.
 | `/admin/support/end` | `platform.support` | §17.5 |
 | `/p/[repo]` (List), `/board`, `/epics`, `/plan`, `/done`, `/delivery`, `/branches`, `/docs/[...path]`, `/i/[id]`, `/raw/[...path]`, `/sync` | `view` | §9 (the Plan's status action checks `edit` itself) |
 | `/p/[repo]/i/[id]/edit` (actions `save`, `move`, `status`, `remove`), `/new`, `/edit-doc/[...path]`, `/pending` | `edit` | §10, §13 |
-| `/p/[repo]/edits/merge` | `merge` | §10.3 |
+| `/p/[repo]/edits`, `/p/[repo]/edits/merge` | `merge` | §10.2a (turning it on also needs a GitHub admin), §10.3 |
 
 ## Appendix B. Prompts
 
@@ -2745,7 +2779,7 @@ Newsreader optical sizes 6–72 at 400/500 and italic 400.
 - **Getting started** (`#start`): connect GitHub, the set-up pull request that merges itself (§7.3a),
   let the agents work.
 - **What it reads, writes and keeps** (`#trust`): reads, writes, keeps, AI and its opt-outs. Where main
-  needs a review, an edit waits in its pull request; there is nothing to recommend until PM71.
+  needs a review, an edit waits in its pull request, or an admin lets Project Magic approve it (§10.2a).
 - **Pricing**, and **Or run your own copy** (`#self-host`).
 
 The section for the people who run it for a team is on `/about`.

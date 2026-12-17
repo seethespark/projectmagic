@@ -14,6 +14,9 @@ import type { ProjectRow } from './projects.ts';
 import { ReauthRequired, userClient } from './user-token.ts';
 import { installationClient } from './github-app.ts';
 import { failed, missingSchema } from './ops.ts';
+import { wantsReview } from '#lib/core/approve.ts';
+import { approveAndMerge, type MergeReply } from './approve.ts';
+import { approverFor, recordCommit } from './approve-edits.ts';
 import {
 	applyChange,
 	applyEdit,
@@ -89,7 +92,7 @@ export async function edit(
 	// Batch mode (PM25): the project allows it and this person chose it.
 	if (t.batchEdits && batching)
 		return { kind: 'queued', count: await queue(project.id, user.id, op, base, file) };
-	return perform(user, project, t, (gh) => applyEdit(gh, t, op, base), {
+	return perform(user, project, t, (gh, t) => applyEdit(gh, t, op, base), {
 		op: opName(op),
 		item: itemId
 	});
@@ -108,7 +111,7 @@ export async function editFile(
 	log: { op: string; item: string }
 ): Promise<WriteResult> {
 	const t = await targetAt(project, path);
-	return perform(user, project, t, (gh) => applyChange(gh, t, change, base), log);
+	return perform(user, project, t, (gh, t) => applyChange(gh, t, change, base), log);
 }
 
 async function targetAt(project: ProjectRow, path: string): Promise<WriteTarget> {
@@ -146,7 +149,7 @@ async function perform(
 	user: SessionUser | null,
 	project: ProjectRow,
 	t: WriteTarget,
-	run: (gh: ReturnType<typeof userClient>) => Promise<WriteResult>,
+	run: (gh: ReturnType<typeof userClient>, t: WriteTarget) => Promise<WriteResult>,
 	/** What to record: one edit, or (for a batch) the edits it applied, read after the write. */
 	log: LogEntry | (() => LogEntry[])
 ): Promise<WriteResult & { lagging?: boolean }> {
@@ -162,7 +165,15 @@ async function perform(
 	};
 	let result: WriteResult;
 	try {
-		result = await run(gh);
+		result = await run(gh, {
+			...t,
+			// An acceptance no person made (PM68) is neither approved nor recorded, so it waits for a
+			// person, and so does a pull request that holds one: there is nobody whose access to check.
+			wrote: user ? (sha) => recordCommit(project.id, sha) : undefined,
+			approver: user
+				? await approverFor(project, () => [user.id, ...entries().map((l) => l.user ?? user.id)])
+				: null
+		});
 	} catch (e) {
 		await failed(String(e));
 		throw e;
@@ -234,18 +245,27 @@ export async function mergeEdits(
 	if (!row?.edit_pr) return { ok: false, detail: 'There is no open edits PR.' };
 	const gh = userClient(user.id);
 	const repo = `/repos/${project.owner}/${project.repo}`;
-	const res = await gh.send<{ message?: string; sha?: string }>(
-		'PUT',
-		`${repo}/pulls/${row.edit_pr}/merge`,
-		{
-			merge_method: 'squash'
+	const number = row.edit_pr;
+	const merge = (sha?: string) =>
+		gh.send<MergeReply['body']>('PUT', `${repo}/pulls/${number}/merge`, {
+			merge_method: 'squash',
+			...(sha ? { sha } : {})
+		});
+	const res = await merge();
+	let merged = res.status === 200 ? (res.body?.sha ?? null) : null;
+	if (res.status !== 200) {
+		let why = res.body?.message ?? `GitHub said ${res.status}`;
+		const approver = wantsReview(why) ? await approverFor(project, () => [user.id]) : null;
+		if (approver) {
+			const r = await approveAndMerge(approver, repo, number, merge);
+			if ('merged' in r) merged = r.merged;
+			else why += `. Project Magic couldn’t approve it: ${r.why}`;
 		}
-	);
-	if (res.status !== 200)
-		return { ok: false, detail: res.body?.message ?? `GitHub said ${res.status}` };
+		if (!merged) return { ok: false, detail: why };
+	}
 	await gh.send('DELETE', `${repo}/git/refs/heads/${EDIT_BRANCH}`);
 	await db()`update project set edit_state = null, edit_detail = null, edit_pr = null where id = ${project.id}`;
-	if (res.body?.sha) await caughtUp(project, (await target(project)).main, res.body.sha);
+	if (merged) await caughtUp(project, (await target(project)).main, merged);
 	return { ok: true, detail: `Merged PR #${row.edit_pr}.` };
 }
 
@@ -299,7 +319,7 @@ export async function savePending(
 				user,
 				project,
 				t,
-				(gh) =>
+				(gh, t) =>
 					applyChange(gh, t, {
 						apply: (text) => {
 							const r = applyBatch(text, batch);
@@ -382,7 +402,7 @@ export async function accept(
 			by,
 			project,
 			t,
-			(gh) =>
+			(gh, t) =>
 				applyChange(gh, t, {
 					apply: (text) => {
 						const r = applyBatch(text, batch);

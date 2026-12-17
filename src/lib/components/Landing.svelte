@@ -240,9 +240,9 @@
 			<dd>
 				The edits you make, as you, with your own GitHub permissions. They go through a pull request
 				that is merged straight away. Where your main branch needs a review first, they wait there
-				until someone merges it. Connecting a repository also adds the starter files above, once;
-				what you already have isn’t changed, apart from a section added to your agents’
-				instructions.
+				until someone merges it, or an admin can let Project Magic approve them. Connecting a
+				repository also adds the starter files above, once; what you already have isn’t changed,
+				apart from a section added to your agents’ instructions.
 			</dd>
 			<dt>Keeps</dt>
 			<dd>
