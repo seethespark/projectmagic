@@ -118,7 +118,13 @@ describe('the demo stays apart from the access rules (PM74)', () => {
 		expect(all).toContain('src/lib/server/project-views.ts');
 		for (const bad of ['db', 'projects', 'project-state', 'github-client', 'sync', 'tenants'])
 			expect(all, bad).not.toContain(`src/lib/server/${bad}.ts`);
-		expect([...all].filter((m) => m === 'postgres' || m.startsWith('$app/env'))).toEqual([]);
+		// Packages aside, the only modules left unfollowed are SvelteKit's browser ones: not the
+		// environment, the database driver or an alias the walk doesn't know.
+		expect([...all].filter((m) => m === 'postgres' || /^[$#]/.test(m)).sort()).toEqual([
+			'$app/forms',
+			'$app/navigation',
+			'$app/state'
+		]);
 	});
 
 	it('has no actions or endpoints, so nothing can be sent to it', () => {
