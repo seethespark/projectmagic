@@ -8,6 +8,7 @@
 	import { assigneeFilter, assigneeMatches } from '#lib/core/assignee.ts';
 	import StatusPill from '#lib/components/StatusPill.svelte';
 	import { ago } from '#lib/format.ts';
+	import { BACKLOG_SOURCE } from '#lib/core/status.ts';
 	import { dragHandlers, setStatus, type MoveState } from '#lib/move.ts';
 
 	let { data } = $props();
@@ -181,7 +182,7 @@
 								{#if it.waitingHtml && (it.status === 'blocked' || it.status === 'built' || it.blocked)}
 									<div class="waiting {it.status}">{@html it.waitingHtml}</div>
 								{/if}
-								{#if it.source !== 'the backlog'}<div class="source">{it.source}</div>{/if}
+								{#if it.source !== BACKLOG_SOURCE}<div class="source">{it.source}</div>{/if}
 							</a>
 						{/each}
 					</div>
