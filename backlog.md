@@ -40,7 +40,7 @@ It also recommends "a GitHub action to merge immediately" where main is protecte
 take that out until PM71 ships.
 
 ### PM76 The batch edits switch moves to Settings
-**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm76-batch-switch-settings` · **Change:** routine
 
 "Batch edits are available" takes a bar on every project page, even with nothing to save. Move the
 on/off switch to `/settings`, with a sentence on what it does, and show the bar in

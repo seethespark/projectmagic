@@ -140,55 +140,37 @@
 	</div>
 {/if}
 
-{#if p.canEdit && b.allowed}
-	<div class="batch" class:idle={!b.pending.length} role="status">
+{#if p.canEdit && b.allowed && b.pending.length}
+	<div class="batch" role="status">
 		<span>
-			{#if b.pending.length}
-				<strong>{b.pending.length} unsaved edit{b.pending.length === 1 ? '' : 's'}</strong
-				>{#if b.saving}, saving now…{:else}, saved together after a quiet minute.{/if}
-			{:else}
-				Batch edits are available.
-			{/if}
+			<strong>{b.pending.length} unsaved edit{b.pending.length === 1 ? '' : 's'}</strong
+			>{#if b.saving}, saving now…{:else}, saved together after a quiet minute.{/if}
 		</span>
 		<span class="acts">
-			{#if b.pending.length}
-				<form method="POST" action="{base}/pending" onsubmit={inPlace}>
-					<input type="hidden" name="back" value={back} />
-					<button class="button" disabled={!!sending}>Save now</button>
-				</form>
-			{/if}
-			<form method="POST" action="/settings/batch" class="batch-toggle" onsubmit={inPlace}>
-				<input type="hidden" name="on" value={b.mine ? '0' : '1'} />
+			<form method="POST" action="{base}/pending" onsubmit={inPlace}>
 				<input type="hidden" name="back" value={back} />
-				<button
-					class="button"
-					disabled={!!sending}
-					title="Hold your edits and save them as one commit, instead of one commit each"
-					>Batch edits: {b.mine ? 'on' : 'off'}</button
-				>
+				<button class="button" disabled={!!sending}>Save now</button>
 			</form>
 		</span>
 	</div>
-	{#if b.pending.length}
-		<ul class="unsaved">
-			{#each b.pending as e (e.id)}
-				<li class:conflict={e.conflict}>
-					<span>
-						{e.label}{#if e.by}<span class="muted"> by {e.by}</span>{/if}
-						{#if e.conflict}<strong> — not saved: {e.conflict}.</strong>{:else}<span class="muted">
-								· unsaved</span
-							>{/if}
-					</span>
-					<form method="POST" action="{base}/pending" onsubmit={inPlace}>
-						<input type="hidden" name="do" value="discard" />
-						<input type="hidden" name="id" value={e.id} />
-						<input type="hidden" name="back" value={back} />
-						<button class="button" disabled={!!sending}>Discard</button>
-					</form>
-				</li>
-			{/each}
-		</ul>
-	{/if}
+	<ul class="unsaved">
+		{#each b.pending as e (e.id)}
+			<li class:conflict={e.conflict}>
+				<span>
+					{e.label}{#if e.by}<span class="muted"> by {e.by}</span>{/if}
+					{#if e.conflict}<strong> — not saved: {e.conflict}.</strong>{:else}<span class="muted">
+							· unsaved</span
+						>{/if}
+				</span>
+				<form method="POST" action="{base}/pending" onsubmit={inPlace}>
+					<input type="hidden" name="do" value="discard" />
+					<input type="hidden" name="id" value={e.id} />
+					<input type="hidden" name="back" value={back} />
+					<button class="button" disabled={!!sending}>Discard</button>
+				</form>
+			</li>
+		{/each}
+	</ul>
 {/if}
 
 <div class="view">
@@ -333,13 +315,6 @@
 		}
 		.tabs-select {
 			display: block;
-		}
-		.batch-toggle {
-			display: none;
-		}
-		/* A phone's first screen should show the list: no bar that only says batch edits exist. */
-		.batch.idle {
-			display: none;
 		}
 		.head {
 			align-items: center;
