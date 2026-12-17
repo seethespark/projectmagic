@@ -67,7 +67,7 @@ doesn't change.
 switch works from Settings, with and without JavaScript; and the checks pass.
 
 ### PM77 The List stops saying "the backlog" under every row
-**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm77-list-source-line` · **Change:** routine
 
 The line under a row says where its status came from. "the backlog" is the usual answer, so it says
 nothing. Leave it out of List rows and Board cards when it is exactly that, and keep every other source

@@ -1,6 +1,7 @@
 // What a row or card shows for an item: its status, where the status came from, and its parts
 // rendered.
 import { driftLabel, driftText, type Drift } from '#lib/core/drift.ts';
+import { BACKLOG_SOURCE } from '#lib/core/status.ts';
 import type { ItemView, ProjectState } from '#lib/core/state.ts';
 import { ago } from '#lib/format.ts';
 import { inline, md } from './views.ts';
@@ -14,7 +15,7 @@ export function sourceText(it: ItemView, now = Date.now()): string {
 	}
 	if (src.rule === 4) {
 		const tasks = it.tasks.map((t) => `plan task ${t.number}`).join(', ');
-		return tasks || (it.branches[0] ? it.branches[0].name : 'the backlog');
+		return tasks || (it.branches[0] ? it.branches[0].name : BACKLOG_SOURCE);
 	}
 	return src.detail;
 }

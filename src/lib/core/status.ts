@@ -4,6 +4,10 @@ import type { Item } from './backlog.ts';
 import type { Status } from './meta.ts';
 import type { PlanStatus, Task } from './progress.ts';
 
+/** The status source when the item's own meta line decides it (rule 4); rows and cards leave
+ * this out, since it is the usual answer and says nothing (PM77). */
+export const BACKLOG_SOURCE = 'the backlog';
+
 export interface LinkedBranch {
 	name: string;
 	/** Main, an open PR, or ahead of main and committed to within `active_branch_days`. */
@@ -148,7 +152,7 @@ export function deriveStatus(input: StatusInput): DerivedStatus {
 	}
 
 	// 4. Main's meta line.
-	if (meta) return result(meta.status!, { rule: 4, detail: 'the backlog' });
+	if (meta) return result(meta.status!, { rule: 4, detail: BACKLOG_SOURCE });
 
 	// 5. No meta line: the linked plan task's status, or the least advanced of several.
 	if (tasks.length) {
