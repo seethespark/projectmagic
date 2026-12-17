@@ -2731,13 +2731,15 @@ Newsreader optical sizes 6–72 at 400/500 and italic 400.
 - **Hero:** "One version of the truth, for software products", then the claim: the backlog belongs in the
   repository, with the code. The first button follows the sign-up mode (§17, tenants §8.1): *Start with
   GitHub* (open), *Request access with GitHub* (approval), *Sign in with GitHub* (closed), each with a line
-  under it; the second is *See a demo project*. Beside it, one commit of the demo's AW12 that changes the
-  code and `backlog.md` together.
-- **A separate tracker is a second copy of the truth** (`#why`): five moments (an agent starts, decides, is
-  reviewed, merges, a release breaks), each in a tracker and in the repository; then the founder's words.
+  under it; the second is *See a demo project*. Beside it, the demo's
+  overview card.
+- **A separate tracker is a second copy of the truth** (`#why`): the claim beside one commit of the demo's
+  AW12 that changes the code and `backlog.md` together; five moments (an agent starts, decides, is
+  reviewed, merges, a release breaks), each in a tracker and in the repository; why an MCP link to the
+  tracker doesn't solve it; then the founder's words.
 - **Project Magic is how you read it all** (`#how`): the truth is now spread over branches and
-  repositories, and Project Magic reads it; edits are commits as you; nothing is locked in. With the
-  demo's overview card, and a link to the demo's `backlog.md`.
+  repositories, and Project Magic reads it; edits are commits as you; nothing is locked in. With a link
+  to the demo's `backlog.md`.
 - **Getting started** (`#start`): connect GitHub, the set-up pull request that merges itself (§7.3a),
   let the agents work.
 - **What it reads, writes and keeps** (`#trust`): reads, writes, keeps, AI and its opt-outs. Where main

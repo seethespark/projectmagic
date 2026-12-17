@@ -34,7 +34,7 @@
 	const MOMENTS = [
 		{
 			when: 'An agent starts work',
-			tracker: 'It needs an integration and a token to find out what to do.',
+			tracker: 'It calls another system to find out what to do, and hopes the connection is up.',
 			repo: 'The backlog is in its checkout, beside the code it is about to change.'
 		},
 		{
@@ -99,30 +99,45 @@
 			</p>
 			<p class="note muted">{cta.note}</p>
 		</div>
-		<figure class="commit">
-			<div class="diff">
-				<p class="message">Number invoices in sequence</p>
-				{#each COMMIT as f (f.file)}
-					<p class="file">{f.file}</p>
-					<pre><code
-							>{#each f.lines as [kind, text], n (n)}<span class={kind}
-									>{kind === 'add' ? '+ ' : kind === 'del' ? '- ' : '  '}{text}
-</span>{/each}</code
-						></pre>
-				{/each}
-			</div>
-			<figcaption>
-				One commit: the work, the decision behind it, and where the item has got to.
-			</figcaption>
-		</figure>
+		<Shot
+			name="overview"
+			href="/demo"
+			eager
+			alt="A project on the overview: how many items have each status, three waiting on you with their pull request and test results, and the branches in flight."
+		/>
 	</section>
 
 	<section class="why" id="why">
 		<h2>A separate tracker is a second copy of the truth</h2>
-		<p class="intro">
-			Someone has to keep it in step with the code. That was bearable when a ticket took a week.
-			Agents finish several in a day, and the tracker describes a product that has already changed.
-		</p>
+		<div class="pair">
+			<div>
+				<p>
+					Someone has to keep it in step with the code. That was bearable when a ticket took a week.
+					An agent can finish several changes in an hour, and the tracker is soon describing a
+					product that no longer exists.
+				</p>
+				<p>
+					In the repository there is nothing to keep in step. The backlog changes in the commit that
+					changes the code.
+				</p>
+			</div>
+			<figure class="commit">
+				<div class="diff">
+					<p class="message">Number invoices in sequence</p>
+					{#each COMMIT as f (f.file)}
+						<p class="file">{f.file}</p>
+						<pre><code
+								>{#each f.lines as [kind, text], n (n)}<span class={kind}
+										>{kind === 'add' ? '+ ' : kind === 'del' ? '- ' : '  '}{text}
+</span>{/each}</code
+							></pre>
+					{/each}
+				</div>
+				<figcaption>
+					One commit: the work, the decision behind it, and where the item has got to.
+				</figcaption>
+			</figure>
+		</div>
 		<table>
 			<thead>
 				<tr><td></td><th scope="col">In a tracker</th><th scope="col">In the repository</th></tr>
@@ -137,6 +152,19 @@
 				{/each}
 			</tbody>
 		</table>
+		<div class="mcp">
+			<h3>Doesn’t an MCP link to the tracker solve this?</h3>
+			<p>
+				It lets an agent reach the second copy, while the connection holds. Connections drop and
+				sign-ins expire, and then the agent carries on without the backlog, or finishes the work and
+				never updates the ticket. A file in the checkout is always there.
+			</p>
+			<p>
+				Even when it works, a ticket has one status for everyone, while five agents are on five
+				branches. Updating it is a separate step that isn’t reviewed, merged or reverted with the
+				code.
+			</p>
+		</div>
 		<figure class="quote">
 			<blockquote>
 				<p>
@@ -150,8 +178,8 @@
 	</section>
 
 	<section class="reads" id="how">
+		<h2>Project Magic is how you read it all</h2>
 		<div>
-			<h2>Project Magic is how you read it all</h2>
 			<p>
 				Five agents on five branches means five versions of the backlog, each ahead of main in its
 				own way. Add a few repositories and nobody can hold it in their head.
@@ -170,11 +198,6 @@
 			</p>
 			<p><a href="/demo/github/blob/main/backlog.md">Read the demo’s backlog file</a></p>
 		</div>
-		<Shot
-			name="overview"
-			href="/demo"
-			alt="A project on the overview: how many items have each status, three waiting on you with their pull request and test results, and the branches in flight."
-		/>
 	</section>
 
 	<section class="steps" id="start">
@@ -294,7 +317,8 @@
 		line-height: 1.2;
 		margin-bottom: 0.7rem;
 	}
-	.why .intro,
+	.pair > div p,
+	.why .mcp p,
 	.reads p,
 	.steps p,
 	.trust dd,
@@ -351,9 +375,23 @@
 		border-top: 1px solid var(--line);
 		padding: 3.5rem 0;
 	}
-	.why .intro {
+	.pair {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+		gap: 3.5rem;
+		align-items: start;
+		margin-bottom: 2.5rem;
+	}
+	.pair p:first-child {
+		margin-top: 0;
+	}
+	.mcp {
 		max-width: 44rem;
-		margin: 0 0 1.8rem;
+		margin-top: 2.5rem;
+	}
+	.mcp h3 {
+		font-size: 22px;
+		margin-bottom: 0.5rem;
 	}
 	table {
 		width: 100%;
@@ -390,9 +428,12 @@
 	}
 	.reads {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
 		gap: 3.5rem;
 		align-items: start;
+	}
+	.reads p:first-child {
+		margin-top: 0;
 	}
 	.steps,
 	.trust,
@@ -439,6 +480,7 @@
 	}
 	@media (max-width: 900px) {
 		.hero,
+		.pair,
 		.reads,
 		.steps ol,
 		.last {

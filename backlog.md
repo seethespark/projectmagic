@@ -50,9 +50,10 @@ people who run it moved to `/about`.
 why Project Magic is different, which is how close the backlog is to the code. "Every branch is read, not
 only main" made no sense.
 
-**Rebuilt** around that: the first screen is one commit holding the code and the backlog change together;
-then the same moments in a tracker and in the repository; then what Project Magic adds, which is reading
-it all. The board and item pictures are gone, and the founder's words are back.
+**Rebuilt** around that: the claim beside one commit holding the code and the backlog change together, the
+same moments in a tracker and in the repository, why an MCP link to a tracker isn't the same, then what
+Project Magic adds, which is reading it all. The overview card stays in the first screen, as Nick
+preferred; the board and item pictures are gone, and the founder's words are back.
 
 ### PM76 The batch edits switch moves to Settings
 **Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
