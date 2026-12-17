@@ -99,13 +99,18 @@ export function checkerFor(project: ProjectRow, people: () => string[]): Approve
 			// The approval covers the whole pull request, so also those whose edits it already holds, some
 			// perhaps from an earlier pull request closed without merging. One
 			// with no person, from a rule or a deleted account, can't be checked.
-			const held = await db()<{ user_id: string | null }[]>`
-				select distinct user_id from edit_log
+			const held = await db()<{ user_id: string | null; accepts: boolean }[]>`
+				select user_id, bool_or(op = 'accept') as accepts from edit_log
 				where project_id = ${project.id} and error is null
-					and (pr_number = ${pr} or commit_oid in ${db()(shas)})`;
+					and (pr_number = ${pr} or commit_oid in ${db()(shas)})
+				group by user_id`;
 			if (held.some((h) => h.user_id === null)) return false;
 			const ids = new Set([...people(), ...held.map((h) => String(h.user_id))]);
-			const all = await Promise.all([...ids].map((id) => mayNow(id, project, 'edit')));
+			// An acceptance also needs its author to be someone who may still accept (PM70).
+			const accepted = new Set(held.filter((h) => h.accepts).map((h) => String(h.user_id)));
+			const all = await Promise.all(
+				[...ids].map((id) => mayNow(id, project, accepted.has(id) ? 'accept' : 'edit'))
+			);
 			return all.length > 0 && all.every(Boolean);
 		},
 		async ours(shas) {

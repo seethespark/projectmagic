@@ -81,7 +81,13 @@ it('writes a name that can’t mention anyone or add markdown', () => {
 });
 
 it('knows the files that steer agents', () => {
-	for (const p of ['AGENTS.md', 'web/CLAUDE.md', '.projectmagic.yml', '.github/workflows/a.yml'])
+	for (const p of [
+		'AGENTS.md',
+		'web/CLAUDE.md',
+		'.projectmagic.yml',
+		'.github/workflows/a.yml',
+		'web/.claude/a.md'
+	])
 		expect(steering(p), p).toBe(true);
 	expect(steering('docs/backlog.md')).toBe(false);
 });

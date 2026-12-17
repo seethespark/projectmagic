@@ -182,6 +182,7 @@ const status = (id: string, value: string): Op => ({
 	id,
 	change: { meta: [{ key: 'Status', value }] }
 });
+const accepting = (op: Op): Op => (op.op === 'edit' ? { ...op, accepted: true } : op);
 const edit = async (w: string, op: Op) =>
 	(await E()).edit(await user(w), await project(), op, null, null);
 const NOTE = 'Made in Project Magic by Pat Lee, with no GitHub account.';
@@ -246,6 +247,19 @@ describe.skipIf(!url)('edits by someone with no GitHub account', () => {
 		expect(hub.s.did.filter((d) => d.what.startsWith('merge'))).toEqual([]);
 		// The pull request says who, without the mention in the name they chose.
 		expect(hub.s.body).toContain('(Pat Lee, ');
+	});
+
+	it('that accept are not merged once accepting has been taken away', async () => {
+		await sql!`update membership set may_accept = true where user_id = ${ids.pat}`;
+		hub.s.review = true;
+		expect(await edit('pat', accepting(status('AA2', 'done')))).toMatchObject({ kind: 'pending' });
+		hub.s.review = false;
+		await sql!`update membership set may_accept = false where user_id = ${ids.pat}`;
+		expect(await edit('sam', title('AA1', 'Better'))).toMatchObject({
+			kind: 'pending',
+			reason: expect.stringContaining('no longer')
+		});
+		expect(hub.s.main).toBe(BACKLOG);
 	});
 
 	it('wait where main needs a review', async () => {

@@ -20,7 +20,7 @@ export const onBehalf = (names: string[]): string => {
 /** Files that steer agents or hold the project's settings, whatever the configuration calls them. */
 export const steering = (path: string): boolean =>
 	/(^|\/)(agents|claude)\.md$/i.test(path) ||
-	/^\.(github|claude)\//i.test(path) ||
+	/(^|\/)\.(github|claude)\//i.test(path) ||
 	path === '.projectmagic.yml';
 
 /** Items by id; a second with the same id is kept apart from the first. */

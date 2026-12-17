@@ -105,6 +105,8 @@ export async function setProjectRole(
 			ok: false,
 			reason: 'Someone with no GitHub account can only be a viewer or an editor.'
 		};
+	if (mayAccept && !ok.by_email)
+		return { ok: false, reason: 'Someone with a GitHub account can accept items as an editor.' };
 	const [column] = ok.by_email
 		? await db()`select 1 from information_schema.columns where table_schema = current_schema()
 			and table_name = 'membership' and column_name = 'may_accept'`

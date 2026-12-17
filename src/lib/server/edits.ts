@@ -1,7 +1,7 @@
 // An edit from the app (spec §10): resolve where the backlog is, make the edit as the user,
 // record it, keep the PR's description current, remember what state the edits are in, and sync.
 import { EDIT_BRANCH } from '#lib/core/branchref.ts';
-import { splice, SpliceError, type Op } from '#lib/core/splice.ts';
+import { SpliceError, type Op } from '#lib/core/splice.ts';
 import { parseConfig, type Config } from '#lib/core/config.ts';
 import { describeAcceptance } from '#lib/core/accept.ts';
 import { needsAccept, onBehalf, opNeedsAccept, steering, writtenName } from '#lib/core/by-email.ts';
@@ -45,8 +45,10 @@ async function target(project: ProjectRow, file: string | null = null) {
 		from project p where p.id = ${project.id}`;
 	const config = withDefaults(row?.config_json ?? null, project.repo);
 	const files = (row?.paths ?? []).map((path) => ({ path }));
+	// Items live in the backlog and bugs files only, whatever a held edit says (PM70).
+	const items = [...config.backlog, config.bugs];
 	const path = file
-		? files.some((f) => f.path === file)
+		? items.includes(file) && files.some((f) => f.path === file)
 			? file
 			: undefined
 		: config.backlog.find((p) => files.some((f) => f.path === p));
@@ -102,10 +104,11 @@ export async function edit(
 	if (t.batchEdits && batching)
 		return { kind: 'queued', count: await queue(project.id, user.id, op, base, file) };
 	const change = backlogChange(op);
+	const { apply } = change;
 	if (!mayAccept)
 		// Checked again on the file itself, which may not be what they saw.
 		change.apply = (text) => {
-			const next = splice(text, op);
+			const next = apply(text);
 			const why = needsAccept(text, next);
 			if (why) throw new SpliceError(`${why}.`);
 			return next;
