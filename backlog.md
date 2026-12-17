@@ -129,14 +129,16 @@ their wording by themselves. When it is switched:
 ### PM82 Ask for an email address, and offer Slack, at sign-up
 **Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
 
-Raised by Nick on 2026-12-17, to consider: Project Magic can't reach anyone outside its own pages. A GitHub
+Raised by Nick on 2026-12-17: Project Magic can't reach anyone outside its own pages. A GitHub
 sign-in gives no email address, and a team's Slack digest is set up by hand in its settings. Anyone who
 signs up before this is built can only be asked when they next come back, so it belongs before launch.
 
 **What it would be for:** something is built or blocked and waits on you; your GitHub sign-in has expired and
 your edits are held; a project has stopped syncing; you are invited to a team. Not marketing.
 
-Proposed, to settle with Nick:
+**Agreed with Nick on 2026-12-17:** giving an address is optional, and PM44 is built before launch too.
+
+The rest is proposed:
 
 - **Email, for each person, on the Welcome page.** Optional, saying what it is for, and changeable in
   *Settings*. Ask for it rather than add GitHub's *Email addresses* permission, which makes everyone
@@ -149,6 +151,16 @@ Proposed, to settle with Nick:
   addresses.
 - **The privacy policy changes**, and deleting an account deletes its address. An address is never written
   to a repository.
+
+### PM44 Email digest
+**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+
+Follows PM39, for people who don't use Slack. Project Magic doesn't know anyone's email address
+today: PM82 asks for it. **Agreed with Nick on 2026-12-17** to build it before launch, as PM82 can't
+confirm an address, or send anything to it, without a sender.
+
+It needs a sending provider (Resend or Postmark), SPF and DKIM on projectmagic.work, and an unsubscribe
+link. Same content as PM39's digest.
 
 ### PM81 Plain words on the pages a new person meets
 **Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
@@ -892,14 +904,6 @@ gets **Accept** and **Send back** buttons. Needs: a link between a Slack user an
 user, and an interactivity endpoint that checks Slack's request signature. That endpoint makes
 the edit with the person's own stored GitHub token, the same path as the Board. Distribution to
 other workspaces is unlisted at first; a Slack Marketplace listing needs Slack's review.
-
-### PM44 Email digest
-**Status:** todo · **Size:** M · **Type:** feature · **For:** agent
-
-Follows PM39, for people who don't use Slack. Project Magic doesn't know anyone's email address
-today: the GitHub App needs the *Email addresses* account permission, and people re-authorise.
-Then a sending provider (Resend or Postmark), SPF and DKIM on projectmagic.work, and an
-unsubscribe link. Same content as PM39's digest.
 
 ### PM30 Alternate Git suppliers
 **Status:** todo · **Size:** M–L

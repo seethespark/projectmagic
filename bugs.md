@@ -108,12 +108,16 @@ beside the tab picker: put it below.
 **Done when:** no page is wider than the screen at 390px.
 
 ### BUG11 A project still on its first sync is listed as "without a backlog"
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.claude.opus
 
 Found by PM78. Straight after connecting GitHub, the Overview says "Also installed, without a backlog:
 projectmagic" of a repository that has one but hasn't been read yet. It stays until the page is loaded
 again, as nothing refreshes it. The Installations page also counts only the projects added so far. Say "Reading
 projectmagic…" for a project that has never synced, and look again every few seconds until all have.
+
+**Fixed:** as above, on the Overview, Installations and the project's own pages, whose List said "This
+repository has no backlog.md" too. They update by themselves, for up to three minutes. A repository whose
+first read failed is also no longer listed as without a backlog: it says that it couldn't be read.
 
 ### BUG12 Activity can't be reached on a phone
 **Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.mistral

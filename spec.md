@@ -850,7 +850,10 @@ the point of the tool. A head says "Overview", "What is planned, in flight and d
 project." and totals over the cards: `<n> projects · <n> in flight · <n> waiting on you` (the sums of
 the cards' In flight and Waiting on you counts). Projects with a backlog get cards, in repository-name
 order; repositories without one are listed in a line below ("Also installed, without a backlog: …",
-each linking to its project). Each card shows:
+each linking to its project). A repository that has never been synced is neither (BUG11): "Reading
+<names> for the first time." above the cards, or, when its first sync failed, "Couldn’t be read yet: …"
+below. Its own pages and *Installations* say the same, and all three look again every four seconds,
+for up to three minutes, while one is being read. Each card shows:
 
 - the project's name (linking to it) and its last commit on any branch, with its age and branch;
 - badges: `<n> pending edits` (items changed by pending edits, §10.3), and `<n> notices` (the health

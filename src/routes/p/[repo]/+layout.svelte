@@ -4,6 +4,8 @@
 	import ProjectTabs from '#lib/components/ProjectTabs.svelte';
 	import { wantsReview } from '#lib/core/approve.ts';
 	import { pathOf, shownUrl } from '#lib/address.ts';
+	import { firstRead } from '#lib/first-read.ts';
+	import { lookAgain } from '#lib/look-again.svelte.ts';
 	import { ago } from '#lib/format.ts';
 	import { sendInPlace } from '#lib/in-place.ts';
 	import type { LayoutProps } from './$types';
@@ -21,6 +23,8 @@
 		{ href: `${base}/branches`, label: 'Branches', count: p.counts.branches },
 		{ href: `${base}/docs`, label: 'Docs' }
 	]);
+	// Until the first read ends, every page would say that the project has nothing in it (BUG11).
+	lookAgain(() => (firstRead(p) === 'reading' ? p : null));
 	const b = $derived(p.batch);
 	// Look again when a batch is due: loading the page is what saves it (PM25).
 	$effect(() => {
@@ -60,7 +64,9 @@
 		<!-- The last runs, for anyone wondering whether the page is current (PM50). -->
 		<details class="history">
 			<summary class="muted"
-				>synced {ago(p.lastSyncAt)}{p.sync.syncing ? ' · syncing now' : ''}</summary
+				>{p.lastSyncAt ? `synced ${ago(p.lastSyncAt)}` : 'not synced yet'}{p.sync.syncing
+					? ' · syncing now'
+					: ''}</summary
 			>
 			<div class="runs small">
 				<p class="muted">
@@ -174,7 +180,18 @@
 	{/if}
 {/if}
 
-<ProjectTabs {base} {tabs}>{@render children()}</ProjectTabs>
+{#if firstRead(p) === 'done'}
+	<ProjectTabs {base} {tabs}>{@render children()}</ProjectTabs>
+{:else if firstRead(p) === 'reading'}
+	<p role="status">
+		Reading this repository for the first time. Its backlog, branches and documents appear here,
+		usually within a minute.
+	</p>
+{:else}
+	<p>
+		This repository couldn’t be read yet, so there is nothing to show. <em>Refresh</em> tries again.
+	</p>
+{/if}
 
 <style>
 	.head {

@@ -1,3 +1,4 @@
+import { firstRead } from '#lib/first-read.ts';
 import { audit } from '#lib/server/tenants.ts';
 import { githubAccessFor } from '#lib/server/github-access.ts';
 import { asApp } from '#lib/server/github-app.ts';
@@ -25,18 +26,37 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		if (!reauth) await failed('github access', { tenantId: t.id }, e, { step: 'claimable' });
 	}
 	const repos = await database()<
-		{ id: string; owner: string; repo: string; over_limit: boolean; pinned: boolean }[]
-	>`select id, owner, repo, over_limit, pinned from project
+		{
+			id: string;
+			owner: string;
+			repo: string;
+			over_limit: boolean;
+			pinned: boolean;
+			last_sync_at: Date | null;
+			last_error: string | null;
+		}[]
+	>`select id, owner, repo, over_limit, pinned, last_sync_at, last_error from project
 		where tenant_id = ${t.id} and uninstalled_at is null order by over_limit, lower(owner), lower(repo)`;
+	const installations = await tenantInstallations(t.id);
 	return {
 		projectLimit: (await planOf(t.id)).limits.projects,
 		repos: repos.map((r) => ({
 			id: String(r.id),
 			name: `${r.owner}/${r.repo}`,
 			over: r.over_limit,
-			pinned: r.pinned
+			pinned: r.pinned,
+			read: r.over_limit
+				? null
+				: firstRead({
+						lastSyncAt: r.last_sync_at?.toISOString() ?? null,
+						lastError: r.last_error
+					})
 		})),
-		installations: await tenantInstallations(t.id),
+		installations,
+		// Its repositories are listed one by one after connecting, so more may be coming (BUG11).
+		adding: installations.some(
+			(i) => i.claimedAt && Date.now() - Date.parse(i.claimedAt) < 2 * 60_000
+		),
 		existing,
 		reauth,
 		ok: url.searchParams.get('ok'),
