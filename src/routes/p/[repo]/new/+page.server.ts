@@ -1,6 +1,6 @@
 import { bugsPosition } from '#lib/core/bugs.ts';
 import { checkId, suggestId, type Op, type Position } from '#lib/core/splice.ts';
-import { updateMeta } from '#lib/core/meta.ts';
+import { DEFAULT_TYPE, updateMeta } from '#lib/core/meta.ts';
 import { asMessage, respond } from '#lib/server/edit-actions.ts';
 import { edits } from '#lib/server/edits.ts';
 import { settleEpic } from '#lib/server/epic-field.ts';
@@ -92,7 +92,9 @@ export const actions: Actions = {
 						branch: v.branch,
 						plan: v.plan ? v.plan.split(',') : [],
 						waiting: v.waiting,
-						type: v.type,
+						// The bugs file needs no Type: its items are bugs already (PM2); elsewhere
+						// only a non-default type is written.
+						...(file || v.type === DEFAULT_TYPE ? {} : { type: v.type }),
 						for: v.assignee,
 						epic: epic.epic
 					})

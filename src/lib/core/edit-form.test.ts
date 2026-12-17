@@ -95,6 +95,22 @@ Body.
 		// formValues reads it back.
 		const edited = editable(parseBacklog(out).items[0]);
 		expect(formValues(edited).type).toBe('bug');
+		// Setting it back to the default removes the key rather than writing `Type: feature`.
+		const back = splice(out, {
+			op: 'edit',
+			id: 'C1',
+			change: editChange(edited, { ...formValues(edited), type: 'feature' })
+		});
+		expect(back).not.toContain('Type:');
+	});
+
+	it('pre-fills Type bug for an item in the bugs file, where it is a bug by construction (PM22)', () => {
+		const bug = {
+			...editable(parseBacklog('### BUG1 Broken\n**Status:** todo\n').items[0]),
+			file: 'bugs.md'
+		};
+		expect(formValues(bug).type).toBe('bug');
+		expect(editChange(bug, formValues(bug))).toEqual({});
 	});
 });
 

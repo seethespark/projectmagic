@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { renderMarkdown } from '#lib/core/render.ts';
-	import { STATUSES } from '#lib/core/meta.ts';
+	import { STATUSES, TYPES } from '#lib/core/meta.ts';
 
 	interface Values {
 		id: string;
@@ -72,7 +72,7 @@
 	<label>
 		<span class="label">Type</span>
 		<select name="type" bind:value={v.type}>
-			{#each ['feature', 'bug', 'chore'] as t (t)}<option value={t}>{t}</option>{/each}
+			{#each TYPES as t (t)}<option value={t}>{t}</option>{/each}
 		</select>
 		<small class="muted">The kind of work: feature, bug or chore.</small>
 	</label>

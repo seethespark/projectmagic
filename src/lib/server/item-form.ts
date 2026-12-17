@@ -1,7 +1,7 @@
 // Reading the item form (spec §10.1: title, meta as fields, body as markdown).
 import type { ItemFormValues } from '#lib/core/edit-form.ts';
 import { assigneeProblem } from '#lib/core/assignee.ts';
-import { STATUSES, type Status } from '#lib/core/meta.ts';
+import { DEFAULT_TYPE, STATUSES, TYPES, type Status } from '#lib/core/meta.ts';
 
 export type { ItemFormValues };
 
@@ -16,11 +16,11 @@ export function readItemForm(form: FormData): ItemFormValues {
 		size: get('size'),
 		status: (STATUSES as readonly string[]).includes(status) ? status : 'todo',
 		waiting: get('waiting').replace(/\s+/g, ' '),
-		type: ['feature', 'bug', 'chore'].includes(get('type'))
-			? get('type')
+		type: (TYPES as readonly string[]).includes(get('type'))
+			? (get('type') as (typeof TYPES)[number])
 			: form.get('bug') === '1'
 				? 'bug'
-				: 'feature',
+				: DEFAULT_TYPE,
 		plan: get('plan'),
 		branch: get('branch'),
 		assignee: get('assignee').replace(/\s+/g, ''),

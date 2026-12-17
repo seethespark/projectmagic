@@ -1,7 +1,7 @@
 // From the item form's values to an edit (spec §10.1). Only what changed is in the edit, so
 // saving an untouched form changes nothing, and a heading or meta line is only rewritten when
 // its content changes.
-import { formatMeta, updateMeta, type MetaEntry, type Status } from './meta.ts';
+import { DEFAULT_TYPE, formatMeta, updateMeta, type MetaEntry, type Status } from './meta.ts';
 import type { ItemChange } from './splice.ts';
 
 export interface ItemFormValues {
@@ -30,6 +30,8 @@ export interface EditableItem {
 	headingJob: string | null;
 	meta: MetaEntry[] | null;
 	body: string;
+	/** The file the item lives in when that is the bugs file (PM29); a bug by construction there. */
+	file?: string | null;
 }
 
 export function formValues(it: EditableItem): ItemFormValues {
@@ -48,7 +50,7 @@ export function formValues(it: EditableItem): ItemFormValues {
 			? status
 			: 'todo') as Status,
 		waiting: meta('waiting'),
-		type: meta('type') || 'feature',
+		type: meta('type') || (it.file ? 'bug' : DEFAULT_TYPE),
 		plan: meta('plan'),
 		branch: meta('branch').replace(/`/g, ''),
 		assignee: meta('for').replace(/`/g, ''),
@@ -87,7 +89,8 @@ export function editChange(it: EditableItem, v: ItemFormValues): ItemChange {
 			? { plan: v.plan ? v.plan.split(',') : [] }
 			: {}),
 		...(v.waiting !== was.waiting ? { waiting: v.waiting } : {}),
-		...(v.type !== was.type ? { type: v.type } : {}),
+		// Back to the default removes the key rather than writing `Type: feature`.
+		...(v.type !== was.type ? { type: v.type === DEFAULT_TYPE ? '' : v.type } : {}),
 		...(v.assignee !== was.assignee ? { for: v.assignee } : {}),
 		...(v.epic !== was.epic ? { epic: v.epic } : {}),
 		...(metaJob && v.job !== was.job ? { job: v.job } : {})
