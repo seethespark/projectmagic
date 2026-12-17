@@ -1,8 +1,14 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { slugify } from '#lib/core/tenants.ts';
 
 	let { data, form } = $props();
-	let name = $state('');
+	// What was typed, kept when the form comes back with a problem.
+	const typed = untrack(() => {
+		const f = form as { name?: string; email?: string } | null;
+		return { name: f?.name ?? '', email: f?.email ?? '' };
+	});
+	let name = $state(typed.name);
 	let slug = $state('');
 	let touched = $state(false);
 	$effect(() => {
@@ -70,6 +76,23 @@
 					>Lower-case letters, numbers and hyphens. It cannot be changed later.</small
 				>
 			</label>
+			{#if data.askEmail}
+				<label>
+					<span>Your email address (optional)</span>
+					<input
+						type="email"
+						name="email"
+						autocomplete="email"
+						maxlength="254"
+						value={typed.email}
+						aria-describedby="email-help"
+					/>
+					<small id="email-help" class="muted"
+						>For a daily email of what is waiting on a person, sent only when something is. It is
+						used for nothing else. You can add it later in Settings.</small
+					>
+				</label>
+			{/if}
 			{#if data.waits}
 				<p class="muted small">
 					New teams wait for approval before they can connect GitHub. You will see a notice here

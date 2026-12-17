@@ -778,7 +778,7 @@ installations, audit log, `project.tenant_id` and `over_limit`, `membership.sour
 `digest_failed_at`, §22); `017_acceptance`
 (`edit_log.rule` and `project.accept_claimed_at`, §10.1a); `018_approve_edits`
 (`edit_commit`, and `project.approve_edits_*` and `approving_*`, §10.2a); `019_email`
-(`user_email`, PM44).
+(`user_email`, PM44); `020_email_asked` (`user_email.asked_at`, PM82).
 
 ## 9. The views
 
@@ -2047,7 +2047,17 @@ belong to <tenants>. Go to it, or create another tenant here." or "You are not i
 tenant is your team: its people, its GitHub accounts and its settings. Create one, or ask a colleague
 to invite you to theirs.", then the full-tenant notice (from `?full=`), "You have been invited"
 (each tenant and role with *Join*), and the form. Creating the tenant also writes its
-`tenant_setting` row (defaults) and audits `tenant.created`.
+`tenant_setting` row (defaults) and audits `tenant.created`. Someone never asked for an email address
+(below) also gets **Your email address (optional)**: one that isn't an address is a problem with the
+form, and otherwise the tenant is created whatever becomes of the email. Leaving it blank is a no.
+
+**The email question** (PM82), while email is on (§17.9): someone who has neither given an address nor
+said no is asked once, on Welcome or else on the Overview ("Get this by email?", with *Send a link to
+confirm it* and *No thanks*, and for a tenant admin a link to the Slack digest), and there only once a
+project they can see has a backlog. `user_email.asked_at` remembers the no. An address given but not
+confirmed, or refused, is said in a line on the Overview and *Installations* with a link to Settings.
+A support session shows none of this. *Installations* also offers the Slack digest once the first
+repositories are ready.
 
 ### 17.3 Connecting GitHub
 

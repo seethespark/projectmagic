@@ -1,4 +1,5 @@
 <script lang="ts">
+	import EmailPrompt from '#lib/components/EmailPrompt.svelte';
 	import { lookAgain } from '#lib/background-refresh.svelte.ts';
 	import { ago, plural } from '#lib/format.ts';
 
@@ -15,12 +16,15 @@
 	repositories become this team's projects.
 </p>
 
+<EmailPrompt prompt={data.email} />
 {#if data.ok}<p class="flash" role="status">{data.ok}</p>{/if}
 {#if reading}
 	<p role="status">Reading {plural(reading, 'repository', 'repositories')} for the first time…</p>
 {:else if data.ok && ready}
 	<p role="status">
-		{plural(ready, 'repository is', 'repositories are')} ready. <a href="/">Open the Overview</a>
+		{plural(ready, 'repository is', 'repositories are')} ready.
+		<a href="/">Open the Overview</a>{#if data.slackOff}, or
+			<a href="/tenant/settings#slack">send a daily digest to your team’s Slack</a>{/if}.
 	</p>
 {/if}
 {#if data.error}<p class="flash error" role="alert">{data.error}</p>{/if}

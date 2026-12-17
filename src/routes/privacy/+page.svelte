@@ -49,9 +49,8 @@
 				in your repositories on GitHub), your preferences, and feedback you send.
 			</li>
 			<li>
-				<strong>Your email address</strong>, only if you give one in <em>Settings</em> for the daily email.
-				It is sent nothing else, apart from a link to confirm it, and other people in your teams don’t
-				see it.
+				<strong>Your email address</strong>, only if you give one, for the daily email. It is sent
+				nothing else, apart from a link to confirm it, and other people in your teams don’t see it.
 			</li>
 			<li>
 				<strong>A team’s Slack webhook</strong>, encrypted, if a team admin sets up the daily

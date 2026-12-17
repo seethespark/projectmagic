@@ -127,7 +127,7 @@ their wording by themselves. When it is switched:
   promises 3 members and 3 projects, and a fresh database has no limit on either.
 
 ### PM82 Ask for an email address, and offer Slack, at sign-up
-**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `feat/pm82-ask-email` · **Change:** customer
 
 Raised by Nick on 2026-12-17: Project Magic can't reach anyone outside its own pages. A GitHub
 sign-in gives no email address, and a team's Slack digest is set up by hand in its settings. Anyone who
@@ -151,6 +151,26 @@ The rest is proposed:
   addresses.
 - **The privacy policy changes**, and deleting an account deletes its address. An address is never written
   to a repository.
+
+Built: creating a team has an optional email field. Everyone else, people invited to a team and those already
+here included, is asked once on the Overview, when there is a project to write about, and *No thanks* is
+remembered. An address waiting for its link to be opened is said on the Overview. Team admins are pointed to
+the Slack digest. It needs migration 020 (`make migrate`). Only the daily email is sent so far: the other
+reasons above are PM83.
+
+### PM83 Tell people when something needs them, not only what waits
+**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+
+Follows PM44 and PM82, and proposed by Claude from PM82's list. The daily email says what is built or
+blocked. It doesn't yet say:
+
+- **Your GitHub sign-in has expired**, and your edits are held until you sign in again.
+- **A project has stopped syncing**, to the team's admins.
+- **You are invited to a team.** Invitations are by GitHub login, so this reaches only people who already
+  gave an address; others still need the link sent to them.
+
+The first two could be lines in the daily email, sent even when nothing else waits. Settings and the privacy
+policy say the address is for the daily email only, so change both if the invitation is its own email.
 
 ### PM44 Email digest
 **Status:** built · **Waiting:** Postmark set up, then Nick's check · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `feat/pm44-email` · **Change:** customer

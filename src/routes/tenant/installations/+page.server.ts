@@ -1,3 +1,5 @@
+import { emailPrompt } from '#lib/server/email.ts';
+import { slackDigest } from '#lib/server/digest.ts';
 import { firstRead } from '#lib/first-read.ts';
 import { audit } from '#lib/server/tenants.ts';
 import { githubAccessFor } from '#lib/server/github-access.ts';
@@ -37,6 +39,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		}[]
 	>`select id, owner, repo, over_limit, pinned, last_sync_at, last_error from project
 		where tenant_id = ${t.id} and uninstalled_at is null order by over_limit, lower(owner), lower(repo)`;
+	// An address given on Welcome a moment ago still needs its link opened (PM82).
+	const email = t.support ? null : await emailPrompt(locals.user!.id);
 	const installations = await tenantInstallations(t.id);
 	return {
 		projectLimit: (await planOf(t.id)).limits.projects,
@@ -53,6 +57,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					})
 		})),
 		installations,
+		email: email?.kind === 'ask' ? null : email,
+		slackOff: (await slackDigest(t.id))?.connected === false,
 		// Its repositories are listed one by one after connecting, so more may be coming (BUG11).
 		adding: installations.some(
 			(i) => i.claimedAt && Date.now() - Date.parse(i.claimedAt) < 2 * 60_000

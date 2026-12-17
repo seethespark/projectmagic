@@ -5,8 +5,9 @@ import { loadProjectState } from '#lib/server/project-state.ts';
 import { projectsFor } from '#lib/server/projects.ts';
 import { summarise } from '#lib/server/summary.ts';
 import { revalidate } from '#lib/server/sync-runner.ts';
-import { redirect } from '@sveltejs/kit';
-import type { PageServerLoad } from './$types';
+import { emailDeclined, emailPrompt, setEmail } from '#lib/server/email.ts';
+import { fail, redirect } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
 import { accessCtx } from '#lib/server/tenants.ts';
 import { tenantInstallations } from '#lib/server/installations.ts';
 import { getSignup } from '#lib/server/platform.ts';
@@ -56,5 +57,31 @@ export const load: PageServerLoad = async ({ locals }) => {
 				admin: t.role === 'admin',
 				connected: (await tenantInstallations(t.id)).length > 0
 			};
-	return { landing: false as const, cards, start, now: Date.now() };
+	// Asked for once there is something it could send (PM82), and not of support looking in.
+	const prompt = t.support ? null : await emailPrompt(locals.user.id);
+	const email = prompt?.kind === 'ask' && !cards.some((c) => c.hasBacklog) ? null : prompt;
+	return {
+		landing: false as const,
+		cards,
+		start,
+		email,
+		slack: t.role === 'admin' && t.status === 'active',
+		now: Date.now()
+	};
+};
+
+// The Overview's question (PM82). The page is public, so each checks who is asking.
+export const actions: Actions = {
+	email: async ({ locals, request, url }) => {
+		if (!locals.user) redirect(303, '/signin');
+		const typed = String((await request.formData()).get('email') ?? '');
+		const res = await setEmail(locals.user, typed, url.origin);
+		if (!res.ok) return fail(400, { emailReason: res.reason, typed });
+		redirect(303, '/');
+	},
+	emailNo: async ({ locals }) => {
+		if (!locals.user) redirect(303, '/signin');
+		await emailDeclined(locals.user.id);
+		redirect(303, '/');
+	}
 };
