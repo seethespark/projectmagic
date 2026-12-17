@@ -33,7 +33,8 @@ export interface ItemChange {
 }
 
 export type Op =
-	| { op: 'edit'; id: string; change: ItemChange }
+	/** `accepted` marks a built or in review item being accepted, for the record (PM68). */
+	| { op: 'edit'; id: string; change: ItemChange; accepted?: boolean }
 	| { op: 'add'; item: NewItem; to: Position }
 	| { op: 'move'; id: string; to: Position }
 	| { op: 'remove'; id: string }

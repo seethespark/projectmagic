@@ -25,6 +25,8 @@ describe('parseConfig', () => {
 			batchEdits: true,
 			inference: true,
 			accept: 'none',
+			acceptApproval: 'review',
+			acceptAuto: false,
 			productionEnvironments: ['Production*']
 		});
 	});
@@ -46,6 +48,8 @@ new_id_prefix: BP
 auto_merge: false
 batch_edits: false
 accept: internal
+accept_approval: merge
+accept_auto: true
 production_environments: ["Production – orchard-web"]
 `,
 			repo
@@ -68,10 +72,18 @@ production_environments: ["Production – orchard-web"]
 			batchEdits: false,
 			inference: true,
 			accept: 'internal',
+			acceptApproval: 'merge',
+			acceptAuto: true,
 			productionEnvironments: ['Production – orchard-web']
 		});
 	});
 
+	it('never turns automatic acceptance on from a bad value (PM68)', () => {
+		const bad = parseConfig('accept_auto: "yes"\naccept_approval: anyone\n', repo);
+		expect(bad.config.acceptAuto).toBe(false);
+		expect(bad.config.acceptApproval).toBe('review');
+		expect(bad.warnings).toHaveLength(2);
+	});
 	it('reads accept: none, internal and all, and falls back on a bad value (PM72)', () => {
 		expect(parseConfig('accept: none\n', repo).config.accept).toBe('none');
 		expect(parseConfig('accept: internal\n', repo).config.accept).toBe('internal');

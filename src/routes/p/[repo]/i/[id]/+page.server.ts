@@ -1,7 +1,9 @@
+import { rulesBehind } from '#lib/core/accept.ts';
+import { acceptances, verdicts } from '#lib/server/accept.ts';
 import { edits } from '#lib/server/edits.ts';
 import { findRefs, parseRef } from '#lib/core/crossref.ts';
 import { itemLinks, resolve } from '#lib/server/cross.ts';
-import { neighbours, projectState } from '#lib/server/project-state.ts';
+import { loadProjectState, neighbours, projectState } from '#lib/server/project-state.ts';
 import { assigneesInUse } from '#lib/server/item-view.ts';
 import { commentFor as initialFor } from '#lib/core/assignee.ts';
 import { listMembers } from '#lib/server/members.ts';
@@ -26,7 +28,11 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 				return { adding: true, deleted: null, done: null, item: null };
 			error(404, `No item ${params.id}`);
 		}
-		return doneItemView(s, done);
+		const accepted = await acceptances(locals.project!.id);
+		return {
+			...doneItemView(s, done),
+			accepted: accepted.find((a) => a.itemId === done.id) ?? null
+		};
 	}
 	// Across the tenant's repositories (PM36): what its Waiting: names, and who names it.
 	const ns = await neighbours(locals);
@@ -47,6 +53,13 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 					() => null
 				)
 			: null;
+	// Whether the accept setting covers it, or why it waits (PM68), from the item as saved on main.
+	const verdict =
+		it.status === 'built' && s.accept !== 'none'
+			? ((await verdicts(here.id, await loadProjectState(here.id, { pending: false })))[it.id] ??
+				null)
+			: null;
+	const accepted = await acceptances(here.id);
 	const drift = (await loadDrift(s, here.id))[it.id] ?? [];
 	const forChoices = [
 		...new Set([...assigneesInUse(s), ...logins.map((l) => `person.${l}`), commentFor])
@@ -76,6 +89,14 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		},
 		repoUrl: repoUrl(s),
 		main: s.main,
-		accept: s.accept
+		accept: s.accept,
+		verdict: verdict && { ...verdict, auto: s.acceptAuto },
+		accepted: it.status === 'done' ? (accepted.find((a) => a.itemId === it.id) ?? null) : null,
+		behind:
+			it.type === 'bug' && it.found === 'production'
+				? rulesBehind([it.id], () => it.body, accepted, new Date().toISOString()).filter(
+						(a) => a.itemId !== it.id
+					)
+				: []
 	};
 };

@@ -3,14 +3,17 @@
 import { EDIT_BRANCH } from '#lib/core/branchref.ts';
 import type { Op } from '#lib/core/splice.ts';
 import { parseConfig, type Config } from '#lib/core/config.ts';
-import { applyBatch, describeBatch, due as batchDue } from '#lib/core/batch.ts';
+import { describeAcceptance } from '#lib/core/accept.ts';
+import { applyBatch, describeBatch, due as batchDue, opItem, opName } from '#lib/core/batch.ts';
+import { statusChange, type EditableItem } from '#lib/core/edit-form.ts';
 import { batchPref, listPending, queue } from './batch.ts';
 import { db } from './db.ts';
 import { syncUntil } from './sync-runner.ts';
 import { userById, type SessionUser } from './users.ts';
 import type { ProjectRow } from './projects.ts';
 import { ReauthRequired, userClient } from './user-token.ts';
-import { failed } from './ops.ts';
+import { installationClient } from './github-app.ts';
+import { failed, missingSchema } from './ops.ts';
 import {
 	applyChange,
 	applyEdit,
@@ -86,7 +89,10 @@ export async function edit(
 	// Batch mode (PM25): the project allows it and this person chose it.
 	if (t.batchEdits && batching)
 		return { kind: 'queued', count: await queue(project.id, user.id, op, base, file) };
-	return perform(user, project, t, (gh) => applyEdit(gh, t, op, base), { op: op.op, item: itemId });
+	return perform(user, project, t, (gh) => applyEdit(gh, t, op, base), {
+		op: opName(op),
+		item: itemId
+	});
 }
 
 /**
@@ -131,17 +137,20 @@ interface LogEntry {
 	op: string;
 	item: string;
 	user?: string;
+	/** The acceptance rule that covered the item (PM68). */
+	rule?: string | null;
 }
 
+/** `user` is null when no person is acting (PM68's automatic acceptance): the App then writes. */
 async function perform(
-	user: SessionUser,
+	user: SessionUser | null,
 	project: ProjectRow,
 	t: WriteTarget,
 	run: (gh: ReturnType<typeof userClient>) => Promise<WriteResult>,
 	/** What to record: one edit, or (for a batch) the edits it applied, read after the write. */
 	log: LogEntry | (() => LogEntry[])
 ): Promise<WriteResult & { lagging?: boolean }> {
-	const gh = userClient(user.id);
+	const gh = user ? userClient(user.id) : installationClient(project.installationId);
 	const entries = () => {
 		const list = typeof log === 'function' ? log() : [log];
 		return list.length ? list : [{ op: 'batch', item: '' }];
@@ -149,7 +158,7 @@ async function perform(
 	const failed = async (error: string) => {
 		for (const l of entries())
 			await db()`insert into edit_log (project_id, user_id, item_id, op, error)
-				values (${project.id}, ${l.user ?? user.id}, ${l.item}, ${l.op}, ${error})`;
+				values (${project.id}, ${l.user ?? user?.id ?? null}, ${l.item}, ${l.op}, ${error})`;
 	};
 	let result: WriteResult;
 	try {
@@ -160,9 +169,17 @@ async function perform(
 	}
 
 	if (result.kind === 'merged' || result.kind === 'pending') {
-		for (const l of entries())
-			await db()`insert into edit_log (project_id, user_id, item_id, op, base_oid, commit_oid, pr_number)
-				values (${project.id}, ${l.user ?? user.id}, ${l.item}, ${l.op}, ${result.baseOid}, ${result.commit}, ${result.pr})`;
+		for (const l of entries()) {
+			const [row] = await db()<{ id: string }[]>`
+				insert into edit_log (project_id, user_id, item_id, op, base_oid, commit_oid, pr_number)
+				values (${project.id}, ${l.user ?? user?.id ?? null}, ${l.item}, ${l.op}, ${result.baseOid}, ${result.commit}, ${result.pr})
+				returning id`;
+			// Before migration 017 there is nowhere to say which rule, and the edit still counts.
+			if (l.rule)
+				await db()`update edit_log set rule = ${l.rule} where id = ${row.id}`.catch((e) => {
+					if (!missingSchema(e)) throw e;
+				});
+		}
 		if (result.kind === 'pending') {
 			// The PR stays open: describe every edit it holds.
 			const edits = await db()<{ op: string; item_id: string; login: string; at: Date }[]>`
@@ -173,7 +190,7 @@ async function perform(
 				body: prBody(
 					edits.map((e) => ({
 						message: logMessage(e.op, e.item_id),
-						by: e.login,
+						by: e.login ?? (e.op === 'accept' ? 'the accept setting' : null),
 						at: e.at.toISOString()
 					}))
 				)
@@ -301,8 +318,8 @@ export async function savePending(
 				() => {
 					const done = batch.filter((e) => applied.includes(e.id));
 					return (done.length ? done : batch).map((e) => ({
-						op: e.op.op,
-						item: itemOf(e.op),
+						op: opName(e.op),
+						item: opItem(e.op),
 						user: e.user
 					}));
 				}
@@ -327,7 +344,78 @@ export async function savePending(
 	return out;
 }
 
-const itemOf = (op: Op) => (op.op === 'add' ? op.item.id : op.id);
+/**
+ * Accepts built items (PM68): each file's as one commit, as the person, or as the App when `by` is
+ * null. An item that changed since `item` was read is left alone and counted as a conflict.
+ */
+export async function accept(
+	project: ProjectRow,
+	by: SessionUser | null,
+	picks: { item: EditableItem & { source: string; file: string | null }; rule: string | null }[]
+): Promise<SaveResult & { lagging: boolean; pending: boolean }> {
+	const out = {
+		saved: 0,
+		conflicts: 0,
+		detail: null as string | null,
+		lagging: false,
+		pending: false
+	};
+	for (const file of new Set(picks.map((p) => p.item.file))) {
+		const batch = picks
+			.filter((p) => p.item.file === file)
+			.map((p, id) => ({
+				id,
+				rule: p.rule,
+				base: p.item.source,
+				op: {
+					op: 'edit' as const,
+					id: p.item.id,
+					change: statusChange(p.item, 'done'),
+					accepted: true
+				}
+			}));
+		let applied: number[] = [];
+		let conflicts = 0;
+		const done = () => batch.filter((b) => applied.includes(b.id));
+		const t = await target(project, file);
+		const result = await perform(
+			by,
+			project,
+			t,
+			(gh) =>
+				applyChange(gh, t, {
+					apply: (text) => {
+						const r = applyBatch(text, batch);
+						applied = r.applied;
+						conflicts = r.conflicts.length;
+						return r.text;
+					},
+					describe: () =>
+						describeAcceptance(
+							done().map((b) => b.op.id),
+							!by
+						)
+				}),
+			() =>
+				(done().length ? done() : batch).map((b) => ({
+					op: 'accept',
+					item: b.op.id,
+					rule: b.rule
+				}))
+		);
+		if (result.kind === 'blocked' || result.kind === 'refused') {
+			out.detail = result.detail;
+			break;
+		}
+		out.conflicts += conflicts;
+		if (result.kind === 'merged' || result.kind === 'pending') {
+			out.saved += applied.length;
+			out.lagging ||= !!result.lagging;
+			out.pending ||= result.kind === 'pending';
+		}
+	}
+	return out;
+}
 
 /**
  * Saves the pending edits if a batch is due (a quiet minute since the last edit, or five since the
@@ -391,6 +479,7 @@ export async function justAdded(projectId: string, itemId: string): Promise<bool
 }
 
 export const edits = {
+	accept,
 	batching,
 	commentOnPrs,
 	edit,

@@ -92,6 +92,7 @@ export const ROUTES: Record<string, RouteAccess> = {
 	'/p/[repo]/docs/[...path]': { kind: 'project', action: 'view' },
 	'/p/[repo]/i/[id]': { kind: 'project', action: 'view' },
 	'/p/[repo]/i/[id]/edit': { kind: 'project', action: 'edit' },
+	'/p/[repo]/accept': { kind: 'project', action: 'edit' },
 	'/p/[repo]/new': { kind: 'project', action: 'edit' },
 	'/p/[repo]/edit-doc/[...path]': { kind: 'project', action: 'edit' },
 	'/p/[repo]/pending': { kind: 'project', action: 'edit' },
