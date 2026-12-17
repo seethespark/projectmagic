@@ -9,6 +9,7 @@
 	import { assigneeFilter, assigneeMatches } from '#lib/core/assignee.ts';
 	import { BACKLOG_SOURCE } from '#lib/core/status.ts';
 	import StatusPill from '#lib/components/StatusPill.svelte';
+	import FirstItem from './FirstItem.svelte';
 	import { ago } from '#lib/format.ts';
 	import { dragHandlers, setStatus, type MoveState } from '#lib/move.ts';
 
@@ -45,6 +46,8 @@
 			}))
 			.filter((l) => !filtered || l.cells.some((c) => c.length))
 	);
+	// No items: say what to do first, and keep the columns only for what has shipped (PM79).
+	const empty = $derived(page.data.project.hasBacklog && !page.data.project.counts.items);
 	const moves = $state<MoveState>({ busy: null, message: null });
 	// Dropping a card into another column sets its status (PM27). In progress and in review come
 	// from branches and pull requests, so they can't be set. Blocked and built ask what they wait on.
@@ -79,30 +82,34 @@
 
 <svelte:head><title>Board · {page.data.project.name}</title></svelte:head>
 
-<div class="tools">
-	<p class="muted small">
-		Columns come from the files and branches, so cards move when the work does. Lanes are the
-		backlog’s sections, in order.
-	</p>
-	<FilterBar active={[type, epic, assignee].filter(Boolean).length}>
-		{#if data.types.length}
-			<label
-				>Type
-				<select value={type} onchange={(e) => setFilter('type', e.currentTarget.value)}>
-					<option value="">all</option>
-					{#each data.types as t (t)}<option value={t}>{t}</option>{/each}
-				</select>
-			</label>
-		{/if}
-		<EpicFilter value={epic} epics={data.epics} onchange={(v) => setFilter('epic', v)} />
-		<AssigneeFilter
-			value={assignee}
-			assignees={data.assignees}
-			signedIn={!!page.data.user}
-			onchange={(v) => setFilter('for', v)}
-		/>
-	</FilterBar>
-</div>
+{#if empty}
+	<FirstItem />
+{:else}
+	<div class="tools">
+		<p class="muted small">
+			Columns come from the files and branches, so cards move when the work does. Lanes are the
+			backlog’s sections, in order.
+		</p>
+		<FilterBar active={[type, epic, assignee].filter(Boolean).length}>
+			{#if data.types.length}
+				<label
+					>Type
+					<select value={type} onchange={(e) => setFilter('type', e.currentTarget.value)}>
+						<option value="">all</option>
+						{#each data.types as t (t)}<option value={t}>{t}</option>{/each}
+					</select>
+				</label>
+			{/if}
+			<EpicFilter value={epic} epics={data.epics} onchange={(v) => setFilter('epic', v)} />
+			<AssigneeFilter
+				value={assignee}
+				assignees={data.assignees}
+				signedIn={!!page.data.user}
+				onchange={(v) => setFilter('for', v)}
+			/>
+		</FilterBar>
+	</div>
+{/if}
 
 {#if ask}
 	<form
@@ -122,97 +129,100 @@
 	</form>
 {/if}
 {#if moves.message}<p class="move-error" role="alert">{moves.message}</p>{/if}
-{#if page.data.project.canEdit}<p class="muted small">
+{#if page.data.project.canEdit && !empty}<p class="muted small">
 		Drag a card onto another in its column to put it before that one, or onto a lane’s empty space
 		to put it last in that section. Drag it into another column to set its status: todo, blocked,
 		built or done. In progress and in review come from branches and pull requests.
 	</p>{/if}
-<div
-	class="board"
-	style="--cols: {data.columns.length}"
-	role="list"
-	ondragstart={drag.ondragstart}
-	ondragover={drag.ondragover}
-	ondragend={drag.ondragend}
-	ondrop={(e) => drag.ondrop(e)}
->
-	<div class="colheads">
-		{#each data.columns as c, i (c)}
-			<div>
-				<StatusPill status={c} />
-				<span class="muted">{c === 'done' ? totals[i] + data.shipped.length : totals[i]}</span>
-			</div>
-		{/each}
-	</div>
-	{#each lanes as lane, ix (ix)}
-		<details open class="lane">
-			<summary
-				>{lane.title}
-				<span class="muted">{lane.cells.reduce((n, c) => n + c.length, 0)}</span></summary
-			>
-			<div class="cells">
-				{#each lane.cells as cell, i (i)}
-					<div
-						class="cell"
-						data-status={data.columns[i]}
-						data-to={lane.section === null ? undefined : `end:${lane.section}`}
-					>
-						{#each cell as it, j (j)}
-							<a
-								class="card"
-								class:busy={moves.busy === it.id}
-								href="{base}/i/{encodeURIComponent(it.id)}"
-								data-id={it.id}
-								draggable={page.data.project.canEdit}
-							>
-								<div class="top">
-									<span class="id">{it.id}</span>{#if it.star}<span class="star">★</span>{/if}
-									<span class="tags">
-										{#if it.pending}<span class="tag pending">pending</span>{/if}
-										{#if it.type === 'bug'}<span class="tag bug">bug</span>{/if}
-										{#if it.job}<span class="tag">{it.job}</span>{/if}
-										{#if it.assignee}<span class="tag mono" title="For">{it.assignee}</span>{/if}
-										{#if it.epic}<span class="tag mono" title="Epic">{it.epic}</span>{/if}
-										{#if it.size}<span class="tag mono">{it.size}</span>{/if}
-									</span>
-								</div>
-								<div class="title">{@html it.titleHtml}</div>
-								{#each it.drift as d, ix (ix)}
-									<div class="drift" title={d.text.replace(/`/g, '')}>{d.label}</div>
-								{/each}
-								{#if it.waitingHtml && (it.status === 'blocked' || it.status === 'built' || it.blocked)}
-									<div class="waiting {it.status}">{@html it.waitingHtml}</div>
-								{/if}
-								{#if it.source !== BACKLOG_SOURCE}<div class="source">{it.source}</div>{/if}
-							</a>
-						{/each}
-					</div>
-				{/each}
-			</div>
-		</details>
-	{/each}
-	{#if data.shipped.length}
-		<details open class="lane">
-			<summary>Shipped in the last 30 days <span class="muted">{data.shipped.length}</span></summary
-			>
-			<div class="cells">
-				{#each data.columns as c (c)}
-					<div class="cell">
-						{#if c === 'done'}
-							{#each data.shipped as d, ix (ix)}
-								<a class="card" href="{base}/done#{d.id}">
-									<div class="top"><span class="id">{d.id}</span></div>
-									<div class="title">{d.title}</div>
-									<div class="source">{ago(d.at)}</div>
+{#if !empty || data.shipped.length}
+	<div
+		class="board"
+		style="--cols: {data.columns.length}"
+		role="list"
+		ondragstart={drag.ondragstart}
+		ondragover={drag.ondragover}
+		ondragend={drag.ondragend}
+		ondrop={(e) => drag.ondrop(e)}
+	>
+		<div class="colheads">
+			{#each data.columns as c, i (c)}
+				<div>
+					<StatusPill status={c} />
+					<span class="muted">{c === 'done' ? totals[i] + data.shipped.length : totals[i]}</span>
+				</div>
+			{/each}
+		</div>
+		{#each lanes as lane, ix (ix)}
+			<details open class="lane">
+				<summary
+					>{lane.title}
+					<span class="muted">{lane.cells.reduce((n, c) => n + c.length, 0)}</span></summary
+				>
+				<div class="cells">
+					{#each lane.cells as cell, i (i)}
+						<div
+							class="cell"
+							data-status={data.columns[i]}
+							data-to={lane.section === null ? undefined : `end:${lane.section}`}
+						>
+							{#each cell as it, j (j)}
+								<a
+									class="card"
+									class:busy={moves.busy === it.id}
+									href="{base}/i/{encodeURIComponent(it.id)}"
+									data-id={it.id}
+									draggable={page.data.project.canEdit}
+								>
+									<div class="top">
+										<span class="id">{it.id}</span>{#if it.star}<span class="star">★</span>{/if}
+										<span class="tags">
+											{#if it.pending}<span class="tag pending">pending</span>{/if}
+											{#if it.type === 'bug'}<span class="tag bug">bug</span>{/if}
+											{#if it.job}<span class="tag">{it.job}</span>{/if}
+											{#if it.assignee}<span class="tag mono" title="For">{it.assignee}</span>{/if}
+											{#if it.epic}<span class="tag mono" title="Epic">{it.epic}</span>{/if}
+											{#if it.size}<span class="tag mono">{it.size}</span>{/if}
+										</span>
+									</div>
+									<div class="title">{@html it.titleHtml}</div>
+									{#each it.drift as d, ix (ix)}
+										<div class="drift" title={d.text.replace(/`/g, '')}>{d.label}</div>
+									{/each}
+									{#if it.waitingHtml && (it.status === 'blocked' || it.status === 'built' || it.blocked)}
+										<div class="waiting {it.status}">{@html it.waitingHtml}</div>
+									{/if}
+									{#if it.source !== BACKLOG_SOURCE}<div class="source">{it.source}</div>{/if}
 								</a>
 							{/each}
-						{/if}
-					</div>
-				{/each}
-			</div>
-		</details>
-	{/if}
-</div>
+						</div>
+					{/each}
+				</div>
+			</details>
+		{/each}
+		{#if data.shipped.length}
+			<details open class="lane">
+				<summary
+					>Shipped in the last 30 days <span class="muted">{data.shipped.length}</span></summary
+				>
+				<div class="cells">
+					{#each data.columns as c (c)}
+						<div class="cell">
+							{#if c === 'done'}
+								{#each data.shipped as d, ix (ix)}
+									<a class="card" href="{base}/done#{d.id}">
+										<div class="top"><span class="id">{d.id}</span></div>
+										<div class="title">{d.title}</div>
+										<div class="source">{ago(d.at)}</div>
+									</a>
+								{/each}
+							{/if}
+						</div>
+					{/each}
+				</div>
+			</details>
+		{/if}
+	</div>
+{/if}
 
 <style>
 	.tools {

@@ -72,6 +72,18 @@ const HOW_TO = `Items are \`###\` headings that start with a unique id, with a m
 Status is \`todo\`, \`in progress\`, \`blocked\`, \`in review\`, \`built\` or \`done\`. Add items here, or
 with **Add** in Project Magic. The conventions are in Project Magic's \`specs/conventions.md\`.`;
 
+/** Whether a backlog's preamble is only the text it started with, which is for agents and people
+ * reading the file, and says nothing about the project (PM79). */
+export const isStarterPreamble = (preamble: string): boolean =>
+	preamble.includes(HOW_TO.slice(0, HOW_TO.indexOf('\n')));
+
+/** What to give a coding agent to fill an empty backlog (PM79). */
+export const firstItemPrompt = (): string =>
+	'Read this repository and find the work that is still to do, from its notes, TODO comments and ' +
+	"open issues, and anything already in the project's backlog file. Write it up as items in that " +
+	'file, the most important first, and open a pull request. The format is described in ' +
+	`${DOCS}/specs/conventions.md`;
+
 export function backlogTemplate(prefix: string): string {
 	return `# Backlog\n\n${HOW_TO.replaceAll('{{PREFIX}}', prefix)}\n`;
 }

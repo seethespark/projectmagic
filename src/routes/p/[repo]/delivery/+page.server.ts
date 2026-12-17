@@ -17,6 +17,17 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const titleOf = new Map(s.items.map((i) => [i.id, i.titleText]));
 	return {
 		...d,
+		// Every figure is empty, so the page says what will fill it in (PM79).
+		nothing:
+			!d.realDeploys &&
+			!d.leadTimes.length &&
+			!d.restores.length &&
+			!d.failure.count &&
+			!d.throughput.some((p) => p.value) &&
+			!d.itemsTimed &&
+			!d.founder.length &&
+			!d.health.runs &&
+			!d.health.unstarted,
 		// Kept to the figures' evidence: the lists that back them.
 		leadTimes: d.leadTimes
 			.slice(-15)
