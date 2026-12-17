@@ -88,7 +88,7 @@ add form on a desktop. Still to look at, adding what is found to this epic:
 **Walked on 2026-12-17**, at 1280px and 390px, on a throwaway database with a stand-in for GitHub: sign-in,
 waiting for approval, connecting, the starter pull request, the first sync and a first item, then every
 page of a new, an empty and a busy project. Every step works. **Found**, most important to a new person
-first: PM79, BUG11, PM80, BUG9, BUG10, BUG12 and PM81. BUG1, BUG2 and BUG5 are still there.
+first: PM79, BUG11, BUG9, BUG10, BUG12 and PM81, and PM80 before launch. BUG1, BUG2 and BUG5 are still there.
 
 Not looked at: an answer from Ask, as no model was connected; joining by invitation; a real GitHub.
 
@@ -109,16 +109,42 @@ end: a closed "Preamble" and "Drag a row onto another", with no rows. Other empt
 **Done when:** a project fresh from the starter pull request has one clear next step on the Overview, List
 and Board, and no empty chart.
 
-### PM80 Tell people when a team asks for approval, and when it gets it
-**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+### PM80 Open sign-up before launch
+**Status:** todo · **Size:** S · **Type:** chore · **Epic:** EP3 · **For:** person.nickwhiteley
 
-Found by PM78. While sign-up needs approval, a new team waits and nobody is told: the request shows only on
-`/admin/tenants`, and the person has to come back and look. Most won't. Project Magic holds no email
-addresses.
+**Decided by Nick on 2026-12-17:** new teams won't need approval at launch, so there will be no
+approvals to tell people about. Reaching people for other reasons is PM82.
 
-To decide with Nick: the request can go to the Slack channel that PM55's alerts use. For the answer, either
-ask for an email address when the team is created (the privacy policy then changes), or say on the waiting
-page how long approval usually takes and link to the demo meanwhile.
+No code is needed: on `/admin/settings`, set Sign-up to `open`. The home, sign-in and welcome pages then change
+their wording by themselves. When it is switched:
+
+- **Approve the teams already waiting**, on `/admin/tenants`: the setting only affects new ones.
+- **Check the default tier's limits** on `/admin/tiers`, since anyone can then make a team. The home page
+  promises 3 members and 3 projects, and a fresh database has no limit on either.
+
+### PM82 Ask for an email address, and offer Slack, at sign-up
+**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+
+Raised by Nick on 2026-12-17, to consider: Project Magic can't reach anyone outside its own pages. A GitHub
+sign-in gives no email address, and a team's Slack digest is set up by hand in its settings. Anyone who
+signs up before this is built can only be asked when they next come back, so it belongs before launch.
+
+**What it would be for:** something is built or blocked and waits on you; your GitHub sign-in has expired and
+your edits are held; a project has stopped syncing; you are invited to a team. Not marketing.
+
+Proposed, to settle with Nick:
+
+- **Email, for each person, on the Welcome page.** Optional, saying what it is for, and changeable in
+  *Settings*. Ask for it rather than add GitHub's *Email addresses* permission, which makes everyone
+  authorise the App again. People who join a team by invitation or GitHub access skip Welcome, so ask
+  them on their first visit.
+- **Slack, for the team, once GitHub is connected**, when there is something to send. Today that means making
+  a Slack app and pasting a webhook, which is too much for sign-up. PM43's *Add to Slack* makes it a click,
+  so until then only link to the setting.
+- **Confirm an address before sending to it**, which needs PM44's email sender. PM44 then uses these
+  addresses.
+- **The privacy policy changes**, and deleting an account deletes its address. An address is never written
+  to a repository.
 
 ### PM81 Plain words on the pages a new person meets
 **Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
