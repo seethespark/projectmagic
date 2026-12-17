@@ -74,5 +74,13 @@ export const variables = defineEnvVars({
 		schema: optional,
 		description: 'Set by Vercel: production, preview or development'
 	},
+	POSTMARK_SERVER_TOKEN: {
+		schema: optional,
+		description: 'Sends email (PM44) through Postmark; unset turns email off'
+	},
+	EMAIL_FROM: {
+		schema: optional,
+		description: 'The sender, if not notifications@projectmagic.work; verified in Postmark'
+	},
 	CRON_SECRET: { schema: optional, description: 'Set by Vercel for the daily cron' }
 });

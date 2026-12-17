@@ -10,6 +10,7 @@ import { reconcileAll } from './billing.ts';
 import { purgeDeletedTenants } from './platform.ts';
 import { syncAll } from './sync-runner.ts';
 import { sendDigests } from './digest.ts';
+import { sendEmailDigests } from './email-digest.ts';
 import { checkAlerts } from './alerts.ts';
 import { log, missingSchema, purgeOpsRecords, version } from './ops.ts';
 
@@ -111,6 +112,8 @@ export async function runCron(trigger: 'cron' | 'admin' = 'cron'): Promise<CronR
 		// A tenant's failing digest is shown to it and to admins on its own (PM54).
 		return { counts: await sendDigests() };
 	});
+	// The same to each person who asked for it by email (PM44).
+	await step('email digest', async () => ({ counts: await sendEmailDigests() }));
 	// Last, so the alerts see this run (PM55).
 	await step('alerts', async () => ({ counts: await checkAlerts({ daily: trigger === 'cron' }) }));
 
