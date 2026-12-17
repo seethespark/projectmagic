@@ -818,10 +818,10 @@ teal, done green. Light and dark follow `prefers-color-scheme`.
 
 ### The home page (`/`, signed out)
 
-A short page for a first-time visitor (PM12, PM58, PM75): who it is for, the product itself, and how to
-start. Its pictures are screenshots of the demo, which each one opens; `make screenshots` retakes them
-(`scripts/screenshots.ts`, light and dark, desktop and phone) and should be run after a change to how a
-project looks. The text is in Appendix F.
+A short page for a first-time visitor (PM12, PM58, PM75): why the backlog belongs with the code, what
+Project Magic adds, and how to start. Its picture is a screenshot of the demo, which it opens;
+`make screenshots` retakes it (`scripts/screenshots.ts`, light and dark, desktop and phone) and should be
+run after a change to how a project looks. The text is in Appendix F.
 
 ### The demo (`/demo`, anyone)
 
@@ -2727,23 +2727,25 @@ Newsreader optical sizes 6–72 at 400/500 and italic 400.
 ## Appendix F. The home page's text (§9)
 
 `src/lib/components/Landing.svelte` holds the text; this is its argument, shortened for PM75 on
-2026-12-17. It follows one item, the demo's AW12, from the file to its branch to the board, rather than
-describing each feature.
+2026-12-17. Its subject is why the backlog belongs beside the code; what a tracker does is taken as known.
 
 - **Header:** brand; *Demo* (`/demo`), *Self-host* (`#self-host`) and *Sign in* (`/signin`).
-- **Hero:** "One version of the truth, for software products", then who it is for: people with AI agents
-  building their software and more going on than they can follow. The first button follows the sign-up
-  mode (§17, tenants §8.1): *Start with GitHub* (open), *Request access with GitHub* (approval), *Sign in
-  with GitHub* (closed), each with a line under it; the second is *See a demo project*. Beside it, the
-  demo's overview card.
-- **The backlog is a file in your repository** (`#how`): an item's markdown, and a link to the demo's
-  whole file.
-- **Every branch is read, not only main**: the item's page, with its branch's changes (§7.2 rule 3).
-- **The board moves when the work does**: status is derived, and an edit is a commit as you.
+- **Hero:** "One version of the truth, for software products", then the claim: the backlog belongs in the
+  repository, with the code. The first button follows the sign-up mode (§17, tenants §8.1): *Start with
+  GitHub* (open), *Request access with GitHub* (approval), *Sign in with GitHub* (closed), each with a line
+  under it; the second is *See a demo project*. Beside it, the demo's
+  overview card.
+- **A separate tracker is a second copy of the truth** (`#why`): the claim beside one commit of the demo's
+  AW12 that changes the code and `backlog.md` together; five moments (an agent starts, decides, is
+  reviewed, merges, a release breaks), each in a tracker and in the repository; why an MCP link to the
+  tracker doesn't solve it; then the founder's words.
+- **Project Magic is how you read it all** (`#how`): the truth is now spread over branches and
+  repositories, and Project Magic reads it; edits are commits as you; nothing is locked in. With a link
+  to the demo's `backlog.md`.
 - **Getting started** (`#start`): connect GitHub, the set-up pull request that merges itself (§7.3a),
   let the agents work.
 - **What it reads, writes and keeps** (`#trust`): reads, writes, keeps, AI and its opt-outs. Where main
   needs a review, an edit waits in its pull request; there is nothing to recommend until PM71.
 - **Pricing**, and **Or run your own copy** (`#self-host`).
 
-The founder's note and the section for the people who run it for a team are on `/about`.
+The section for the people who run it for a team is on `/about`.

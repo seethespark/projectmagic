@@ -3,24 +3,8 @@
 		"width": 560,
 		"height": 730
 	},
-	"item": {
-		"width": 1138,
-		"height": 633
-	},
-	"board": {
-		"width": 1138,
-		"height": 415
-	},
 	"overview-phone": {
 		"width": 438,
 		"height": 405
-	},
-	"item-phone": {
-		"width": 438,
-		"height": 618
-	},
-	"board-phone": {
-		"width": 438,
-		"height": 415
 	}
 }

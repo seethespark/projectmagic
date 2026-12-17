@@ -5,6 +5,59 @@
 	import Shot from './Shot.svelte';
 
 	let { signup }: { signup: SignupMode } = $props();
+
+	// The demo's AW12, as its branch changes it (src/lib/server/demo), with the code beside it.
+	type Line = ['add' | 'del' | 'same', string];
+	const COMMIT: { file: string; lines: Line[] }[] = [
+		{
+			file: 'src/invoices/number.ts',
+			lines: [
+				['add', '// One sequence, no gaps: see AW12.'],
+				['add', 'export const nextNumber = (tx) =>'],
+				['add', '  tx`update invoice_counter set n = n + 1 returning n`;']
+			]
+		},
+		{
+			file: 'backlog.md',
+			lines: [
+				['same', '### AW12 ★ Invoices as PDF — MONEY'],
+				['del', '**Status:** todo · **Size:** M'],
+				['add', '**Status:** in progress · **Size:** M'],
+				['same', ''],
+				[
+					'add',
+					'**Decided:** one sequence for the whole shop, with no gaps, because the tax office asks about gaps.'
+				]
+			]
+		}
+	];
+	const MOMENTS = [
+		{
+			when: 'An agent starts work',
+			tracker: 'It calls another system to find out what to do, and hopes the connection is up.',
+			repo: 'The backlog is in its checkout, beside the code it is about to change.'
+		},
+		{
+			when: 'It makes a decision',
+			tracker: 'The reason stays in a chat, unless someone copies it to the ticket.',
+			repo: 'The reason is written in the item, in the commit that acts on it.'
+		},
+		{
+			when: 'You review the work',
+			tracker: 'The code is in one place, and what it was meant to do is in another.',
+			repo: 'One pull request shows both, and you approve both.'
+		},
+		{
+			when: 'It merges',
+			tracker: 'Someone remembers to move the ticket.',
+			repo: 'The backlog merges with it.'
+		},
+		{
+			when: 'A release breaks',
+			tracker: 'The ticket shows today’s text, whatever it said at the time.',
+			repo: 'Check out the tag, and you have the code and the backlog as they stood.'
+		}
+	];
 	const cta = $derived(
 		signup === 'open'
 			? {
@@ -24,10 +77,10 @@
 </script>
 
 <svelte:head>
-	<title>Project Magic: follow the software your AI agents are building</title>
+	<title>Project Magic: your backlog, in the repository with your code</title>
 	<meta
 		name="description"
-		content="For people whose software is built by AI agents. The backlog and the plan live in each repository, beside the code. Project Magic reads every branch and shows what is in progress, what has stalled and what is waiting on you."
+		content="Keep the backlog in the repository, so agents and people change it in the same commits as the code. Project Magic reads every branch across your repositories and shows what is being built, what has stalled and what needs you."
 	/>
 </svelte:head>
 
@@ -36,10 +89,9 @@
 		<div>
 			<h1>One version of the truth, for software products</h1>
 			<p class="lede">
-				For people with AI agents building their software, and more going on than they can follow.
-				Agents keep the backlog and the plan in each repository, beside the code. Project Magic
-				reads every branch and shows what is in progress, what has stalled and what is waiting on
-				you.
+				Your backlog belongs in the repository, with the code it describes. Agents and people read
+				the same files and change them in the same commits, so there is no ticket in another system
+				to fall behind.
 			</p>
 			<p class="ctas">
 				<a class="button primary" href="/signin">{cta.label}</a>
@@ -55,55 +107,97 @@
 		/>
 	</section>
 
-	<section class="story" id="how">
-		<div class="text">
-			<h2>The backlog is a file in your repository</h2>
-			<p>
-				An item is a few lines of markdown. Agents read it in their checkout and change it in the
-				same commit as the code, so there is no ticket to update afterwards. It has a history, a
-				diff and an author, as the code does.
-			</p>
-			<p><a href="/demo/github/blob/main/backlog.md">Read the demo’s whole backlog file</a></p>
+	<section class="why" id="why">
+		<h2>A separate tracker is a second copy of the truth</h2>
+		<div class="pair">
+			<div>
+				<p>
+					Someone has to keep it in step with the code. That was bearable when a ticket took a week.
+					An agent can finish several changes in an hour, and the tracker is soon describing a
+					product that no longer exists.
+				</p>
+				<p>
+					In the repository there is nothing to keep in step. The backlog changes in the commit that
+					changes the code.
+				</p>
+			</div>
+			<figure class="commit">
+				<div class="diff">
+					<p class="message">Number invoices in sequence</p>
+					{#each COMMIT as f (f.file)}
+						<p class="file">{f.file}</p>
+						<pre><code
+								>{#each f.lines as [kind, text], n (n)}<span class={kind}
+										>{kind === 'add' ? '+ ' : kind === 'del' ? '- ' : '  '}{text}
+</span>{/each}</code
+							></pre>
+					{/each}
+				</div>
+				<figcaption>
+					One commit: the work, the decision behind it, and where the item has got to.
+				</figcaption>
+			</figure>
 		</div>
-		<pre><code
-				>### AW12 ★ Invoices as PDF — MONEY
-**Status:** todo · **Size:** M · **For:** agent.claude
-
-Business customers ask support for an invoice about ten times a week. Give each order a numbered PDF on its page, and attach it to the receipt.</code
-			></pre>
+		<table>
+			<thead>
+				<tr><td></td><th scope="col">In a tracker</th><th scope="col">In the repository</th></tr>
+			</thead>
+			<tbody>
+				{#each MOMENTS as m (m.when)}
+					<tr>
+						<th scope="row">{m.when}</th>
+						<td data-label="In a tracker">{m.tracker}</td>
+						<td data-label="In the repository">{m.repo}</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+		<div class="mcp">
+			<h3>Doesn’t an MCP link to the tracker solve this?</h3>
+			<p>
+				It lets an agent reach the second copy, while the connection holds. Connections drop and
+				sign-ins expire, and then the agent carries on without the backlog, or finishes the work and
+				never updates the ticket. A file in the checkout is always there.
+			</p>
+			<p>
+				Even when it works, a ticket has one status for everyone, while five agents are on five
+				branches. Updating it is a separate step that isn’t reviewed, merged or reverted with the
+				code.
+			</p>
+		</div>
+		<figure class="quote">
+			<blockquote>
+				<p>
+					I found that legacy backlog management tools just couldn’t keep up with the pace of change
+					from the AI agents working. I started managing task ordering and design detail inside the
+					repo more and more.
+				</p>
+			</blockquote>
+			<figcaption>Nick Whiteley, founder</figcaption>
+		</figure>
 	</section>
 
-	<section class="story wide">
-		<div class="text">
-			<h2>Every branch is read, not only main</h2>
+	<section class="reads" id="how">
+		<h2>Project Magic is how you read it all</h2>
+		<div>
 			<p>
-				Here main still says that item is todo. The agent’s branch says it has started, and records
-				a decision. Project Magic shows you both before anything is merged.
+				Five agents on five branches means five versions of the backlog, each ahead of main in its
+				own way. Add a few repositories and nobody can hold it in their head.
 			</p>
-		</div>
-		<Shot
-			name="item"
-			framed
-			href="/demo/acme/i/AW12"
-			alt="The item Invoices as PDF, in progress because a branch shows work under way, with the lines its branch has changed in the backlog."
-		/>
-	</section>
-
-	<section class="story wide">
-		<div class="text">
-			<h2>The board moves when the work does</h2>
 			<p>
-				A status comes from the files, the branches and the pull requests, so it stays right without
-				anyone tidying it. When you do drag a card or edit an item, the change is saved to the
-				repository as a commit by you.
+				Project Magic reads them all and gives you one picture: what is being built, what has
+				stalled, and what needs a decision from you.
 			</p>
+			<p>
+				Whatever you change here, such as a priority, an answer or an acceptance, is committed to
+				the repository as you. The agents find it where they already look.
+			</p>
+			<p>
+				Nothing is locked in. Stop using Project Magic, and your backlog is still in your
+				repository.
+			</p>
+			<p><a href="/demo/github/blob/main/backlog.md">Read the demo’s backlog file</a></p>
 		</div>
-		<Shot
-			name="board"
-			framed
-			href="/demo/acme/board"
-			alt="The board, with a card in progress, one stalled for four days, one blocked on an accountant’s answer, one in review and two built and waiting for a check."
-		/>
 	</section>
 
 	<section class="steps" id="start">
@@ -223,34 +317,123 @@ Business customers ask support for an invoice about ten times a week. Give each 
 		line-height: 1.2;
 		margin-bottom: 0.7rem;
 	}
-	.story p,
+	.pair > div p,
+	.why .mcp p,
+	.reads p,
 	.steps p,
 	.trust dd,
 	.last p {
 		font: 17px/1.65 var(--serif);
 		color: var(--text-2);
 	}
-	.story {
-		padding: 0 0 4.5rem;
+	figure {
+		margin: 0;
 	}
-	.story:not(.wide) {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-		gap: 3.5rem;
-		align-items: center;
+	figcaption {
+		font-size: 14px;
+		color: var(--text-3);
+		margin-top: 0.8rem;
 	}
-	.wide .text {
-		max-width: 42rem;
-		margin-bottom: 1.5rem;
+	.diff {
+		border: 1px solid var(--line-strong);
+		border-radius: 12px;
+		background: var(--surface);
+		overflow: hidden;
+	}
+	.message {
+		font: 18px/1.3 var(--serif);
+		margin: 0;
+		padding: 0.9rem 1.1rem;
+	}
+	.file {
+		font: 12.5px var(--mono);
+		color: var(--text-2);
+		background: var(--surface-2);
+		margin: 0;
+		padding: 0.5rem 1.1rem;
 	}
 	pre {
 		margin: 0;
-		background: var(--surface-2);
-		border-radius: var(--radius);
-		padding: 1.2rem 1.4rem;
-		font: 13px/1.7 var(--mono);
+		padding: 0.7rem 0;
+		font: 12.5px/1.7 var(--mono);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
+	}
+	pre span {
+		display: block;
+		padding: 0 1.1rem 0 calc(1.1rem + 2ch);
+		text-indent: -2ch;
+	}
+	pre .add {
+		background: var(--add-bg);
+	}
+	pre .del {
+		background: var(--del-bg);
+	}
+	.why,
+	.reads {
+		border-top: 1px solid var(--line);
+		padding: 3.5rem 0;
+	}
+	.pair {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+		gap: 3.5rem;
+		align-items: start;
+		margin-bottom: 2.5rem;
+	}
+	.pair p:first-child {
+		margin-top: 0;
+	}
+	.mcp {
+		max-width: 44rem;
+		margin-top: 2.5rem;
+	}
+	.mcp h3 {
+		font-size: 22px;
+		margin-bottom: 0.5rem;
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		table-layout: fixed;
+	}
+	th,
+	td {
+		text-align: left;
+		vertical-align: top;
+		padding: 0.85rem 1.5rem 0.85rem 0;
+		border-bottom: 1px solid var(--line);
+		font: 16px/1.5 var(--serif);
+	}
+	thead th {
+		font: 600 14px var(--sans);
+	}
+	tbody th {
+		font-size: 18px;
+	}
+	tbody td:nth-child(2) {
+		color: var(--text-3);
+	}
+	.quote {
+		max-width: 44rem;
+		margin-top: 2.5rem;
+	}
+	blockquote {
+		margin: 0;
+	}
+	blockquote p {
+		font: italic 20px/1.55 var(--serif);
+		margin: 0;
+	}
+	.reads {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+		gap: 3.5rem;
+		align-items: start;
+	}
+	.reads p:first-child {
+		margin-top: 0;
 	}
 	.steps,
 	.trust,
@@ -297,7 +480,8 @@ Business customers ask support for an invoice about ten times a week. Give each 
 	}
 	@media (max-width: 900px) {
 		.hero,
-		.story:not(.wide),
+		.pair,
+		.reads,
 		.steps ol,
 		.last {
 			grid-template-columns: minmax(0, 1fr);
@@ -313,8 +497,34 @@ Business customers ask support for an invoice about ten times a week. Give each 
 		h2 {
 			font-size: 26px;
 		}
-		.story {
-			padding-bottom: 3rem;
+		.why,
+		.reads {
+			padding: 2.5rem 0;
+		}
+		/* Each moment becomes a short list: its name, then both ways under their own label. */
+		thead {
+			display: none;
+		}
+		table,
+		tbody,
+		tr,
+		th,
+		td {
+			display: block;
+		}
+		tr {
+			border-bottom: 1px solid var(--line);
+			padding: 1rem 0;
+		}
+		th,
+		td {
+			border: 0;
+			padding: 0.3rem 0 0;
+		}
+		td::before {
+			content: attr(data-label);
+			display: block;
+			font: 600 13px var(--sans);
 		}
 		.trust dl {
 			grid-template-columns: minmax(0, 1fr);
