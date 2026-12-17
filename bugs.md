@@ -59,13 +59,18 @@ Not covered: *Accept* on the Overview is still a plain post, and saving an item 
 it finishes still takes you to the saved item. There is no warning on leaving a half-written item.
 
 ### BUG5 A project address that doesn't exist shows a plain "404 Not found"
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent.claude.opus
 
 `/p/<a name that isn't a project>` shows SvelteKit's bare fallback page, with no way back, instead of
 `src/routes/+error.svelte`. The access check in `src/hooks.server.ts` throws the 404 in the `handle`
 hook, before any page loads; its 403s probably do the same. Show the designed page for both, without
 weakening the check: it must still run before any project's data is read, and a project that exists but
 isn't yours must look the same as one that doesn't. At the least, add a styled `src/error.html`.
+
+**Fixed:** both show the app's own page, with the menus, and a 403 says why: your role on the project or in
+the team, or a team that isn't active yet. The check runs where it did. Checked in a production build as a
+plain member: a project that exists but isn't yours gives the same page and headers as one that doesn't.
+`src/error.html` is styled too, for when the database is down.
 
 ### BUG6 A stray scrollbar at the end of the project tabs
 **Status:** todo · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent.mistral

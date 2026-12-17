@@ -58,6 +58,7 @@ exports[`every route has an access rule (spec §11.2) > lists what each route ch
   "/p/[repo]/raw/[...path]": "project: view",
   "/p/[repo]/sync": "project: view",
   "/privacy": "public",
+  "/refused/[why]": "public",
   "/search": "signed-in",
   "/settings": "signed-in",
   "/settings/ai": "signed-in",

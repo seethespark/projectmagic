@@ -1508,7 +1508,11 @@ from the person's GitHub permission on the repository by default, or set by admi
   the person's tenants and current tenant, or a platform admin's open support session in its place;
   in the background, refreshes GitHub-derived roles when due (§17.5) and records `last_seen_at` at most
   every ten minutes. A route needing a signed-in user redirects (303) to `/signin?next=<path>` (the
-  path without its query). A tenant or platform action that `can()` refuses is a 403 ("Not allowed").
+  path without its query). A tenant or platform action that `can()` refuses is a 403.
+  A refused page being opened is answered with `/refused/<why>`, a page that always fails with that
+  status, so it shows the app's error page and reads nothing about what was asked for; forms, data and
+  endpoints get the plain error (BUG5). When nothing can be drawn, as with the database down, it is
+  `src/error.html`.
   A project route resolves `{repo}` in the current tenant (§17.4). A URL that matches no route is
   SvelteKit's 404.
 - **A project the user can't see is a 404**, not a 403, and is absent from the overview and

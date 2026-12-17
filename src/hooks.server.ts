@@ -4,6 +4,7 @@
 import { SESSION_SECRET } from '$app/env/private';
 import { can } from '#lib/core/access.ts';
 import { projectByRepo, tenantsWithRepo } from '#lib/server/projects.ts';
+import { refuse } from '#lib/server/refused.ts';
 import { ROUTES } from '#lib/server/routes.ts';
 import { clearSession, readSession, SESSION_COOKIE } from '#lib/server/session.ts';
 import {
@@ -89,11 +90,14 @@ export const handle: Handle = async ({ event, resolve }) => {
 			break;
 		case 'platform':
 			if (!user) signIn();
-			if (!can(user, access.action, ctx())) error(403, 'Not allowed');
+			if (!can(user, access.action, ctx())) return refuse(event, 'platform');
 			break;
 		case 'tenant':
 			if (!user) signIn();
-			if (!can(user, access.action, ctx())) error(403, 'Not allowed');
+			if (!can(user, access.action, ctx())) {
+				const t = event.locals.tenant;
+				return refuse(event, t && t.status !== 'active' ? 'team-not-active' : 'team');
+			}
 			break;
 		case 'project': {
 			if (!user) signIn();
@@ -113,8 +117,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 			}
 			// A project the user can't see, or that is another tenant's, doesn't exist for them:
 			// 404, not 403.
-			if (!project || !can(user, 'view', accessCtx(event.locals, project))) error(404, 'Not found');
-			if (!can(user, access.action, accessCtx(event.locals, project))) error(403, 'Not allowed');
+			if (!project || !can(user, 'view', accessCtx(event.locals, project)))
+				return refuse(event, 'not-found');
+			if (!can(user, access.action, accessCtx(event.locals, project)))
+				return refuse(event, 'project');
 			event.locals.project = project;
 			break;
 		}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>%sveltekit.status% · Project Magic</title>
+		<style>
+			/* For when the app itself can't draw a page (BUG5), so it loads nothing. Colours from app.css. */
+			:root {
+				color-scheme: light dark;
+				--bg: #fff8f5;
+				--text: #1f1b17;
+				--text-2: #4d4540;
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--bg: #16130f;
+					--text: #eee6df;
+					--text-2: #c6bbb3;
+				}
+			}
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--text);
+				font:
+					15px/1.5 Inter,
+					system-ui,
+					sans-serif;
+			}
+			main {
+				max-width: 36rem;
+				margin: 4rem auto;
+				padding: 0 1rem;
+			}
+			h1 {
+				font:
+					400 32px/1.2 Newsreader,
+					Georgia,
+					serif;
+				margin: 0.25rem 0 1rem;
+			}
+			.status {
+				margin: 0;
+				color: var(--text-2);
+			}
+			.button {
+				display: inline-block;
+				margin-top: 1rem;
+				padding: 0.45rem 0.8rem;
+				border-radius: 6px;
+				background: var(--text);
+				color: var(--bg);
+				text-decoration: none;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<p class="status">%sveltekit.status%</p>
+			<h1>Project Magic couldn’t show this page</h1>
+			<p>%sveltekit.error.message%</p>
+			<a class="button" href="/">Go to the overview</a>
+		</main>
+	</body>
+</html>
