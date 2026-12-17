@@ -43,6 +43,7 @@
 			</p>
 			<p class="ctas">
 				<a class="button primary" href="/signin">{cta.label}</a>
+				<a class="button" href="/demo">See a demo project</a>
 			</p>
 			<p class="note muted">{cta.note}</p>
 		</div>

@@ -1,18 +1,26 @@
 <script lang="ts">
-	// The frame of the public pages (home, About, Privacy): brand, sign-in and the footer's links.
+	// The frame of the public pages (home, demo, About, Privacy): brand, sign-in and the footer's links.
 	// Signed in, the app's own header is already there, so only the footer is added.
 	import { page } from '$app/state';
 	import { CONTACT } from '#lib/site.ts';
 	import type { Snippet } from 'svelte';
 
-	let { children }: { children: Snippet } = $props();
+	let {
+		children,
+		wide = false
+	}: {
+		children: Snippet;
+		/** For the demo, whose Board has six columns. */
+		wide?: boolean;
+	} = $props();
 </script>
 
-<div class="page">
+<div class="page" class:wide>
 	{#if !page.data.user}
 		<header>
 			<a class="brand" href="/"><span class="mark">M</span><span>Project Magic</span></a>
 			<nav>
+				<a href="/demo">Demo</a>
 				<a href="/#self-host">Self-host</a>
 				<a class="button" href="/signin">Sign in</a>
 			</nav>
@@ -36,6 +44,9 @@
 		max-width: 72rem;
 		margin: 0 auto;
 		padding: 0 1.5rem 3rem;
+	}
+	.page.wide {
+		max-width: 92rem;
 	}
 	header {
 		display: flex;

@@ -244,6 +244,10 @@ export interface PlanTaskView extends Task {
 export interface ProjectState {
 	owner: string;
 	repo: string;
+	/** Set for the demo only (PM74): where its pages are, instead of `/p/{repo}`, and what stands
+	 * in for its repository on GitHub. */
+	base?: string;
+	repoUrl?: string;
 	name: string;
 	main: string;
 	lastSyncAt: string | null;
