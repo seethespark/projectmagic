@@ -630,7 +630,8 @@ set up. `scripts/sync.ts` (§12) never sets up repositories.
   `user_email.digest_sent_on` before today. It has the same content, across every team they are in, for the
   projects `can()` lets them view at that moment, up to 20 items a project. Each is claimed before it is
   sent and given back if it fails; a run stops after 60 s, or after three failures in a row that aren't
-  an address's fault, and whoever is left is first the next day. It answers `{ok: true, result:
+  an address's fault, and whoever is left is first the next day. A project that can't be read is left out
+  and recorded, and the rest is sent. It answers `{ok: true, result:
   {"<owner>/<repo>": "ran" | "queued" | "deferred"}, digests: {sent, failed}}`. Each later step
   catches its own failure, so one doesn't stop the rest.
 - **A Refresh button** on every project page (`POST /p/{repo}/sync`) syncs now. It and the

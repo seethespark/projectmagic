@@ -72,7 +72,11 @@ export async function sendEmailDigests(
 				const ctx = { tenant, memberships: found!.memberships };
 				for (const p of visibleProjects(found!.user, all, ctx)) {
 					const d = await once(digests, `${r.origin} ${p.id}`, () =>
-						projectDigest(p, r.origin, now)
+						// One that can't be read is left out, and recorded once: the rest still goes.
+						projectDigest(p, r.origin, now).catch(async (e) => {
+							await failed('email', { projectId: p.id, tenantId: tenant.id, trigger: 'digest' }, e);
+							return null;
+						})
 					);
 					if (d) projects.push(d);
 				}

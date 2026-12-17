@@ -93,7 +93,8 @@ export async function setEmail(
 	raw: string,
 	origin: string
 ): Promise<Result> {
-	if (!emailOn()) return { ok: false, reason: 'Email isn’t set up here.' };
+	if (!emailOn() || !(await emailSetting(user.id)))
+		return { ok: false, reason: 'Email isn’t set up here.' };
 	const email = raw.trim();
 	const problem = emailProblem(email);
 	if (problem) return { ok: false, reason: problem };

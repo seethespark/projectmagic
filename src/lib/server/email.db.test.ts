@@ -22,13 +22,17 @@ vi.mock('$app/env/private', () => ({
 	EMAIL_FROM: undefined,
 	TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64')
 }));
-// One item waits in every project.
+// One item waits in every project, except one that can't be read.
+let unreadable = '';
 vi.mock('./project-state.ts', () => ({
-	loadProjectState: async (id: string) => ({
-		name: `project ${id}`,
-		hasBacklog: true,
-		items: [{ id: `W${id}`, titleText: 'T', status: 'built', waiting: 'the check' }]
-	})
+	loadProjectState: async (id: string) => {
+		if (id === unreadable) throw new Error('bad cache');
+		return {
+			name: `project ${id}`,
+			hasBacklog: true,
+			items: [{ id: `W${id}`, titleText: 'T', status: 'built', waiting: 'the check' }]
+		};
+	}
 }));
 vi.mock('./delivery.ts', () => ({ loadEvents: async () => ({ changes: [] }) }));
 
@@ -224,6 +228,23 @@ describe.skipIf(!sql)('email', () => {
 		expect(await E.setEmail(user('ana'), 'a5@x.test', O)).toMatchObject({ ok: false });
 		expect(sent).toHaveLength(5);
 		expect((await E.emailSetting(ids.ana))?.email).toBe('a4@x.test');
+	});
+
+	it('leaves out a project that can’t be read, and sends the rest', async () => {
+		for (const l of ['ana', 'bo']) await confirmed(l);
+		await sql!`delete from job_run`;
+		unreadable = ids.secret;
+		try {
+			expect(await digests()).toEqual({ sent: 2, failed: 0, left: 0 });
+		} finally {
+			unreadable = '';
+		}
+		const ana = sent.find((m) => m.To === 'ana@x.test')!.TextBody;
+		expect(ana).toContain('/p/web');
+		expect(ana).not.toContain('/p/secret');
+		expect(await sql!`select error from job_run where kind = 'email'`).toEqual([
+			{ error: 'bad cache' }
+		]);
 	});
 
 	it('goes with the account', async () => {
