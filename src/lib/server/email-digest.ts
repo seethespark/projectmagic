@@ -1,12 +1,15 @@
 // The daily digest by email (PM44): the Slack digest's content (PM39), for each person who confirmed
 // an address, across every team they are in. It covers only what they can open: the same check as the
-// Overview, made when it is sent, so someone who lost access yesterday hears nothing today.
+// Overview, made when it is sent, so someone who lost access yesterday hears nothing today. Above it
+// comes what needs that person themselves (PM83), which is sent even when no item waits.
 import { visibleProjects } from '#lib/core/access.ts';
-import { digestEmail } from '#lib/core/email.ts';
+import { digestEmail, type Notice } from '#lib/core/email.ts';
 import type { DigestProject } from '#lib/core/evidence.ts';
+import type { TenantProblem } from '#lib/core/ops.ts';
 import { db } from './db.ts';
 import { projectDigest } from './digest.ts';
 import { emailLink, refusedAddress } from './email.ts';
+import { heldEdits, heldNotice, newInvitations, teamNotice, teamProblems } from './notices.ts';
 import { failed, missingSchema } from './ops.ts';
 import { EmailRefused, emailOn, sendEmail } from './postmark.ts';
 import { allProjects, type ProjectRow } from './projects.ts';
@@ -39,6 +42,7 @@ export async function sendEmailDigests(
 	// People share teams and projects, so each is read once a run.
 	const projectsOf = new Map<string, Promise<ProjectRow[]>>();
 	const digests = new Map<string, Promise<DigestProject | null>>();
+	const problems = new Map<string, Promise<TenantProblem[]>>();
 	const once = <T>(m: Map<string, Promise<T>>, k: string, load: () => Promise<T>) => {
 		const had = m.get(k);
 		if (had) return had;
@@ -67,10 +71,24 @@ export async function sendEmailDigests(
 		try {
 			const found = await sessionUser(userId);
 			const projects: DigestProject[] = [];
+			const held = await heldEdits(userId);
+			const mineHeld: { project: ProjectRow; n: number }[] = [];
+			const notices: Notice[] = [];
 			for (const tenant of found ? await tenantsOf(userId) : []) {
 				const all = await once(projectsOf, tenant.id, () => allProjects(tenant.id));
 				const ctx = { tenant, memberships: found!.memberships };
+				if (tenant.role === 'admin' && tenant.status === 'active') {
+					const wrong = await once(problems, tenant.id, () =>
+						teamProblems(tenant.id, all, now).catch(async (e) => {
+							await failed('email', { tenantId: tenant.id, trigger: 'digest' }, e);
+							return [];
+						})
+					);
+					notices.push(...wrong.map((w) => teamNotice(w, tenant.name, r.origin)));
+				}
 				for (const p of visibleProjects(found!.user, all, ctx)) {
+					const n = held.get(p.id);
+					if (n) mineHeld.push({ project: p, n });
 					const d = await once(digests, `${r.origin} ${p.id}`, () =>
 						// One that can't be read is left out, and recorded once: the rest still goes.
 						projectDigest(p, r.origin, now).catch(async (e) => {
@@ -81,11 +99,14 @@ export async function sendEmailDigests(
 					if (d) projects.push(d);
 				}
 			}
+			if (mineHeld.length) notices.unshift(heldNotice(mineHeld, r.origin));
+			if (found) notices.push(...(await newInvitations(found.user.githubId, r.last, r.origin)));
 			const unsubscribe = emailLink('unsubscribe', r.origin, userId, r.email);
-			const email = digestEmail(projects, {
-				settings: `${r.origin}/settings#email`,
-				unsubscribe
-			});
+			const email = digestEmail(
+				projects,
+				{ settings: `${r.origin}/settings#email`, unsubscribe },
+				notices
+			);
 			if (email) {
 				await sendEmail(r.email, email, unsubscribe);
 				out.sent++;

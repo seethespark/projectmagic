@@ -159,7 +159,7 @@ the Slack digest. It needs migration 020 (`make migrate`). Only the daily email 
 reasons above are PM83.
 
 ### PM83 Tell people when something needs them, not only what waits
-**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `feat/pm83-email-problems` · **Change:** customer
 
 Follows PM44 and PM82, and proposed by Claude from PM82's list. The daily email says what is built or
 blocked. It doesn't yet say:
@@ -171,6 +171,11 @@ blocked. It doesn't yet say:
 
 The first two could be lines in the daily email, sent even when nothing else waits. Settings and the privacy
 policy say the address is for the daily email only, so change both if the invitation is its own email.
+
+Built: all three are in the daily email, above the items, under "needs you", and it is sent for them alone.
+A sync failure is mentioned only after six hours, to the team's admins, with the rest of the team's Health
+list. An invitation is mentioned once, so it can take a day: the inviter still gets a link to send. The
+address is still used only for the daily email, so the privacy policy doesn't change.
 
 ### PM44 Email digest
 **Status:** built · **Waiting:** Postmark set up, then Nick's check · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `feat/pm44-email` · **Change:** customer

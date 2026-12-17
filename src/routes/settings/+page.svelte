@@ -22,9 +22,10 @@
 			{#if form?.emailDone}<p class="flash" role="status">{form.emailDone}</p>{/if}
 			{#if form?.emailReason}<p class="flash error" role="alert">{form.emailReason}</p>{/if}
 			<p class="muted">
-				What is built or blocked and waiting on a person, in every project you can open. It is sent
-				each morning, only when something is waiting. Your address is used for nothing else, and
-				isn’t shown to your team.
+				What is built or blocked and waiting on a person, in every project you can open, and
+				anything that needs you yourself: edits held until you sign in to GitHub again, an
+				invitation, or a fault in a team you run. It is sent each morning, only when there is
+				something to say. Your address is used for nothing else, and isn’t shown to your team.
 			</p>
 			{#if data.email.email}
 				<p>
