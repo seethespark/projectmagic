@@ -46,7 +46,7 @@ export async function readEmailLink(
 	if (Number(until) && now > Number(until) * 1000) return null;
 	const [r] = await db()<
 		{ email: string | null; github_login: string; confirmed: boolean; digest: boolean }[]
-	>`select e.email, u.github_login, e.confirmed_at is not null as confirmed, e.digest
+	>`select e.email, coalesce(u.github_login, u.name) as github_login, e.confirmed_at is not null as confirmed, e.digest
 		from user_email e join app_user u on u.id = e.user_id
 		where e.user_id = ${userId} and u.disabled_at is null`.catch((e) => {
 		if (missingSchema(e)) return [];
@@ -119,7 +119,7 @@ type Result = { ok: true; done: string } | { ok: false; reason: string };
 /** Sets the address and sends its confirmation, or sends that again. An address already confirmed is
  * left alone. The limit is checked and counted in the one statement, so two at once can't pass it. */
 export async function setEmail(
-	user: { id: string; githubLogin: string },
+	user: { id: string; label: string },
 	raw: string,
 	origin: string
 ): Promise<Result> {
@@ -152,7 +152,7 @@ export async function setEmail(
 	try {
 		await sendEmail(
 			email,
-			confirmEmail(user.githubLogin, emailLink('confirm', origin, user.id, email), origin)
+			confirmEmail(user.label, emailLink('confirm', origin, user.id, email), origin)
 		);
 	} catch (e) {
 		if (e instanceof EmailRefused && e.address) {

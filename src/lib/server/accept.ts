@@ -22,13 +22,14 @@ import { projectById } from './projects.ts';
 export const fingerprint = (source: string) =>
 	createHash('sha256').update(source).digest('hex').slice(0, 16);
 
-/** The logins and `For:` names that make "Sam's check" a routine one. */
+/** The logins and `For:` names that make "Sam's check" a routine one. Not the names of people with no
+ * GitHub account (PM70): they choose those, so one could be chosen to make a check look routine. */
 async function peopleOf(projectId: string, s: ProjectState): Promise<string[]> {
 	const members = await db()<{ login: string }[]>`
 		select u.github_login as login from project p
 		join tenant_member m on m.tenant_id = p.tenant_id
 		join app_user u on u.id = m.user_id
-		where p.id = ${projectId}`;
+		where p.id = ${projectId} and u.github_login is not null`;
 	const named = s.items.flatMap((i) => i.assignee?.match(/^person\.([a-z0-9_-]+)/i)?.[1] ?? []);
 	return [...new Set([...members.map((m) => m.login), ...named])];
 }
@@ -72,7 +73,7 @@ export async function acceptances(projectId: string): Promise<Acceptance[]> {
 	const rows = await db()<
 		{ item_id: string; at: Date; login: string | null; rule: string | null }[]
 	>`select * from (
-			select distinct on (e.item_id) e.item_id, e.at, u.github_login as login, e.rule
+			select distinct on (e.item_id) e.item_id, e.at, coalesce(u.github_login, u.name) as login, e.rule
 			from edit_log e left join app_user u on u.id = e.user_id
 			where e.project_id = ${projectId} and e.op = 'accept' and e.error is null
 			order by e.item_id, e.at desc

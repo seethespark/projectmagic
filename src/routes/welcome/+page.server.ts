@@ -4,11 +4,14 @@ import { emailDeclined, emailPrompt, setEmail } from '#lib/server/email.ts';
 import { getSignup } from '#lib/server/platform.ts';
 import { acceptInvitation, invitationsFor } from '#lib/server/members.ts';
 import { createTenant } from '#lib/server/tenants.ts';
+import type { SessionUser } from '#lib/server/users.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
 /** A platform admin may always create a tenant, and is never made to wait for approval. */
-const canCreate = (signup: string, platformAdmin: boolean) => signup !== 'closed' || platformAdmin;
+const canCreate = (signup: string, user: SessionUser) =>
+	// A team's admin connects its GitHub account, so needs one (PM70).
+	!!user.githubId && (signup !== 'closed' || user.platformRole === 'admin');
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const signup = await getSignup();
@@ -16,18 +19,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		full: url.searchParams.get('full'),
 		signup,
-		canCreate: canCreate(signup, admin),
+		canCreate: canCreate(signup, locals.user!),
+		needsGithub: !locals.user!.githubId,
 		askEmail: (await emailPrompt(locals.user!.id))?.kind === 'ask',
 		waits: signup === 'approval' && !admin,
 		tenants: locals.tenants.map((t) => ({ name: t.name, status: t.status })),
-		invitations: await invitationsFor(locals.user!.githubId)
+		invitations: await invitationsFor(locals.user!)
 	};
 };
 
 export const actions: Actions = {
 	accept: async ({ locals, request }) => {
 		const r = await acceptInvitation(
-			{ id: locals.user!.id, githubId: locals.user!.githubId },
+			locals.user!,
 			String((await request.formData()).get('invitation'))
 		);
 		if (!r.ok) return fail(400, { accept: r.reason });
@@ -36,8 +40,12 @@ export const actions: Actions = {
 	create: async ({ locals, request, url }) => {
 		const signup = await getSignup();
 		const admin = locals.user!.platformRole === 'admin';
-		if (!canCreate(signup, admin))
-			return fail(403, { reason: 'New teams are not being created at the moment.' });
+		if (!canCreate(signup, locals.user!))
+			return fail(403, {
+				reason: locals.user!.githubId
+					? 'New teams are not being created at the moment.'
+					: 'Creating a team needs a GitHub account.'
+			});
 		const form = await request.formData();
 		const name = String(form.get('name') ?? '');
 		const slug = String(form.get('slug') ?? '').trim() || slugify(name);

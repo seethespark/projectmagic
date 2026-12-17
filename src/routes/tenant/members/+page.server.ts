@@ -9,6 +9,7 @@ import {
 	setMemberRole,
 	tenantInvitations
 } from '#lib/server/members.ts';
+import { emailPeopleOn, inviteByEmail, setEmailMembers } from '#lib/server/email-people.ts';
 import { allProjects } from '#lib/server/projects.ts';
 import { userClient } from '#lib/server/user-token.ts';
 import { fail } from '@sveltejs/kit';
@@ -23,6 +24,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		members: await listMembers(t.id),
 		invitations: await tenantInvitations(t.id),
 		joinByGithub: t.joinByGithub,
+		byEmail: (await emailPeopleOn()) ? { on: !!t.emailMembers } : null,
 		managed: t.access === 'managed',
 		projects: (await allProjects(t.id)).map((p) => ({ id: p.id, name: p.name }))
 	};
@@ -66,6 +68,26 @@ export const actions: Actions = {
 			done: `Invited ${found.login}. They will see it when they next sign in, or you can send them this link:`,
 			link: `${url.origin}/invite/${res.token}`
 		};
+	},
+	/** For people with no GitHub account (PM70). The link goes to them alone: whoever opens it is them. */
+	inviteEmail: async ({ locals, request, url }) => {
+		const f = await request.formData();
+		const email = String(f.get('email') ?? '').trim();
+		const roles: Record<string, ProjectRole> = {};
+		for (const [k, v] of f.entries())
+			if (k.startsWith('view_') && v === 'on') roles[k.slice(5)] = 'viewer';
+		const res = await inviteByEmail(locals.tenant!, locals.user!.id, email, roles, url.origin);
+		return res.ok
+			? { done: `Invited ${email}. The link to accept it has been emailed to them.` }
+			: fail(400, { reason: res.reason });
+	},
+	emailMembers: async ({ locals, request }) => {
+		if (!(await emailPeopleOn())) return fail(400, { reason: 'Email isn’t set up here.' });
+		const on = (await request.formData()).get('on') === 'on';
+		await setEmailMembers(locals.tenant!.id, locals.user!.id, on);
+		// The page is drawn again in this request, which read the team before it changed.
+		locals.tenant!.emailMembers = on;
+		return { done: 'Saved.' };
 	},
 	revoke: async ({ locals, request }) => {
 		const ok = await revokeInvitation(

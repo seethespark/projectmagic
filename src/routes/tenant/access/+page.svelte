@@ -71,7 +71,8 @@
 					<tr>
 						<td
 							><b>{m.login}</b>
-							{#if m.tenantRole === 'admin'}<span class="pill">admin</span>{/if}</td
+							{#if m.tenantRole === 'admin'}<span class="pill">admin</span>{/if}
+							{#if m.byEmail}<span class="muted small">no GitHub account</span>{/if}</td
 						>
 						<td>
 							{#if m.source === 'admin'}
@@ -87,9 +88,12 @@
 									>
 										<option value="none" selected={m.role === 'none'}>no access</option>
 										<option value="viewer" selected={m.role === 'viewer'}>viewer</option>
-										<option value="editor" selected={m.role === 'editor'}>editor</option>
-										<option value="maintainer" selected={m.role === 'maintainer'}>maintainer</option
-										>
+										{#if !m.byEmail}
+											<option value="editor" selected={m.role === 'editor'}>editor</option>
+											<option value="maintainer" selected={m.role === 'maintainer'}
+												>maintainer</option
+											>
+										{/if}
 									</select>
 									<noscript><button class="button">Set</button></noscript>
 									{#if FROM[m.source]}<span class="muted small">{FROM[m.source]}</span>{/if}

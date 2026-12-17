@@ -13,7 +13,14 @@
 
 	<section>
 		<h2>Your account</h2>
-		<p>Signed in with GitHub as <code>@{data.login}</code>.</p>
+		{#if data.loginEmail}
+			<p>
+				<b>{data.login}</b>, signed in by email as <b>{data.loginEmail}</b>. Your team’s admins see
+				this address.
+			</p>
+		{:else}
+			<p>Signed in with GitHub as <code>@{data.login}</code>.</p>
+		{/if}
 	</section>
 
 	{#if data.email}

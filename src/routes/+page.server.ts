@@ -17,7 +17,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) return { landing: true as const, signup: await getSignup() };
 	// Signed in but in no tenant yet: create one, or wait to be invited.
 	if (!locals.tenant) redirect(303, '/welcome');
-	const projects = visibleProjects(locals.user, await projectsFor(locals), accessCtx(locals));
+	const all = await projectsFor(locals);
+	const projects = visibleProjects(locals.user, all, accessCtx(locals));
 	// A support session only looks: it must not start work in the tenant.
 	if (!locals.tenant?.support) await revalidate(projects.map((p) => p.id));
 	const states = await Promise.all(projects.map((p) => loadProjectState(p.id)));
@@ -55,6 +56,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		: {
 				pending: t.status === 'pending',
 				admin: t.role === 'admin',
+				/** The team has projects, and they can open none of them. */
+				noAccess: all.length > 0,
 				connected: (await tenantInstallations(t.id)).length > 0
 			};
 	// Asked for once there is something it could send (PM82), and not of support looking in.

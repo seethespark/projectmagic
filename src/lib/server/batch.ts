@@ -41,7 +41,7 @@ export async function listPending(projectId: string): Promise<PendingRow[]> {
 			conflict: string | null;
 			claimed: boolean;
 		}[]
-	>`select p.id, p.file, p.item_id, p.op, p.base, p.user_id, u.github_login as login, p.created_at, p.conflict,
+	>`select p.id, p.file, p.item_id, p.op, p.base, p.user_id, coalesce(u.github_login, u.name) as login, p.created_at, p.conflict,
 			(p.claimed_at is not null and p.claimed_at > now() - ${STALE_CLAIM}::interval) as claimed
 		from pending_edit p left join app_user u on u.id = p.user_id
 		where p.project_id = ${projectId} order by p.id`.catch(missingTable);

@@ -151,7 +151,7 @@ export async function loadProjectState(
 				d.pr_number, e.login as deleted_by, e.at as deleted_at
 			from done_item d
 			left join lateral (
-				select e.op, e.at, e.pr_number, u.github_login as login from edit_log e
+				select e.op, e.at, e.pr_number, coalesce(u.github_login, u.name) as login from edit_log e
 				left join app_user u on u.id = e.user_id
 				where e.project_id = d.project_id and e.item_id = d.item_id and e.error is null
 				order by e.at desc limit 1

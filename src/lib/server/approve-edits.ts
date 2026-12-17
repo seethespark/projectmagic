@@ -24,7 +24,7 @@ export interface ApproveSetting {
 export async function approveSetting(projectId: string): Promise<ApproveSetting> {
 	try {
 		const [r] = await db()<{ at: Date | null; login: string | null }[]>`
-			select p.approve_edits_at as at, u.github_login as login from project p
+			select p.approve_edits_at as at, coalesce(u.github_login, u.name) as login from project p
 			left join app_user u on u.id = p.approve_edits_by
 			where p.id = ${projectId} and p.approve_edits_tenant = p.tenant_id`;
 		return {

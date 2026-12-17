@@ -23,13 +23,13 @@
 
 	{#if data.tenants.length}
 		<p class="muted">
-			You already belong to {data.tenants.map((t) => t.name).join(', ')}. <a href="/">Go to it</a>,
-			or create another team here.
+			You already belong to {data.tenants.map((t) => t.name).join(', ')}.
+			<a href="/">Go to it</a>{#if data.canCreate}, or create another team here{/if}.
 		</p>
 	{:else}
 		<p class="muted">
-			You are not in a team yet. A team holds its people, its GitHub accounts and its settings.
-			Create one, or ask a colleague to invite you to theirs.
+			You are not in a team yet. A team holds its people, its GitHub accounts and its settings. {#if data.canCreate}Create
+				one, or ask{:else}Ask{/if} a colleague to invite you to theirs.
 		</p>
 	{/if}
 
@@ -101,6 +101,11 @@
 			{/if}
 			<button class="button primary">Create team</button>
 		</form>
+	{:else if data.needsGithub}
+		<p class="panel">
+			Creating a team needs a GitHub account, as its projects are read from GitHub. To join a team,
+			ask one of its admins to invite you.
+		</p>
 	{:else}
 		<p class="panel">
 			Creating teams is closed. Ask a colleague who already uses Project Magic to invite you.

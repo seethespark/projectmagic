@@ -24,6 +24,7 @@
 			<tr>
 				<td>
 					<b>{m.login}</b>{#if m.name}<span class="muted small"> {m.name}</span>{/if}
+					{#if m.email}<br /><span class="muted small">{m.email}, no GitHub account</span>{/if}
 					{#if m.disabled}<span class="pill suspended">disabled</span>{/if}
 					{#if m.userId === data.me}<span class="muted small"> (you)</span>{/if}
 				</td>
@@ -36,7 +37,7 @@
 							onchange={(e) => e.currentTarget.form?.requestSubmit()}
 						>
 							<option value="member" selected={m.role === 'member'}>member</option>
-							<option value="admin" selected={m.role === 'admin'}>admin</option>
+							{#if !m.email}<option value="admin" selected={m.role === 'admin'}>admin</option>{/if}
 						</select>
 						<noscript><button class="button">Set</button></noscript>
 					</form>
@@ -97,13 +98,37 @@
 		<button class="button primary">Send invitation</button>
 	</form>
 
+	{#if data.byEmail?.on}
+		<h3>Someone without a GitHub account</h3>
+		<form method="POST" action="?/inviteEmail" class="form">
+			<label
+				><span>Email address</span><input
+					type="email"
+					name="email"
+					required
+					maxlength="254"
+					autocomplete="off"
+				/></label
+			>
+			{#if data.projects.length}
+				<fieldset>
+					<legend class="small muted">Projects they can see</legend>
+					{#each data.projects as p (p.id)}
+						<label class="check"><input type="checkbox" name="view_{p.id}" /> {p.name}</label>
+					{/each}
+				</fieldset>
+			{/if}
+			<button class="button">Email the invitation</button>
+		</form>
+	{/if}
+
 	{#if data.invitations.length}
 		<h3>Waiting to be accepted</h3>
 		<table class="data">
 			<tbody>
 				{#each data.invitations as i (i.id)}
 					<tr>
-						<td><b>{i.githubLogin}</b> <span class="muted small">as {i.role}</span></td>
+						<td><b>{i.githubLogin ?? i.email}</b> <span class="muted small">as {i.role}</span></td>
 						<td class="muted">sent {ago(i.createdAt, Date.now())}</td>
 						<td>
 							<form method="POST" action="?/revoke">
@@ -129,6 +154,22 @@
 	>
 	<button class="button">Save</button>
 </form>
+
+{#if data.byEmail}
+	<form method="POST" action="?/emailMembers" class="panel form">
+		<h2>People without a GitHub account</h2>
+		<p class="muted small">
+			Invite project managers, analysts or clients by email. They sign in with a link sent to their
+			address, and see only the projects you choose: GitHub has no say over them, so the role you
+			give here is the only limit. They can look, but not edit yet. Turning this off shuts them out
+			at once.
+		</p>
+		<label class="check"
+			><input type="checkbox" name="on" checked={data.byEmail.on} /> Let this team have them</label
+		>
+		<button class="button">Save</button>
+	</form>
+{/if}
 
 <style>
 	.inline {

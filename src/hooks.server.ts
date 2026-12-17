@@ -59,7 +59,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 				// Their GitHub permissions decide their roles, refreshed in the background when due (§6.1),
 				// and a note of when they were last here, at most every ten minutes.
 				const uid = found.user.id;
-				if (t.access === 'github' && t.status === 'active' && githubRolesDue(t.githubSyncedAt))
+				if (
+					found.user.githubId &&
+					t.access === 'github' &&
+					t.status === 'active' &&
+					githubRolesDue(t.githubSyncedAt)
+				)
 					waitUntil(
 						claimGithubRefresh(uid, t.id)
 							.then(async (go) => {

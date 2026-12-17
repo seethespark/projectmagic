@@ -42,7 +42,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const epicRef = it.epic ? parseRef(it.epic) : null;
 	// The comment box's For (PM45): the tenant's people, for choices and @mentions.
 	const logins = (await listMembers(here.tenantId).catch(() => []))
-		.filter((m) => !m.disabled)
+		// Someone with no GitHub account (PM70) has no login to mention.
+		.filter((m) => !m.disabled && !m.email)
 		.map((m) => m.login);
 	const commentFor = initialFor(it.assignee, locals.user?.githubLogin ?? '');
 	// What to check before accepting a built item (PM39), from the merged PR that names it.

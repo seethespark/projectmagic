@@ -49,6 +49,11 @@
 				in your repositories on GitHub), your preferences, and feedback you send.
 			</li>
 			<li>
+				<strong>If you have no GitHub account</strong> and a team invites you: the address the invitation
+				is sent to and the name you give. The address is how you sign in, and your team’s admins see it.
+				An invitation’s address is deleted if you don’t accept within 14 days, or it is withdrawn.
+			</li>
+			<li>
 				<strong>Your email address</strong>, only if you give one, for the daily email. It is sent
 				nothing else, apart from a link to confirm it, and other people in your teams don’t see it.
 			</li>
@@ -103,9 +108,9 @@
 				team’s own Slack.
 			</li>
 			<li>
-				<strong>Postmark</strong>: sends our email, only if you give an address. It receives your
-				address and the email’s text, which names items in your projects. It doesn’t tell us whether
-				you open an email or follow a link.
+				<strong>Postmark</strong>: sends our email, only if you give an address, or are invited or
+				sign in by email. It receives your address and the email’s text, which names items in your
+				projects. It doesn’t tell us whether you open an email or follow a link.
 			</li>
 		</ul>
 		<p>

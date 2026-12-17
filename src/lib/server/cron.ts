@@ -11,6 +11,7 @@ import { purgeDeletedTenants } from './platform.ts';
 import { syncAll } from './sync-runner.ts';
 import { sendDigests } from './digest.ts';
 import { sendEmailDigests } from './email-digest.ts';
+import { tidyEmailPeople } from './email-people.ts';
 import { checkAlerts } from './alerts.ts';
 import { log, missingSchema, purgeOpsRecords, version } from './ops.ts';
 
@@ -97,6 +98,7 @@ export async function runCron(trigger: 'cron' | 'admin' = 'cron'): Promise<CronR
 		// Background work whose function died is marked, so it doesn't look as if it still runs.
 		await db()`update job_run set outcome = 'stuck', ended_at = now(), error = 'never finished'
 			where outcome = 'running' and started_at < now() - interval '15 minutes'`.catch(() => {});
+		await tidyEmailPeople();
 		return { counts: await purgeOpsRecords() };
 	});
 	// The provider is the authority on subscriptions: copy its state, and move tenants to their tier (§7.3).

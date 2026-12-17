@@ -1,6 +1,6 @@
 // Who holds which role on a project (specs/tenants.md §6, §9.2 Access page; formerly PM7's member
 // list), and how a tenant decides project roles: from GitHub, or only as its admins set them.
-import type { AccessMode, ProjectRole } from '#lib/core/access.ts';
+import { BY_EMAIL_ROLES, roleOn, type AccessMode, type ProjectRole } from '#lib/core/access.ts';
 import { db } from './db.ts';
 
 export type RoleSource = 'admin' | 'manual' | 'github' | 'default' | 'none';
@@ -9,6 +9,8 @@ export interface ProjectMemberRow {
 	userId: string;
 	login: string;
 	tenantRole: 'admin' | 'member';
+	/** No GitHub account (PM70): held to BY_EMAIL_MOST. */
+	byEmail: boolean;
 	/** The role they effectively have, and where it comes from. */
 	role: ProjectRole | 'none';
 	source: RoleSource;
@@ -19,22 +21,53 @@ export async function projectAccess(
 	tenantId: string,
 	projectId: string,
 	access: AccessMode,
-	defaultRole: 'none' | ProjectRole
+	defaultRole: 'none' | ProjectRole,
+	emailMembers: boolean
 ): Promise<ProjectMemberRow[]> {
 	const rows = await db()<
 		{
 			user_id: string;
 			github_login: string;
+			by_email: boolean;
 			role: 'admin' | 'member';
 			ms_role: ProjectRole | 'none' | null;
 			ms_source: 'manual' | 'github' | null;
 		}[]
-	>`select m.user_id, u.github_login, m.role, ms.role as ms_role, ms.source as ms_source
+	>`select m.user_id, coalesce(u.github_login, u.name) as github_login, u.github_id is null as by_email, m.role, ms.role as ms_role, ms.source as ms_source
 		from tenant_member m join app_user u on u.id = m.user_id
 		left join membership ms on ms.user_id = m.user_id and ms.project_id = ${projectId}
-		where m.tenant_id = ${tenantId} order by lower(u.github_login)`;
+		where m.tenant_id = ${tenantId} order by lower(coalesce(u.github_login, u.name))`;
 	return rows.map((r) => {
-		const base = { userId: String(r.user_id), login: r.github_login, tenantRole: r.role };
+		const base = {
+			userId: String(r.user_id),
+			login: r.github_login,
+			tenantRole: r.role,
+			byEmail: r.by_email
+		};
+		if (r.by_email) {
+			const id = base.userId;
+			// can()'s own rule, so this page can't say more than they have.
+			const role = roleOn(
+				{ id, platformRole: 'none', disabledAt: null, byEmail: true },
+				{
+					tenant: {
+						id: tenantId,
+						status: 'active',
+						role: 'member',
+						access,
+						defaultProjectRole: defaultRole,
+						emailMembers
+					},
+					project: { id: projectId, tenantId, hidden: false },
+					memberships: r.ms_role ? [{ userId: id, projectId, role: r.ms_role }] : []
+				}
+			);
+			return {
+				...base,
+				role: role ?? ('none' as const),
+				source: r.ms_role ? ('manual' as const) : ('none' as const)
+			};
+		}
 		if (r.role === 'admin')
 			return { ...base, role: 'maintainer' as const, source: 'admin' as const };
 		if (r.ms_role) return { ...base, role: r.ms_role, source: r.ms_source! };
@@ -55,10 +88,13 @@ export async function setProjectRole(
 	userId: string,
 	role: ProjectRole | 'none' | 'inherit'
 ): Promise<SetResult> {
-	const [ok] = await db()`
-		select 1 from project p join tenant_member m on m.tenant_id = p.tenant_id
+	const [ok] = await db()<{ by_email: boolean }[]>`
+		select u.github_id is null as by_email from project p join tenant_member m on m.tenant_id = p.tenant_id
+		join app_user u on u.id = m.user_id
 		where p.id = ${projectId} and p.tenant_id = ${tenantId} and m.user_id = ${userId}`;
 	if (!ok) return { ok: false, reason: 'That person or project is not in this team.' };
+	if (ok.by_email && !['none', 'inherit', ...BY_EMAIL_ROLES].includes(role))
+		return { ok: false, reason: 'Someone with no GitHub account can only be a viewer.' };
 	await db().begin(async (tx) => {
 		if (role === 'inherit')
 			await tx`delete from membership where user_id = ${userId} and project_id = ${projectId} and source = 'manual'`;

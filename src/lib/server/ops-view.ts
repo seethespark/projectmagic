@@ -176,7 +176,7 @@ export async function snapshot(tenantId: string | null = null): Promise<OpsSnaps
 				oldest: Date;
 			}[]
 		>`
-			select e.project_id, tn.slug as tenant, p.owner, p.repo, u.github_login as login, count(*)::int as n,
+			select e.project_id, tn.slug as tenant, p.owner, p.repo, coalesce(u.github_login, u.name) as login, count(*)::int as n,
 				min(e.created_at) as oldest
 			from pending_edit e join project p on p.id = e.project_id join tenant tn on tn.id = p.tenant_id
 			join app_user u on u.id = e.user_id
@@ -184,7 +184,7 @@ export async function snapshot(tenantId: string | null = null): Promise<OpsSnaps
 			and (u.refresh_token_enc is null or u.refresh_token_expires_at < now()
 				or (to_jsonb(u)->>'refresh_error') is not null)
 			and (${t}::bigint is null or p.tenant_id = ${t}::bigint)
-			group by e.project_id, tn.slug, p.owner, p.repo, u.github_login`
+			group by e.project_id, tn.slug, p.owner, p.repo, u.github_login, u.name`
 	);
 
 	const digests = await rows(
@@ -542,7 +542,7 @@ export async function errorDetail(
 				project: string | null;
 				version: string | null;
 			}[]
-		>`select e.ref, e.at, e.method, e.status, e.message, e.stack, u.github_login as login, tn.slug as tenant,
+		>`select e.ref, e.at, e.method, e.status, e.message, e.stack, coalesce(u.github_login, u.name) as login, tn.slug as tenant,
 				p.owner || '/' || p.repo as project, e.version
 			from app_error e left join app_user u on u.id = e.user_id left join tenant tn on tn.id = e.tenant_id
 			left join project p on p.id = e.project_id
@@ -682,7 +682,7 @@ export async function projectOps(projectId: string) {
 					pr_number: number | null;
 				}[]
 			>`
-				select e.at, e.op, e.item_id, u.github_login as login, e.error, e.pr_number from edit_log e
+				select e.at, e.op, e.item_id, coalesce(u.github_login, u.name) as login, e.error, e.pr_number from edit_log e
 				left join app_user u on u.id = e.user_id where e.project_id = ${projectId} order by e.at desc limit 30`
 		)
 	};
@@ -740,10 +740,10 @@ export async function projectSyncHealth(projectId: string) {
 	// Batched edits whose author must sign in again before they can be committed as them.
 	const held = await rows(
 		() => db()<{ login: string; n: number }[]>`
-			select u.github_login as login, count(*)::int as n from pending_edit e join app_user u on u.id = e.user_id
+			select coalesce(u.github_login, u.name) as login, count(*)::int as n from pending_edit e join app_user u on u.id = e.user_id
 			where e.project_id = ${projectId} and e.conflict is null and e.created_at < now() - interval '10 minutes'
 			and (u.refresh_token_enc is null or u.refresh_token_expires_at < now() or (to_jsonb(u)->>'refresh_error') is not null)
-			group by u.github_login`
+			group by u.github_login, u.name`
 	);
 	return {
 		failingSince: (p?.o.failing_since as string | null) ?? null,

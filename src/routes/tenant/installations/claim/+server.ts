@@ -19,7 +19,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	let result;
 	try {
 		result = await claimInstallation(
-			{ id: locals.user!.id, githubId: locals.user!.githubId },
+			{ id: locals.user!.id, githubId: locals.user!.githubId ?? '' },
 			locals.tenant!.id,
 			id,
 			githubAccessFor(locals.user!.id)

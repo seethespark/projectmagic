@@ -1,0 +1,221 @@
+// People with no GitHub account (PM70): invited by email, signed in by a link sent to their address.
+// Whoever opens such a link is taken to be the person, so it goes only to the address, never to the
+// admin who invited them or into a log. Opening one changes nothing, as mail scanners open links:
+// the page has a button.
+import { createHash } from 'node:crypto';
+import { waitUntil } from '@vercel/functions';
+import { BY_EMAIL_ROLES, type ProjectRole } from '#lib/core/access.ts';
+import { emailProblem, inviteEmail, signInEmail } from '#lib/core/email.ts';
+import { hasRoom } from '#lib/core/plans.ts';
+import { randomToken } from './crypto.ts';
+import { db } from './db.ts';
+import { acceptIn, INVITATION_DAYS, invitationByToken, type Result } from './members.ts';
+import { failed } from './ops.ts';
+import { planOf, usageOf } from './plans.ts';
+import { emailOn, EmailRefused, sendEmail } from './postmark.ts';
+
+const SIGN_IN_MINUTES = 15;
+/** Sign-in links one person can be sent in an hour, at least a minute apart. */
+const LINKS_AN_HOUR = 5;
+/** Invitations a team can email in a day: they go to people who haven't asked for anything. */
+const INVITES_A_DAY = 10;
+
+const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+
+/** Whether people can sign in by email here: email is on, and migration 021 has run. */
+export async function emailPeopleOn(): Promise<boolean> {
+	return emailOn() && (await migrated());
+}
+
+async function migrated(): Promise<boolean> {
+	const [r] = await db()<
+		{ there: boolean }[]
+	>`select to_regclass('sign_in_link') is not null as there`;
+	return !!r?.there;
+}
+
+/** Lets a team have such members, or stops it; stopping shuts out the ones it has at once. */
+export async function setEmailMembers(
+	tenantId: string,
+	actorId: string,
+	on: boolean
+): Promise<void> {
+	await db().begin(async (tx) => {
+		await tx`insert into tenant_setting (tenant_id, email_members) values (${tenantId}, ${on})
+			on conflict (tenant_id) do update set email_members = excluded.email_members`;
+		await tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+			values (${tenantId}, ${actorId}, 'tenant.email_members', ${`tenant:${tenantId}`}, ${tx.json({ on })})`;
+	});
+}
+
+/** Emails an invitation. Another open one to the same address is replaced. */
+export async function inviteByEmail(
+	team: { id: string; name: string; emailMembers?: boolean },
+	actorId: string,
+	raw: string,
+	projectRoles: Record<string, ProjectRole>,
+	origin: string
+): Promise<Result> {
+	if (!team.emailMembers || !(await emailPeopleOn()))
+		return { ok: false, reason: 'This team doesn’t take people without a GitHub account.' };
+	const email = raw.trim();
+	const problem = emailProblem(email);
+	if (problem) return { ok: false, reason: problem };
+	if (Object.values(projectRoles).some((r) => !BY_EMAIL_ROLES.includes(r)))
+		return { ok: false, reason: 'Someone with no GitHub account can only be a viewer.' };
+	const [already] = await db()`
+		select 1 from tenant_member m join app_user u on u.id = m.user_id
+		where m.tenant_id = ${team.id} and lower(u.login_email) = ${email.toLowerCase()}`;
+	if (already) return { ok: false, reason: 'Someone with that address is already a member.' };
+
+	const token = randomToken(32);
+	const [plan, usage] = await Promise.all([planOf(team.id), usageOf(team.id)]);
+	const made = await db().begin(async (tx) => {
+		// One at a time for the team, so that two can't both pass the limits.
+		await tx`select 1 from tenant where id = ${team.id} for update`;
+		const [n] = await tx<{ waiting: number; today: number }[]>`
+			select count(*) filter (where accepted_at is null and revoked_at is null and expires_at > now()
+					and lower(email) is distinct from ${email.toLowerCase()})::int as waiting,
+				count(*) filter (where by_email and created_at > now() - interval '1 day')::int as today
+			from invitation where tenant_id = ${team.id}`;
+		if (!hasRoom(usage.members + n.waiting, plan.limits.members))
+			return {
+				ok: false,
+				reason: `Your plan allows ${plan.limits.members} members, and they are taken or promised.`
+			} as const;
+		if (n.today >= INVITES_A_DAY)
+			return {
+				ok: false,
+				reason: `A team can email ${INVITES_A_DAY} invitations a day. Try again tomorrow.`
+			} as const;
+		await tx`update invitation set revoked_at = now(), email = null
+			where tenant_id = ${team.id} and lower(email) = ${email.toLowerCase()} and accepted_at is null and revoked_at is null`;
+		const [i] = await tx<{ id: string }[]>`
+			insert into invitation (tenant_id, email, by_email, role, project_roles_json, token_hash, invited_by, expires_at)
+			values (${team.id}, ${email}, true, 'member', ${tx.json(projectRoles)}, ${hash(token)}, ${actorId},
+				now() + ${`${INVITATION_DAYS} days`}::interval) returning id`;
+		// The log outlives the invitation, so it doesn't hold the address.
+		await tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+			values (${team.id}, ${actorId}, 'invitation.sent', ${`invitation:${i.id}`}, ${tx.json({ byEmail: true, role: 'member', projectRoles })})`;
+		return { ok: true, id: String(i.id) } as const;
+	});
+	if (!made.ok) return made;
+	try {
+		await sendEmail(email, inviteEmail(team.name, `${origin}/invite/${token}`, origin));
+	} catch (e) {
+		await db()`update invitation set revoked_at = now(), email = null where id = ${made.id}`;
+		if (e instanceof EmailRefused && e.address)
+			return { ok: false, reason: 'Email to that address was refused. Check it.' };
+		await failed('email', { tenantId: team.id, trigger: 'invitation' }, e);
+		return { ok: false, reason: 'The invitation couldn’t be sent. Try again in a minute.' };
+	}
+	return { ok: true };
+}
+
+/** Whether an emailed invitation is to someone who has signed in by email before. */
+export async function knownByEmail(email: string): Promise<boolean> {
+	const [u] = await db()`select 1 from app_user where lower(login_email) = ${email.toLowerCase()}`;
+	return !!u;
+}
+
+class Refused extends Error {}
+
+/** Accepts an emailed invitation as the person whose inbox its link was in, making their account if
+ * they have none. Nothing is kept if they can't join. */
+export async function acceptByEmail(
+	token: string,
+	name: string
+): Promise<{ ok: true; userId: string } | { ok: false; reason: string }> {
+	const i = await invitationByToken(token);
+	if (!i?.email) return { ok: false, reason: 'That invitation has expired or was withdrawn.' };
+	const email = i.email;
+	try {
+		return await db().begin(async (tx) => {
+			let [u] = await tx<{ id: string; disabled_at: Date | null }[]>`
+				select id, disabled_at from app_user where lower(login_email) = ${email.toLowerCase()}`;
+			if (u?.disabled_at) throw new Refused('That account has been disabled.');
+			if (!u) {
+				// Invisible and direction-changing characters could make a name read as another's.
+				const called = name.replace(/\s+/g, ' ').replace(/\p{C}/gu, '').trim();
+				if (called.length < 2 || called.length > 80)
+					throw new Refused('Give your name, in 2 to 80 characters.');
+				[u] = await tx<{ id: string; disabled_at: null }[]>`
+					insert into app_user (login_email, name, platform_role) values (${email}, ${called}, 'none')
+					on conflict (lower(login_email)) do nothing returning id, disabled_at`;
+				// Accepted in another tab at the same moment.
+				if (!u) throw new Refused('That invitation has just been accepted. Sign in by email.');
+			}
+			const userId = String(u.id);
+			const r = await acceptIn(
+				tx as never,
+				{ id: userId, githubId: null, loginEmail: email },
+				i.id
+			);
+			if (!r.ok) throw new Refused(r.reason);
+			return { ok: true, userId } as const;
+		});
+	} catch (e) {
+		if (e instanceof Refused) return { ok: false, reason: e.message };
+		throw e;
+	}
+}
+
+/** Sends a sign-in link, if the address is somebody's. It never says whether it was, and the sending
+ * happens afterwards, so neither the answer nor the time it takes tells. */
+export async function requestSignIn(raw: string, next: string, origin: string): Promise<void> {
+	const email = raw.trim();
+	if (emailProblem(email) || !(await emailPeopleOn())) return;
+	waitUntil(
+		sendSignIn(email, next, origin).catch((e) => failed('email', { trigger: 'sign-in' }, e))
+	);
+}
+
+export async function sendSignIn(email: string, next: string, origin: string): Promise<void> {
+	const token = randomToken(32);
+	const to = await db().begin(async (tx) => {
+		const [u] = await tx<{ id: string; login_email: string }[]>`
+			select id, login_email from app_user
+			where lower(login_email) = ${email.toLowerCase()} and disabled_at is null for update`;
+		if (!u) return null;
+		const [n] = await tx<{ hour: number; minute: number }[]>`
+			select count(*)::int as hour,
+				count(*) filter (where created_at > now() - interval '1 minute')::int as minute
+			from sign_in_link where user_id = ${u.id} and created_at > now() - interval '1 hour'`;
+		if (n.minute || n.hour >= LINKS_AN_HOUR) return null;
+		await tx`insert into sign_in_link (token_hash, user_id, next, expires_at)
+			values (${hash(token)}, ${u.id}, ${next}, now() + ${`${SIGN_IN_MINUTES} minutes`}::interval)`;
+		return u.login_email;
+	});
+	if (to) await sendEmail(to, signInEmail(`${origin}/signin/email/${token}`, SIGN_IN_MINUTES));
+}
+
+/** Whose sign-in link this is, if it still works. */
+export async function readSignIn(token: string): Promise<{ name: string } | null> {
+	if (!(await emailPeopleOn())) return null;
+	const [r] = await db()<{ name: string }[]>`
+		select u.name from sign_in_link l join app_user u on u.id = l.user_id
+		where l.token_hash = ${hash(token)} and l.used_at is null and l.expires_at > now()
+			and u.disabled_at is null`;
+	return r ?? null;
+}
+
+/** Spends a sign-in link. The one statement both checks and marks it, so it works once. */
+export async function useSignIn(
+	token: string
+): Promise<{ userId: string; next: string | null } | null> {
+	if (!(await emailPeopleOn())) return null;
+	const [r] = await db()<{ user_id: string; next: string | null }[]>`
+		update sign_in_link l set used_at = now() from app_user u
+		where l.token_hash = ${hash(token)} and l.used_at is null and l.expires_at > now()
+			and u.id = l.user_id and u.disabled_at is null
+		returning l.user_id, l.next`;
+	return r ? { userId: String(r.user_id), next: r.next } : null;
+}
+
+/** For the cron: spent links go, and so do the addresses of invitations nobody accepted. */
+export async function tidyEmailPeople(): Promise<void> {
+	// Whether or not email is still on: what is kept must go either way.
+	if (!(await migrated())) return;
+	await db()`delete from sign_in_link where created_at < now() - interval '1 day'`;
+	await db()`update invitation set email = null where email is not null and expires_at < now()`;
+}

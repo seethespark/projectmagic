@@ -17,6 +17,8 @@ export interface User {
 	id: string;
 	platformRole: 'admin' | 'none';
 	disabledAt: string | null;
+	/** Signs in by email, with no GitHub account (PM70): see BY_EMAIL_MOST. */
+	byEmail?: boolean;
 }
 
 export interface Project {
@@ -46,6 +48,8 @@ export interface TenantContext {
 	/** With managed access, the role on a project nobody set a role on (§6.2). */
 	defaultProjectRole?: 'none' | ProjectRole;
 	access?: AccessMode;
+	/** Whether the tenant takes members with no GitHub account (PM70). */
+	emailMembers?: boolean;
 }
 
 export interface Ctx {
@@ -53,6 +57,16 @@ export interface Ctx {
 	project?: Project | null;
 	memberships: Membership[];
 }
+
+/** The most a member with no GitHub account can be on a project (PM70). GitHub's own permission is
+ * a second limit on everyone else; for them the role here is the only one, so it is held down here,
+ * whatever a row says. They are never a tenant's admin either. */
+export const BY_EMAIL_MOST: ProjectRole = 'viewer';
+
+export const BY_EMAIL_ROLES: readonly ProjectRole[] = PROJECT_ROLES.slice(
+	0,
+	PROJECT_ROLES.indexOf(BY_EMAIL_MOST) + 1
+);
 
 /** What a project role allows, each role including the one before it. */
 export const PROJECT_ACTIONS = {
@@ -103,6 +117,14 @@ const SUPPORT_ALLOWED: readonly Action[] = ['tenant.view', 'view'];
 export function roleOn(user: User, ctx: Ctx): ProjectRole | null {
 	const { tenant, project } = ctx;
 	if (!tenant || !project || project.tenantId !== tenant.id) return null;
+	if (user.byEmail) {
+		if (!tenant.emailMembers || !tenant.role) return null;
+		// Only a role set for them on this project: never the tenant's default, which would open
+		// projects nobody chose to show them, and those added later.
+		const set = ctx.memberships.find((m) => m.userId === user.id && m.projectId === project.id);
+		if (!set || set.role === 'none') return null;
+		return projectRank(set.role) > projectRank(BY_EMAIL_MOST) ? BY_EMAIL_MOST : set.role;
+	}
 	if (tenant.role === 'admin') return 'maintainer';
 	if (tenant.role !== 'member') return null;
 	// A role set for them on the project, derived from GitHub or by an admin, decides.
@@ -133,10 +155,15 @@ export function can(user: User | null, action: Action, ctx: Ctx): boolean {
 	if (tenant.support) {
 		if (user.platformRole !== 'admin' || !SUPPORT_ALLOWED.includes(action)) return false;
 	} else if (!tenant.role) return false;
+	// Nothing at all once the team stops taking people with no GitHub account (PM70).
+	if (user.byEmail && !tenant.emailMembers) return false;
 
 	if (action in TENANT_ACTIONS) {
 		if (tenant.support) return true;
-		return tenantRank(tenant.role!) >= tenantRank(TENANT_ACTIONS[action as TenantAction]);
+		return (
+			tenantRank(user.byEmail ? 'member' : tenant.role!) >=
+			tenantRank(TENANT_ACTIONS[action as TenantAction])
+		);
 	}
 
 	// 4. a project action: the project must be in that tenant; then the project role decides.

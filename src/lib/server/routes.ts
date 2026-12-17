@@ -30,7 +30,8 @@ export const ROUTES: Record<string, RouteAccess> = {
 	'/tenant/switch': { kind: 'signed-in' },
 	'/welcome': { kind: 'signed-in' },
 	'/settings': { kind: 'signed-in' },
-	'/invite/[token]': { kind: 'signed-in' },
+	// Public, as someone invited by email has no account yet (PM70); the page asks for one where it must.
+	'/invite/[token]': { kind: 'public' },
 	'/tenant/members': { kind: 'tenant', action: 'tenant.members' },
 	'/tenant/access': { kind: 'tenant', action: 'tenant.members' },
 	'/tenant/billing': { kind: 'tenant', action: 'tenant.billing' },
@@ -77,6 +78,7 @@ export const ROUTES: Record<string, RouteAccess> = {
 	'/email/confirm/[token]': { kind: 'public' },
 	'/email/unsubscribe/[token]': { kind: 'public' },
 	'/signin': { kind: 'public' },
+	'/signin/email/[token]': { kind: 'public' },
 	'/auth/github': { kind: 'public' },
 	'/auth/github/callback': { kind: 'public' },
 	'/auth/signout': { kind: 'public' },
