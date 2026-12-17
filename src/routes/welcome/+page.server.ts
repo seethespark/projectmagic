@@ -34,7 +34,7 @@ export const actions: Actions = {
 		const signup = await getSignup();
 		const admin = locals.user!.platformRole === 'admin';
 		if (!canCreate(signup, admin))
-			return fail(403, { reason: 'New tenants are not being created at the moment.' });
+			return fail(403, { reason: 'New teams are not being created at the moment.' });
 		const form = await request.formData();
 		const name = String(form.get('name') ?? '');
 		const slug = String(form.get('slug') ?? '').trim() || slugify(name);

@@ -32,7 +32,7 @@
 	{/if}
 
 	<section>
-		<h2>Your tenants</h2>
+		<h2>Your teams</h2>
 		{#if data.tenants.length}
 			<table class="data">
 				<tbody>
@@ -51,7 +51,7 @@
 			</table>
 		{:else}
 			<p class="muted">
-				You are not in a tenant. <a href="/welcome">Create one or accept an invitation</a>.
+				You are not in a team. <a href="/welcome">Create one or accept an invitation</a>.
 			</p>
 		{/if}
 	</section>
@@ -59,9 +59,9 @@
 	<form method="POST" action="?/delete" class="panel danger form">
 		<h2>Delete your account</h2>
 		<p>
-			Removes you from every tenant, erases your stored GitHub sign-in and deletes your account.
-			Your edits stay in the repositories and in each project's edit history, without your name. You
-			cannot do this while you are the only admin of a tenant.
+			Removes you from every team, erases your stored GitHub sign-in and deletes your account. Your
+			edits stay in the repositories and in each project's edit history, without your name. You
+			cannot do this while you are the only admin of a team.
 		</p>
 		<label
 			><span>Type <code>{data.login}</code> to confirm</span><input

@@ -68,7 +68,7 @@
 				<div class="block">
 					<div class="label">In flight · 2</div>
 					<p class="row"><code>feat/aw12-invoices</code> → <code>AW12</code> Invoices as PDF</p>
-					<p class="muted small">3 ahead · PR #41 · “Number invoices per tenant”</p>
+					<p class="muted small">3 ahead · PR #41 · “Number invoices per team”</p>
 					<p class="row"><code>spike/hosting</code> <span class="warn">not in the backlog</span></p>
 				</div>
 				<div class="block">

@@ -44,18 +44,18 @@ export function slugProblem(slug: string): string | null {
 /** Why a tenant name can't be used, or null. */
 export function nameProblem(name: string): string | null {
 	const n = name.trim();
-	if (n.length < 2) return 'Give the tenant a name.';
+	if (n.length < 2) return 'Give the team a name.';
 	if (n.length > 80) return 'Keep the name under 80 characters.';
 	return null;
 }
 
-/** What a tenant's status means to the people in it. */
+/** What a tenant's status means to the people in it (shown as a "team" — PM73). */
 export const STATUS_NOTICE: Record<string, string> = {
 	pending:
-		'This tenant is waiting for approval. You will be able to connect GitHub once it is approved.',
+		'This team is waiting for approval. You will be able to connect GitHub once it is approved.',
 	suspended:
-		'This tenant has been suspended. Nothing is deleted. Contact the people who run this service.',
-	deleted: 'This tenant has been deleted.'
+		'This team has been suspended. Nothing is deleted. Contact the people who run this service.',
+	deleted: 'This team has been deleted.'
 };
 
 /** Days a deleted tenant's data is kept before the cron purges it (§8.4). */

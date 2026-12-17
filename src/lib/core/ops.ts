@@ -204,7 +204,7 @@ export function syncRemedy(error: string | null): string {
 	if (isRateLimited(e))
 		return 'GitHub’s rate limit: it clears when the budget resets. If it keeps happening, the cron or webhooks are syncing too often for this installation.';
 	if (/\b(401|403)\b|Bad credentials|Resource not accessible/i.test(e))
-		return 'GitHub refused the App. The tenant should check the installation still includes this repository (GitHub → Settings → Applications), then Sync now.';
+		return 'GitHub refused the App. Check that the installation still includes this repository (GitHub → Settings → Applications), then Sync now.';
 	if (/\b404\b|Could not resolve to a Repository|NOT_FOUND/i.test(e))
 		return 'GitHub can’t find the repository: it may have been renamed, deleted or removed from the installation. Sync installations, then Sync now.';
 	if (/timed? ?out|abort|ETIMEDOUT|ECONNRESET|fetch failed|\b5\d\d\b/i.test(e))

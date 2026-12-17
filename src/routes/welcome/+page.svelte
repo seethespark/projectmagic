@@ -18,12 +18,12 @@
 	{#if data.tenants.length}
 		<p class="muted">
 			You already belong to {data.tenants.map((t) => t.name).join(', ')}. <a href="/">Go to it</a>,
-			or create another tenant here.
+			or create another team here.
 		</p>
 	{:else}
 		<p class="muted">
-			You are not in a tenant yet. A tenant is your team: its people, its GitHub accounts and its
-			settings. Create one, or ask a colleague to invite you to theirs.
+			You are not in a team yet. A team holds its people, its GitHub accounts and its settings.
+			Create one, or ask a colleague to invite you to theirs.
 		</p>
 	{/if}
 
@@ -49,7 +49,7 @@
 
 	{#if data.canCreate}
 		<form method="POST" action="?/create" class="panel form">
-			<h2>Create a tenant</h2>
+			<h2>Create a team</h2>
 			{#if form?.reason}<p class="flash error" role="alert">{form.reason}</p>{/if}
 			<label>
 				<span>Name</span>
@@ -72,15 +72,15 @@
 			</label>
 			{#if data.waits}
 				<p class="muted small">
-					New tenants wait for approval before they can connect GitHub. You will see a notice here
+					New teams wait for approval before they can connect GitHub. You will see a notice here
 					until it is approved.
 				</p>
 			{/if}
-			<button class="button primary">Create tenant</button>
+			<button class="button primary">Create team</button>
 		</form>
 	{:else}
 		<p class="panel">
-			Creating tenants is closed. Ask a colleague who already uses Project Magic to invite you.
+			Creating teams is closed. Ask a colleague who already uses Project Magic to invite you.
 		</p>
 	{/if}
 </div>

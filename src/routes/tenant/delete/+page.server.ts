@@ -10,7 +10,7 @@ export const actions: Actions = {
 		const t = locals.tenant!;
 		const typed = String((await request.formData()).get('slug') ?? '').trim();
 		if (typed !== t.slug)
-			return fail(400, { reason: 'Type the tenant’s address exactly to confirm.' });
+			return fail(400, { reason: 'Type the team’s address exactly to confirm.' });
 		const r = await moveTenant(t.id, 'delete', locals.user!.id);
 		if (!r.ok) return fail(400, { reason: r.reason });
 		// The App is uninstalled from the accounts it was connected to; if GitHub refuses, an admin can do it there.

@@ -132,7 +132,7 @@
 								>
 								{#if data.tenants.length > 1}
 									<form method="POST" action="/tenant/switch" class="tenant">
-										<select name="tenant" aria-label="Tenant">
+										<select name="tenant" aria-label="Team">
 											{#each data.tenants as t (t.id)}
 												<option value={t.id} selected={t.id === data.tenant?.id}>{t.name}</option>
 											{/each}
@@ -140,13 +140,13 @@
 										<button class="button">Switch</button>
 									</form>
 								{:else if data.tenant}
-									<span class="tenant-name" title="Tenant">{data.tenant.name}</span>
+									<span class="tenant-name" title="Team">{data.tenant.name}</span>
 								{/if}
 								{#if data.tenant?.admin && data.tenant.status === 'active'}
 									<a
 										role="menuitem"
 										href="/tenant"
-										aria-current={path.startsWith('/tenant') ? 'page' : undefined}>Tenant</a
+										aria-current={path.startsWith('/tenant') ? 'page' : undefined}>Team</a
 									>
 								{/if}
 								{#if data.user.admin}
@@ -167,7 +167,7 @@
 			{#if data.tenant?.support}
 				<form method="POST" action="/admin/support/end" class="notice support" role="status">
 					<span>
-						Support session on <b>{data.tenant.name}</b>: read-only, and the tenant's admins can see
+						Support session on <b>{data.tenant.name}</b>: read-only, and the team's admins can see
 						it. Ends {data.tenant.until
 							? new Date(data.tenant.until).toLocaleTimeString()
 							: 'within the hour'}.

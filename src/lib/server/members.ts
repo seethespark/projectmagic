@@ -12,7 +12,7 @@ import { hasRoom } from '#lib/core/plans.ts';
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export const INVITATION_DAYS = 14;
-const LAST_ADMIN = 'A tenant needs at least one active admin. Make someone else an admin first.';
+const LAST_ADMIN = 'A team needs at least one active admin. Make someone else an admin first.';
 
 const isTrigger = (e: unknown) => (e as { code?: string })?.code === '23514';
 
