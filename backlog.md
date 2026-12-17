@@ -75,7 +75,7 @@ nothing. Leave it out of List rows and Board cards when it is exactly that, and 
 A row with nothing else to say has no empty line. See `src/lib/components/ItemRow.svelte`.
 
 ### PM78 Walk the whole new-user journey and the pages not yet looked at
-**Status:** todo · **Size:** S · **Type:** chore · **Epic:** EP3 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check of the items it added and their order · **Size:** S · **Type:** chore · **Epic:** EP3 · **For:** agent.claude.opus
 
 The review on 2026-12-16 that produced this epic looked at the Overview, List, Board, an item and the
 add form on a desktop. Still to look at, adding what is found to this epic:
@@ -84,6 +84,54 @@ add form on a desktop. Still to look at, adding what is found to this epic:
 - what each page says when it is empty;
 - phone width;
 - the Epics, Plan, Delivery, Docs, Activity and Ask pages.
+
+**Walked on 2026-12-17**, at 1280px and 390px, on a throwaway database with a stand-in for GitHub: sign-in,
+waiting for approval, connecting, the starter pull request, the first sync and a first item, then every
+page of a new, an empty and a busy project. Every step works. **Found**, most important to a new person
+first: PM79, BUG11, PM80, BUG9, BUG10, BUG12 and PM81. BUG1, BUG2 and BUG5 are still there.
+
+Not looked at: an answer from Ask, as no model was connected; joining by invitation; a real GitHub.
+
+### PM79 A new project says what to do first
+**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+
+Found by PM78. After connecting, the List is where a new person first meets the product, and it is a dead
+end: a closed "Preamble" and "Drag a row onto another", with no rows. Other empty pages are no better:
+
+- **List:** say that the backlog is empty and offer *Add the first item*, with what to tell an agent
+  instead. Leave out the Preamble and the drag hint until there are items.
+- **Board:** the same, in place of six columns of 0 and a paragraph about dragging.
+- **Overview card:** "done 0 in 14 days" and "No branches with work on them" for a project with no items.
+  Say that it is set up, and link to adding one.
+- **Delivery:** two blank charts, dashes and "0 of 0 deploys". With nothing stored it says deliveries are
+  read "after the PM9 migration has been run", which only we understand. Say what will appear and when.
+
+**Done when:** a project fresh from the starter pull request has one clear next step on the Overview, List
+and Board, and no empty chart.
+
+### PM80 Tell people when a team asks for approval, and when it gets it
+**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+
+Found by PM78. While sign-up needs approval, a new team waits and nobody is told: the request shows only on
+`/admin/tenants`, and the person has to come back and look. Most won't. Project Magic holds no email
+addresses.
+
+To decide with Nick: the request can go to the Slack channel that PM55's alerts use. For the answer, either
+ask for an email address when the team is created (the privacy policy then changes), or say on the waiting
+page how long approval usually takes and link to the demo meanwhile.
+
+### PM81 Plain words on the pages a new person meets
+**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
+
+Found by PM78. Change words only, except for the address:
+
+- **Delivery:** "The founder queue" to "Waiting on a person"; the Overview card's "in the queue" to match.
+- **Audit:** actions read `tenant.created` on `tenant:1`, with raw JSON. Say "Created the team".
+- **Create a team** asks for an address that "cannot be changed later", but no page's address uses it: it
+  is only typed to confirm deleting the team. Stop asking, and make it from the name.
+- `slugify` in `src/lib/core/tenants.ts` turns "Ana's Bakery" into `ana-s-bakery`: drop apostrophes first,
+  both ' and ’.
+- **Epics**, when empty, explains `### EP1 Title` before what an epic is for.
 
 ### PM22 Make the item form explain itself, and add Type
 **Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm22-form-hints-type` · **Change:** routine
