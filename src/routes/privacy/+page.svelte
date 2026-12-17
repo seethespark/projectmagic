@@ -14,7 +14,7 @@
 <PublicPage>
 	<article class="prose">
 		<h1>Privacy policy</h1>
-		<p class="muted">Last updated 26 October 2026</p>
+		<p class="muted">Last updated 17 December 2026</p>
 
 		<h2>Who we are</h2>
 		<p>
@@ -47,6 +47,11 @@
 			<li>
 				<strong>What you do here</strong>: the edits and comments you make (which are also commits
 				in your repositories on GitHub), your preferences, and feedback you send.
+			</li>
+			<li>
+				<strong>Your email address</strong>, only if you give one in <em>Settings</em> for the daily email.
+				It is sent nothing else, apart from a link to confirm it, and other people in your teams don’t
+				see it.
 			</li>
 			<li>
 				<strong>A team’s Slack webhook</strong>, encrypted, if a team admin sets up the daily
@@ -98,6 +103,11 @@
 				<strong>Slack</strong>: only if a team admin sets up the digest, and then only to that
 				team’s own Slack.
 			</li>
+			<li>
+				<strong>Postmark</strong>: sends our email, only if you give an address. It receives your
+				address and the email’s text, which names items in your projects. It doesn’t tell us whether
+				you open an email or follow a link.
+			</li>
 		</ul>
 		<p>
 			Some of these process data outside the UK, including in the United States. Where they do, the
@@ -118,6 +128,10 @@
 				Repository content is a cache: it is refreshed from GitHub, and file text that is no longer
 				current is dropped after 14 days.
 			</li>
+			<li>
+				Your email address: until you remove it in <em>Settings</em>. Each daily email has a link to
+				stop it.
+			</li>
 			<li>Fault and background-job records: 90 days. Invitations: 14 days unless accepted.</li>
 			<li>
 				A deleted team, with its projects and records, is removed for good 30 days after it is
@@ -125,9 +139,9 @@
 			</li>
 			<li>
 				Deleting your account (<em>Settings → Delete your account</em>) removes your account, your
-				GitHub token, your preferences and your feedback at once. Records of edits and admin actions
-				stay with their team, no longer linked to you. Commits you made stay in your repositories on
-				GitHub.
+				GitHub token, your email address, your preferences and your feedback at once. Records of
+				edits and admin actions stay with their team, no longer linked to you. Commits you made stay
+				in your repositories on GitHub.
 			</li>
 		</ul>
 

@@ -103,13 +103,18 @@ export interface DigestItem {
 	url: string;
 }
 
+/** A project's part of the digest, in Slack (PM39) and by email (PM44). */
+export interface DigestProject {
+	name: string;
+	url: string;
+	items: DigestItem[];
+}
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const KIND = { built: 'to check', blocked: 'blocked', reply: 'agent replied' } as const;
+export const KIND = { built: 'to check', blocked: 'blocked', reply: 'agent replied' } as const;
 
 /** The message, or null when nothing waits: an empty digest is never sent. */
-export function digestMessage(
-	projects: { name: string; url: string; items: DigestItem[] }[]
-): { text: string } | null {
+export function digestMessage(projects: DigestProject[]): { text: string } | null {
 	const withItems = projects.filter((p) => p.items.length);
 	if (!withItems.length) return null;
 	const total = withItems.reduce((n, p) => n + p.items.length, 0);

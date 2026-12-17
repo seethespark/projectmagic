@@ -37,6 +37,8 @@ exports[`every route has an access rule (spec §11.2) > lists what each route ch
   "/demo/acme/i/[id]": "public",
   "/demo/acme/plan": "public",
   "/demo/github/[...path]": "public",
+  "/email/confirm/[token]": "public",
+  "/email/unsubscribe/[token]": "public",
   "/feedback": "signed-in",
   "/invite/[token]": "signed-in",
   "/p/[repo]": "project: view",

@@ -16,6 +16,59 @@
 		<p>Signed in with GitHub as <code>@{data.login}</code>.</p>
 	</section>
 
+	{#if data.email}
+		<section id="email">
+			<h2>Daily email</h2>
+			{#if form?.emailDone}<p class="flash" role="status">{form.emailDone}</p>{/if}
+			{#if form?.emailReason}<p class="flash error" role="alert">{form.emailReason}</p>{/if}
+			<p class="muted">
+				What is built or blocked and waiting on a person, in every project you can open. It is sent
+				each morning, only when something is waiting. Your address is used for nothing else, and
+				isn’t shown to your team.
+			</p>
+			{#if data.email.email}
+				<p>
+					{#if data.email.confirmed}
+						It is <b>{data.email.digest ? 'on' : 'off'}</b> for <b>{data.email.email}</b>.
+					{:else if data.email.problem}
+						<b>{data.email.email}</b>: {data.email.problem}
+					{:else}
+						<b>{data.email.email}</b> isn’t confirmed yet. Open the link in the email sent to it.
+					{/if}
+				</p>
+				<div class="buttons">
+					{#if data.email.confirmed}
+						<form method="POST" action="?/emailDigest">
+							<input type="hidden" name="on" value={data.email.digest ? '0' : '1'} />
+							<button class="button">Turn it {data.email.digest ? 'off' : 'on'}</button>
+						</form>
+					{:else}
+						<form method="POST" action="?/email">
+							<input type="hidden" name="email" value={data.email.email} />
+							<button class="button">Send the link again</button>
+						</form>
+					{/if}
+					<form method="POST" action="?/emailRemove">
+						<button class="button">Remove the address</button>
+					</form>
+				</div>
+			{/if}
+			<form method="POST" action="?/email" class="form">
+				<label
+					><span>{data.email.email ? 'Use another address' : 'Email address'}</span><input
+						type="email"
+						name="email"
+						autocomplete="email"
+						maxlength="254"
+						value={form?.typed ?? ''}
+						required
+					/></label
+				>
+				<button class="button">Send a link to confirm it</button>
+			</form>
+		</section>
+	{/if}
+
 	{#if page.data.ai}
 		<section>
 			<h2>Inferred statuses</h2>
@@ -91,3 +144,12 @@
 		<button class="button danger">Delete my account</button>
 	</form>
 </div>
+
+<style>
+	.buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-bottom: 1.2rem;
+	}
+</style>

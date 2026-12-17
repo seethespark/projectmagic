@@ -625,7 +625,12 @@ set up. `scripts/sync.ts` (§12) never sets up repositories.
   and post the **daily digest** (PM39) of each active tenant with a Slack webhook whose
   `digest_sent_on` isn't today: what waits on a person in each project with a backlog (agents'
   replies, then the founder queue, §16, oldest first, with its age and reason, each linked), sent
-  only when something waits, then `digest_sent_on` set to today. It answers `{ok: true, result:
+  only when something waits, then `digest_sent_on` set to today; and send the **daily email** (PM44,
+  §17.9) to each person, not disabled, with a confirmed address, `digest` on and
+  `user_email.digest_sent_on` before today. It has the same content, across every team they are in, for the
+  projects `can()` lets them view at that moment, up to 20 items a project. Each is claimed before it is
+  sent and given back if it fails; a run stops after 60 s, or after three failures in a row that aren't
+  an address's fault, and whoever is left is first the next day. It answers `{ok: true, result:
   {"<owner>/<repo>": "ran" | "queued" | "deferred"}, digests: {sent, failed}}`. Each later step
   catches its own failure, so one doesn't stop the rest.
 - **A Refresh button** on every project page (`POST /p/{repo}/sync`) syncs now. It and the
@@ -771,7 +776,8 @@ installations, audit log, `project.tenant_id` and `over_limit`, `membership.sour
 `installation.token_error`, `app_user.refresh_error`, `tenant_setting.digest_last_error` and
 `digest_failed_at`, §22); `017_acceptance`
 (`edit_log.rule` and `project.accept_claimed_at`, §10.1a); `018_approve_edits`
-(`edit_commit`, and `project.approve_edits_*` and `approving_*`, §10.2a).
+(`edit_commit`, and `project.approve_edits_*` and `approving_*`, §10.2a); `019_email`
+(`user_email`, PM44).
 
 ## 9. The views
 
@@ -1587,6 +1593,8 @@ and install it on the chosen repositories (*Only select repositories*).
 | `BILLING_PROVIDER` | unset, billing is off; `stub` (the only value allowed) takes no money |
 | `BILLING_STUB` | set, the stub is allowed on a production deploy too |
 | `VERCEL_ENV` | set by Vercel: `production`, `preview` or `development` |
+| `POSTMARK_SERVER_TOKEN` | the Postmark server that sends email (PM44); unset, email is off |
+| `EMAIL_FROM` | the sender; default `Project Magic <notifications@projectmagic.work>` |
 | `CRON_SECRET` | set by Vercel; the daily cron route checks it |
 | `TEST_DATABASE_URL` | tests only: the Postgres the tenancy tests run against (§12) |
 
@@ -2278,6 +2286,16 @@ units, GBP); a blank price takes it off sale and moves nobody.
 ### 17.9 Screens
 
 - **Personal settings** (`/settings`, "Your settings"): "Signed in with GitHub as `@<login>`.";
+  the **daily email** (PM44, `#email`; absent while `POSTMARK_SERVER_TOKEN` is unset or before
+  migration 019, unless they have an address to remove): an address, which is sent a link to confirm it
+  and nothing else until they do; *Turn it off/on*; *Send the link again*; *Remove the address*. A
+  confirmation can be sent once a minute and five times a day, and removing the address doesn't reset
+  that. An address Postmark refuses (codes 300 and 406) is unconfirmed, and Settings says so. Email goes
+  through Postmark's transactional stream with no tracking, from a sender that takes no replies, and says
+  to use Feedback. Each digest has a `List-Unsubscribe` header and a link to stop it. The links,
+  `/email/confirm/[token]` (three days) and `/email/unsubscribe/[token]` (no limit), are public: the token is
+  signed, names the person and a hash of the address, and fails once the address changes. Opening one
+  changes nothing, as mail scanners open links; its button does;
   *Inferred statuses* (when AI is available: "For an item with no meta line, a model can propose a
   status. They are **shown/hidden** in your views. This is your choice alone." and *Hide/Show
   inferred statuses*); their tenants with their role and *Leave* ("You left the tenant."), or "You

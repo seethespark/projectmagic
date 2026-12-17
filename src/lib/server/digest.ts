@@ -3,7 +3,7 @@
 // and never when nothing waits. Before migration 015 the columns are missing, and there is no digest.
 import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { founderQueue } from '#lib/core/delivery.ts';
-import { digestMessage, type DigestItem } from '#lib/core/evidence.ts';
+import { digestMessage, type DigestItem, type DigestProject } from '#lib/core/evidence.ts';
 import { decrypt, encrypt } from './crypto.ts';
 import { db } from './db.ts';
 import { loadEvents } from './delivery.ts';
@@ -60,46 +60,56 @@ export async function setSlackWebhook(
 	});
 }
 
-/** What waits on a person in each of the tenant's projects, oldest first. */
-export async function digestFor(tenantId: string, origin: string, now = Date.now()) {
-	const projects = [];
-	for (const p of await allProjects(tenantId)) {
-		const s = await loadProjectState(p.id);
-		if (!s.hasBacklog) continue;
-		const { changes } = await loadEvents(p.id).catch(() => ({ changes: [] }));
-		const url = `${origin}/p/${p.param}`;
-		const itemUrl = (id: string) => `${url}/i/${encodeURIComponent(id)}`;
-		const replies: DigestItem[] = s.items
-			.filter((i) => i.reply)
+/** What waits on a person in one project, oldest first, or null if it has no backlog. */
+export async function projectDigest(
+	p: { id: string; param: string },
+	origin: string,
+	now = Date.now()
+): Promise<DigestProject | null> {
+	const s = await loadProjectState(p.id);
+	if (!s.hasBacklog) return null;
+	const { changes } = await loadEvents(p.id).catch(() => ({ changes: [] }));
+	const url = `${origin}/p/${p.param}`;
+	const itemUrl = (id: string) => `${url}/i/${encodeURIComponent(id)}`;
+	const replies: DigestItem[] = s.items
+		.filter((i) => i.reply)
+		.map((i) => ({
+			id: i.id,
+			title: i.titleText,
+			kind: 'reply',
+			waiting: null,
+			days: null,
+			url: itemUrl(i.id)
+		}));
+	const queue: DigestItem[] = founderQueue(
+		s.items
+			.filter((i) => !i.reply)
 			.map((i) => ({
 				id: i.id,
 				title: i.titleText,
-				kind: 'reply',
-				waiting: null,
-				days: null,
-				url: itemUrl(i.id)
-			}));
-		const queue: DigestItem[] = founderQueue(
-			s.items
-				.filter((i) => !i.reply)
-				.map((i) => ({
-					id: i.id,
-					title: i.titleText,
-					status: i.status,
-					waiting: i.waiting,
-					assignee: i.assignee
-				})),
-			changes,
-			now
-		).map((f) => ({
-			id: f.id,
-			title: f.title,
-			kind: f.status === 'built' ? 'built' : 'blocked',
-			waiting: f.waiting,
-			days: f.days,
-			url: itemUrl(f.id)
-		}));
-		projects.push({ name: s.name, url, items: [...replies, ...queue] });
+				status: i.status,
+				waiting: i.waiting,
+				assignee: i.assignee
+			})),
+		changes,
+		now
+	).map((f) => ({
+		id: f.id,
+		title: f.title,
+		kind: f.status === 'built' ? 'built' : 'blocked',
+		waiting: f.waiting,
+		days: f.days,
+		url: itemUrl(f.id)
+	}));
+	return { name: s.name, url, items: [...replies, ...queue] };
+}
+
+/** The Slack message of what waits on a person in each of the tenant's projects. */
+export async function digestFor(tenantId: string, origin: string, now = Date.now()) {
+	const projects: DigestProject[] = [];
+	for (const p of await allProjects(tenantId)) {
+		const d = await projectDigest(p, origin, now);
+		if (d) projects.push(d);
 	}
 	return digestMessage(projects);
 }

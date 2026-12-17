@@ -153,7 +153,7 @@ The rest is proposed:
   to a repository.
 
 ### PM44 Email digest
-**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Postmark set up, then Nick's check · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `feat/pm44-email` · **Change:** customer
 
 Follows PM39, for people who don't use Slack. Project Magic doesn't know anyone's email address
 today: PM82 asks for it. **Agreed with Nick on 2026-12-17** to build it before launch, as PM82 can't
@@ -162,6 +162,15 @@ confirm an address, or send anything to it, without a sender.
 **The provider is Postmark**, which Nick already uses for other applications (2026-12-17). It needs a server
 of its own there, projectmagic.work verified as a sender (DKIM and Return-Path records), the server's token
 in Vercel, and an unsubscribe link. Same content as PM39's digest.
+
+**Agreed with Nick on 2026-12-17:** it comes from `notifications@projectmagic.work`, takes no replies for now,
+and points people to Feedback.
+
+Built: *Settings → Daily email* takes an address, sends a link to confirm it, and turns the email off or
+removes the address. The daily cron then sends what waits on a person in every project that person can
+open, across their teams, only when something waits. Each email has a link to stop it. PM82 asks for the
+address at sign-up. The privacy policy names Postmark. Until `POSTMARK_SERVER_TOKEN` is set, none of it
+shows. It needs migration 019 (`make migrate`).
 
 ### PM81 Plain words on the pages a new person meets
 **Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
