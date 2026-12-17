@@ -88,17 +88,18 @@ export async function acceptances(projectId: string): Promise<Acceptance[]> {
 	}));
 }
 
-/** One automatic acceptance at a time; null when another runs, or before migration 017. */
-async function claim(projectId: string): Promise<boolean> {
-	const rows = await db()`
-		update project p set accept_claimed_at = now() from tenant t
+/** One automatic acceptance at a time: when this one claimed it; null when another runs, or before migration 017. */
+async function claim(projectId: string): Promise<string | null> {
+	// As text: a Date would lose the microseconds that tell one claim from another.
+	const rows = await db()<{ at: string }[]>`
+		update project p set accept_claimed_at = clock_timestamp() from tenant t
 		where p.id = ${projectId} and t.id = p.tenant_id and t.status = 'active' and not p.over_limit
 		and (p.accept_claimed_at is null or p.accept_claimed_at < now() - interval '3 minutes')
-		returning p.id`.catch((e) => {
+		returning p.accept_claimed_at::text as at`.catch((e) => {
 		if (missingSchema(e)) return [];
 		throw e;
 	});
-	return rows.length > 0;
+	return rows[0]?.at ?? null;
 }
 
 /**
@@ -106,7 +107,7 @@ async function claim(projectId: string): Promise<boolean> {
  * `accept_auto` is on. Called after a sync. Returns how many were accepted; never throws.
  */
 export async function acceptByRule(projectId: string): Promise<number> {
-	let claimed = false;
+	let claimed: string | null = null;
 	try {
 		const s = await loadProjectState(projectId, { pending: false });
 		if (!s.acceptAuto || s.accept === 'none' || s.health.lastError) return 0;
@@ -141,8 +142,7 @@ export async function acceptByRule(projectId: string): Promise<number> {
 		return 0;
 	} finally {
 		if (claimed)
-			await db()`update project set accept_claimed_at = null where id = ${projectId}`.catch(
-				() => {}
-			);
+			await db()`update project set accept_claimed_at = null
+				where id = ${projectId} and accept_claimed_at::text = ${claimed}`.catch(() => {});
 	}
 }

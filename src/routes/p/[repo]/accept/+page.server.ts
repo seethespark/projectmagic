@@ -72,6 +72,12 @@ export const actions: Actions = {
 		}
 		if (out.detail && !out.saved) return fail(409, { message: out.detail, reauth: false });
 		const skipped = changed + items.length - out.saved;
+		// One file's commit landed and the next was refused: say so, rather than only count.
+		if (out.detail)
+			return fail(409, {
+				message: `Accepted ${out.saved} of ${items.length}. ${out.detail}`,
+				reauth: false
+			});
 		redirect(
 			303,
 			`/p/${params.repo}/accept?accepted=${out.saved}${skipped ? `&skipped=${skipped}` : ''}${out.pending ? '&pending=1' : ''}${out.lagging ? '&lag=1' : ''}`

@@ -237,6 +237,23 @@ describe.skipIf(!url)('acceptance (PM68)', () => {
 		expect(r.accept_claimed_at).toBeNull();
 	});
 
+	it('reads a late approval, only for the items that wait for one', async () => {
+		const { refreshApprovals } = await import('./delivery-sync.ts');
+		const asked: number[] = [];
+		const gh = {
+			graphql: async (_: string, v: { number: number }) => {
+				asked.push(v.number);
+				const author = { __typename: 'User', login: 'sam-lee' };
+				const nodes = [{ state: 'APPROVED', author }];
+				return { repository: { pullRequest: { latestOpinionatedReviews: { nodes } } } };
+			}
+		} as never;
+		await refreshApprovals(gh, sql!, project, '/repos/acme/web', []);
+		await refreshApprovals(gh, sql!, project, '/repos/acme/web', ['AA5']);
+		expect(asked).toEqual([3]);
+		expect(await auto()).toBe(3);
+	});
+
 	it('accepts several as a person in one commit, under their name and the rule', async () => {
 		const { edits } = await import('./edits.ts');
 		const { loadProjectState } = await import('./project-state.ts');

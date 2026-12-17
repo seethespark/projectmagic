@@ -67,8 +67,10 @@
 	const forOptions = $derived(
 		[...new Set([...(data.item?.forChoices ?? []), forValue].filter(Boolean))].sort()
 	);
-	const acceptedBy = (a: { by: string | null; rule: string | null }) =>
-		a.by ? `@${a.by}${a.rule ? `, under the rule “${a.rule}”` : ''}` : `the rule “${a.rule}”`;
+	const acceptedBy = (a: { by: string | null; rule: string | null }) => {
+		if (a.by) return `@${a.by}${a.rule ? `, under the rule “${a.rule}”` : ''}`;
+		return a.rule ? `the rule “${a.rule}”` : 'someone whose account has been deleted';
+	};
 	const RULES: Record<number, string> = {
 		1: 'done in the backlog',
 		2: 'a linked pull request is open',

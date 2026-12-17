@@ -25,11 +25,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 	);
 	// How many built items each project's accept setting covers (PM68): a count, linking to the list.
 	const covered = await Promise.all(
-		states.map(async (s, i) => {
+		states.map((s, i) => {
 			if (s.accept === 'none' || !s.items.some((x) => x.status === 'built')) return 0;
-			const saved = await loadProjectState(projects[i].id, { pending: false });
-			const found = await verdicts(projects[i].id, saved).catch(() => ({}));
-			return Object.values(found).filter((v) => v.rule).length;
+			return loadProjectState(projects[i].id, { pending: false })
+				.then((saved) => verdicts(projects[i].id, saved))
+				.then(
+					(found) => Object.values(found).filter((v) => v.rule).length,
+					() => 0
+				);
 		})
 	);
 	// Projects with a backlog first; the rest are repositories the App can see but that aren't tracked yet.

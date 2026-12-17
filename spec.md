@@ -1144,7 +1144,7 @@ and gives a reason whenever an item waits. Anything unknown waits.
 - Main's own meta line says `built` (§7.2 rule 4).
 - It has no unsaved edit, unread agent's reply (`Reply:`) or unread comment (`Comment:`).
 - `Waiting:` is empty or only the routine check: "check", "acceptance", "review", "look", "approval" or
-  "sign-off", alone or as "a …", "the …", "your …", "a person's …", "the owner's …" or "Sam's …", where
+  "sign-off", alone or as "a …", "the …", "your …", "a person's …" (or human's, owner's or founder's) or "Sam's …", where
   Sam starts the login of a tenant member or a name used in `For: person.…`. Anything more ("Sam's check
   on a phone", "the lawyer's review") is something specific and waits, under `all` too.
 - Under `internal`, its `Change:` is `routine`; or it is `reviewed` and **every** stored merged PR naming
@@ -1154,7 +1154,9 @@ and gives a reason whenever an item waits. Anything unknown waits.
 one approves and none still asks for changes. Apps don't count. With `accept_approval: merge`, a PR merged
 by a person counts too; this is weaker, since an agent using that person's account could merge. The
 delivery sync keeps the approvers and who merged on the PR's event (§16.6), for PRs merged in the last
-30 days. A PR whose reviews haven't been read isn't approved.
+30 days. A PR whose reviews haven't been read isn't approved. Each sync
+reads again the reviews of unapproved PRs that a built `reviewed` item needs, so approving after the merge
+works.
 
 **In bulk** (`/p/{repo}/accept`, editors): the covered items with their evidence, ticked except where CI
 failed, then the ones still waiting and why. *Accept n items* judges them again and writes one commit

@@ -336,6 +336,33 @@ async function syncPrs(
 	}
 }
 
+/**
+ * Reads again the reviews of merged PRs nobody had approved (PM68), where `awaiting`, the built
+ * `reviewed` items, still need it: a person may approve after the merge. Only those, since in most
+ * repositories most PRs never get a review.
+ */
+export async function refreshApprovals(
+	gh: GitHubClient,
+	sql: Sql,
+	projectId: string,
+	base: string,
+	awaiting: string[]
+): Promise<void> {
+	if (!awaiting.length) return;
+	const ids = new Set(awaiting.map((i) => i.toLowerCase()));
+	const rows = await sql<{ key: string; backlog: string[] | null }[]>`
+		select key, data->'backlog' as backlog from event
+		where project_id = ${projectId} and kind = 'pr' and data->'evidence'->'approvals' = '[]'::jsonb
+		and at > now() - ${`${EVIDENCE_DAYS} days`}::interval order by at desc`;
+	const wanted = rows.filter((r) => r.backlog?.some((b) => ids.has(b.toLowerCase())));
+	for (const r of wanted.slice(0, EVIDENCE_PER_SYNC)) {
+		const approvals = await approvalsOf(gh, base, Number(r.key));
+		if (approvals.length)
+			await sql`update event set data = jsonb_set(data, '{evidence,approvals}', ${sql.json(approvals)})
+				where project_id = ${projectId} and kind = 'pr' and key = ${r.key}`;
+	}
+}
+
 interface Run {
 	id: number;
 	head_sha: string;
@@ -395,6 +422,7 @@ async function syncRuns(gh: GitHubClient, sql: Sql, projectId: string, base: str
 const PERMISSION: Record<string, string> = {
 	deploys: 'Deployments',
 	'pull requests': 'Pull requests',
+	reviews: 'Pull requests',
 	'CI runs': 'Actions'
 };
 
@@ -422,12 +450,15 @@ export async function syncDelivery(
 	gh: GitHubClient,
 	sql: Sql,
 	project: { id: string; owner: string; repo: string },
-	config: Config
+	config: Config,
+	/** Built `reviewed` items, whose approval may still come (PM68). */
+	awaiting: string[] = []
 ): Promise<void> {
 	const base = `/repos/${project.owner}/${project.repo}`;
 	const steps: [string, () => Promise<void>][] = [
 		['deploys', () => syncDeploys(gh, sql, project.id, base, config)],
 		['pull requests', () => syncPrs(gh, sql, project.id, base, config.main, config)],
+		['reviews', () => refreshApprovals(gh, sql, project.id, base, awaiting)],
 		['CI runs', () => syncRuns(gh, sql, project.id, base, config.main)]
 	];
 	for (const [what, run] of steps) {

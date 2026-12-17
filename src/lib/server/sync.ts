@@ -2,6 +2,8 @@
 // with their PRs and the oids of the tracked files, then text only for blobs not already parsed.
 // Parsing is keyed by blob oid. Then done detection walks main's new commits to the backlog.
 // No SvelteKit imports: the GitHub clients and the database are passed in.
+import { normaliseChange } from '#lib/core/meta.ts';
+import type { StoredBacklog } from '#lib/core/state.ts';
 import { parseBlob } from '#lib/core/blob.ts';
 import { defaults, parseConfig, type Config } from '#lib/core/config.ts';
 import {
@@ -327,7 +329,18 @@ export async function syncProject(
 				)
 			: { newCommits: 0, done: 0 };
 
-	await syncDelivery(gh, sql, project, cfg);
+	// Built items that need a person's approval, when the project's rules look for one (PM68).
+	const awaiting: string[] = [];
+	const oids = [mainRef && backlogPath(mainRef), bugsPath].flatMap((p) =>
+		p && mainRef?.files[p] ? [mainRef.files[p]] : []
+	);
+	if (cfg.accept === 'internal' && oids.length)
+		for (const r of await sql<{ parsed_json: StoredBacklog }[]>`
+			select parsed_json from blob_parse where kind = 'backlog' and oid in ${sql(oids)}`)
+			for (const i of r.parsed_json.items)
+				if (i.meta?.status === 'built' && normaliseChange(i.meta.change) === 'reviewed')
+					awaiting.push(i.id);
+	await syncDelivery(gh, sql, project, cfg, awaiting);
 
 	await sql`update project set config_json = ${sql.json(JSON.parse(JSON.stringify(cfg)))},
 		last_sync_at = now(), last_error = null where id = ${project.id}`;
