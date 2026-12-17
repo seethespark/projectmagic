@@ -896,13 +896,13 @@ Branches (active branches, main included). Board, Plan, Delivery and Docs have n
   another status, *bug*, job, `For:`, epic, size), and the source line, with "waiting on …", "no meta
   line" and the inferred status (§13) after it, all joined by ` · ` (the source "the backlog" itself is left out — it is the usual answer and says nothing, PM77; a row with nothing else to say has no empty line). Above the list, "In the file’s
   order, which is its priority." Filters: **Status** (`all`, or each in the order of Appendix D),
-  **Area** (`all`, or each area in use, sorted; the `Job` key and heading tag, PM22), **Show done** (a tick-box with the count of done items
+  **Job** (`all`, or each job in use, sorted), **Show done** (a tick-box with the count of done items
   on main; done items are hidden unless asked for, or a status is chosen, which disables the box,
   PM26), **Type** (`all`, or each type in use; shown when any item has one), **Epic** (`any`, or each
   epic as `<id> <title>`; shown when any exist), and **For** (`anyone`, `mine` when signed in, then
   `people`, `agents` and each other value in use, sorted). Each is mirrored in the URL (`status`,
   `job`, `done=1`, `type`, `epic`, `for`, by a shallow replace) so a filtered list can be shared.
-  While a Status, Area, Type, Epic or For filter is set, notes and the preamble are hidden. A section
+  While a Status, Job, Type, Epic or For filter is set, notes and the preamble are hidden. A section
   is shown only when it has a row to show, unless nothing is filtered *and* done items are shown: so
   by default a section with only done items, only notes, or nothing is hidden. *Add item* and *Add
   bug* for editors (`/new` and `/new?bug=1`). A **Health** panel (collapsed, `#health`, shown when

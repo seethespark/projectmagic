@@ -51,7 +51,7 @@
 			<span class="source">
 				{#each parts as p, i (i)}{#if i}
 						·
-					{/if}{#if p.cls}<span class={p.cls} title={p.title ?? ''}
+					{/if}{#if p.cls}<span class={p.cls} title={p.title}
 							>{#if p.html}{@html p.html}{:else}{p.text}{/if}</span
 						>{:else if p.html}{@html p.html}{:else}{p.text}{/if}{/each}
 			</span>
