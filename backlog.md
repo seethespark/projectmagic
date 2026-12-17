@@ -93,7 +93,7 @@ first: PM79, BUG11, BUG9, BUG10, BUG12 and PM81, and PM80 before launch. BUG1, B
 Not looked at: an answer from Ask, as no model was connected; joining by invitation; a real GitHub.
 
 ### PM79 A new project says what to do first
-**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
 
 Found by PM78. After connecting, the List is where a new person first meets the product, and it is a dead
 end: a closed "Preamble" and "Drag a row onto another", with no rows. Other empty pages are no better:
@@ -108,6 +108,10 @@ end: a closed "Preamble" and "Drag a row onto another", with no rows. Other empt
 
 **Done when:** a project fresh from the starter pull request has one clear next step on the Overview, List
 and Board, and no empty chart.
+
+**Built:** as above, with one addition. A `backlog.md` whose headings have no ids used to look empty, as
+the List hid them; now it says how many there are and why, and shows them. A project whose items have all
+shipped says "Nothing left in the backlog". Checked in a browser on desktop and phone with a stand-in for GitHub.
 
 ### PM80 Open sign-up before launch
 **Status:** todo · **Size:** S · **Type:** chore · **Epic:** EP3 · **For:** person.nickwhiteley

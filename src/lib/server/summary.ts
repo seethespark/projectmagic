@@ -36,6 +36,8 @@ export function summarise(s: ProjectState, now = Date.now()) {
 		lastError: h.lastError,
 		lastCommit: s.lastCommit,
 		hasBacklog: s.hasBacklog,
+		/** Set up, with nothing added or shipped yet (PM79). */
+		fresh: s.hasBacklog && !s.items.length && !s.done.length,
 		notices,
 		counts,
 		done14,

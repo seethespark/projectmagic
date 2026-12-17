@@ -859,6 +859,9 @@ each linking to its project). Each card shows:
 - a count per status of every item on main, except done, in the status order of Appendix D and only
   where it isn't zero, each a pill and the number linking to the List filtered by it
   (`?status=`), then the done pill with "<n> in 14 days" (items shipped in the last 14 days);
+- for a project with a backlog but no items and nothing shipped (PM79), "It’s set up, with no items
+  yet.", with *Add the first item* for editors, in place of the counts, an empty delivery line and an
+  empty *In flight*;
 - the delivery line (§16.5), when there is anything to show;
 - **Waiting on you · <n>**: the items with `Reply:` (PM32), then the built and blocked items that
   have a waiting reason, the first three with their id, title, status pill and reason ("An agent
@@ -890,6 +893,12 @@ need a merge by hand.** <detail> PR #n"; and, for editors where the project allo
 included), Epics (epics), Done (unpruned plus shipped items; deleted ones aren't counted) and
 Branches (active branches, main included). Board, Plan, Delivery and Docs have none.
 
+- **List and Board with no items** (PM79): in place of the filters, columns and drag hints, a panel,
+  "No items yet" ("Nothing left in the backlog" once something has shipped), with *Add the first item*
+  and a text to give a coding agent, with *Copy*. People who can't edit see only that work will appear.
+  On the List, headings without an id are counted in the panel and shown under it as notes, and the
+  preamble is left out when it is only the starter file's. The Board keeps its columns when something
+  shipped in the last 30 days.
 - **List** (count: items) — the default, because order is priority. The backlog in document order,
   as written: the preamble (collapsed, *Preamble*), items and notes (notes collapsed, by title) under
   their section headings and intros. Each item is a row that opens in place to show its body: status
@@ -1870,8 +1879,9 @@ show production faults that no PR has fixed yet.
   lead and cycle time over items shipped in 4 weeks); **The founder queue**, oldest first, with each
   item's status, days waiting ("age unknown" without history) and reason; **Main's CI** (runs in 4
   weeks, linking to Actions on main, the failure rate or count, red now or the longest red stretch, and
-  how many runs never started). Without stored events: "No deployments, merged pull requests or CI
-  runs are stored yet. They are read on the next sync (after the PM9 migration has been run)." Each
+  how many runs never started). When all the figures are empty, one panel
+  takes the place of every section (PM79): "Nothing to measure yet", and what fills each in. A chart
+  whose weeks are all 0 isn't drawn. Each
   section has its anchor: `#deploys`, `#lead`, `#failure`, `#restore`, `#throughput`, `#queue`,
   `#health`. The tab's own lines: "How this project moves, against its own past. Counts are shown as
   counts until there are enough for a rate, and there are no targets. Deploys of a Project Magic edit

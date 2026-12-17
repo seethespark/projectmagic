@@ -6,6 +6,7 @@ import { diffLines } from '#lib/core/diff.ts';
 import { driftAsk, driftText, type Drift } from '#lib/core/drift.ts';
 import type { Evidence } from '#lib/core/evidence.ts';
 import { isChangeKind } from '#lib/core/meta.ts';
+import { isStarterPreamble } from '#lib/core/scaffold.ts';
 import type { DoneView, ItemView, PlanTaskView, ProjectState } from '#lib/core/state.ts';
 import { assigneesInUse, epicsInUse, row, sourceText, typesInUse } from './item-view.ts';
 import type { ItemLinks, Resolved } from './cross.ts';
@@ -39,7 +40,11 @@ export function listView(s: ProjectState, drift: Drifts) {
 		].sort((a, b) => a.start - b.start);
 	const h = s.health;
 	return {
-		preambleHtml: s.preambleText.trim() ? md(s, s.preambleText) : null,
+		// Not the text a new backlog starts with, until there is a list for it to be above (PM79).
+		preambleHtml:
+			s.preambleText.trim() && (s.items.length || !isStarterPreamble(s.preambleText))
+				? md(s, s.preambleText)
+				: null,
 		top: entries(null),
 		sections: s.sections.map((sec) => ({
 			title: sec.titleText,

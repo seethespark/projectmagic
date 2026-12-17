@@ -6,6 +6,7 @@
 	import EpicFilter from '#lib/components/EpicFilter.svelte';
 	import FilterBar from '#lib/components/FilterBar.svelte';
 	import ItemRow from '#lib/components/ItemRow.svelte';
+	import FirstItem from './FirstItem.svelte';
 	import { shownUrl } from '#lib/address.ts';
 	import { assigneeFilter, assigneeMatches } from '#lib/core/assignee.ts';
 	import { dragHandlers, type MoveState } from '#lib/move.ts';
@@ -23,6 +24,8 @@
 	let showDone = $state(page.url.searchParams.get('done') === '1');
 	const forPath = $derived(assigneeFilter(assignee, page.data.user?.login ?? null));
 	const h = $derived(data.health);
+	// Nothing to filter, drag or be above: say what to do first instead (PM79).
+	const empty = $derived(!page.data.project.counts.items);
 	const notices = $derived(
 		h.warnings.length +
 			h.disagreements.length +
@@ -68,7 +71,7 @@
 	const filtered = $derived(!!status || !!job || !!epic || !!type || !!forPath);
 	const moves = $state<MoveState>({ busy: null, message: null });
 	// Reordering needs the whole list in view: not while filtered.
-	const canDrag = $derived(page.data.project.canEdit && !filtered);
+	const canDrag = $derived(page.data.project.canEdit && !filtered && !empty);
 	// A dropped item shows in its new place while the move is saved, then the real data replaces it.
 	let moving = $state<{ id: string; to: string } | null>(null);
 	type Entry = (typeof data.top)[number];
@@ -125,60 +128,64 @@
 		other tabs.
 	</p>
 {:else}
-	<div class="tools">
-		<p class="muted small">In the file’s order, which is its priority.</p>
-		<FilterBar
-			active={[status, job, epic, type, assignee].filter(Boolean).length + (showDone ? 1 : 0)}
-		>
-			<label
-				>Status
-				<select value={status} onchange={(e) => filter('status', e.currentTarget.value)}>
-					<option value="">all</option>
-					{#each STATUS_ORDER as s (s)}<option value={s}>{s}</option>{/each}
-				</select>
-			</label>
-			<label
-				>Area
-				<select value={job} onchange={(e) => filter('job', e.currentTarget.value)}>
-					<option value="">all</option>
-					{#each data.jobs as j (j)}<option value={j}>{j}</option>{/each}
-				</select>
-			</label>
-			<label
-				><input
-					type="checkbox"
-					checked={showDone}
-					disabled={!!status}
-					onchange={(e) => toggleDone(e.currentTarget.checked)}
-				/>
-				Show done {#if data.doneCount}<span class="muted">({data.doneCount})</span>{/if}
-			</label>
-			{#if data.types.length}
+	{#if empty}
+		<FirstItem notes={h.notes.length} />
+	{:else}
+		<div class="tools">
+			<p class="muted small">In the file’s order, which is its priority.</p>
+			<FilterBar
+				active={[status, job, epic, type, assignee].filter(Boolean).length + (showDone ? 1 : 0)}
+			>
 				<label
-					>Type
-					<select value={type} onchange={(e) => filter('type', e.currentTarget.value)}>
+					>Status
+					<select value={status} onchange={(e) => filter('status', e.currentTarget.value)}>
 						<option value="">all</option>
-						{#each data.types as t (t)}<option value={t}>{t}</option>{/each}
+						{#each STATUS_ORDER as s (s)}<option value={s}>{s}</option>{/each}
 					</select>
 				</label>
+				<label
+					>Area
+					<select value={job} onchange={(e) => filter('job', e.currentTarget.value)}>
+						<option value="">all</option>
+						{#each data.jobs as j (j)}<option value={j}>{j}</option>{/each}
+					</select>
+				</label>
+				<label
+					><input
+						type="checkbox"
+						checked={showDone}
+						disabled={!!status}
+						onchange={(e) => toggleDone(e.currentTarget.checked)}
+					/>
+					Show done {#if data.doneCount}<span class="muted">({data.doneCount})</span>{/if}
+				</label>
+				{#if data.types.length}
+					<label
+						>Type
+						<select value={type} onchange={(e) => filter('type', e.currentTarget.value)}>
+							<option value="">all</option>
+							{#each data.types as t (t)}<option value={t}>{t}</option>{/each}
+						</select>
+					</label>
+				{/if}
+				<EpicFilter value={epic} epics={data.epics} onchange={(v) => filter('epic', v)} />
+				<AssigneeFilter
+					value={assignee}
+					assignees={data.assignees}
+					signedIn={!!page.data.user}
+					onchange={(v) => filter('for', v)}
+				/>
+			</FilterBar>
+			{#if page.data.project.canEdit}
+				<a class="button" href="{base}/new"
+					><span class="wide">Add </span><span class="narrow">+ </span>item</a
+				>
+				<a class="button" href="{base}/new?bug=1"
+					><span class="wide">Add </span><span class="narrow">+ </span>bug</a
+				>
 			{/if}
-			<EpicFilter value={epic} epics={data.epics} onchange={(v) => filter('epic', v)} />
-			<AssigneeFilter
-				value={assignee}
-				assignees={data.assignees}
-				signedIn={!!page.data.user}
-				onchange={(v) => filter('for', v)}
-			/>
-		</FilterBar>
-		{#if page.data.project.canEdit}
-			<a class="button" href="{base}/new"
-				><span class="wide">Add </span><span class="narrow">+ </span>item</a
-			>
-			<a class="button" href="{base}/new?bug=1"
-				><span class="wide">Add </span><span class="narrow">+ </span>bug</a
-			>
-		{/if}
-	</div>
+		</div>
+	{/if}
 
 	{#if notices}
 		<details class="health" id="health">
@@ -246,7 +253,7 @@
 	>
 		{@render entries(arranged.top)}
 		{#each arranged.sections as sec, i (i)}
-			{#if (!filtered && !hidingDone) || sec.entries.some((e) => e.kind === 'item' && shown(e.item))}
+			{#if (empty && sec.entries.length) || (!empty && !filtered && !hidingDone) || sec.entries.some((e) => e.kind === 'item' && shown(e.item))}
 				<section>
 					<h2>{sec.title}</h2>
 					{#if sec.introHtml}<div class="intro">{@html sec.introHtml}</div>{/if}

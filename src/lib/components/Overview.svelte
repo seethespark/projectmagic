@@ -24,6 +24,9 @@
 	const tracked = $derived(data.cards.filter((c) => c.hasBacklog));
 	const others = $derived(data.cards.filter((c) => !c.hasBacklog));
 	const waiting = $derived(tracked.reduce((n, c) => n + c.waitingCount, 0));
+	/** Four figures with nothing in any of them. */
+	const quiet = (d: ReturnType<typeof cardLine>) =>
+		!d.deploysThisWeek && d.leadTimeHours === null && !d.bugs && !d.queue;
 	const inFlight = $derived(tracked.reduce((n, c) => n + c.inFlight.length, 0));
 </script>
 
@@ -101,16 +104,23 @@
 
 			{#if c.lastError}<p class="error" role="alert">Last sync failed: {c.lastError}</p>{/if}
 
-			<div class="counts">
-				{#each STATUS_ORDER.filter((s) => s !== 'done' && c.counts[s]) as s (s)}
-					<a href="{c.base}?status={encodeURIComponent(s)}"
-						><StatusPill status={s} /> {c.counts[s]}</a
-					>
-				{/each}
-				<span><StatusPill status="done" /> {c.done14} in 14 days</span>
-			</div>
+			{#if c.fresh}
+				<p class="fresh">
+					It’s set up, with no items yet.
+					{#if c.canEdit}<a href={c.base}>Add the first item</a>{/if}
+				</p>
+			{:else}
+				<div class="counts">
+					{#each STATUS_ORDER.filter((s) => s !== 'done' && c.counts[s]) as s (s)}
+						<a href="{c.base}?status={encodeURIComponent(s)}"
+							><StatusPill status={s} /> {c.counts[s]}</a
+						>
+					{/each}
+					<span><StatusPill status="done" /> {c.done14} in 14 days</span>
+				</div>
+			{/if}
 
-			{#if c.delivery?.has}
+			{#if c.delivery?.has && !(c.fresh && quiet(c.delivery))}
 				<p class="delivery small">
 					<a href="{c.base}/delivery#deploys"
 						>{plural(c.delivery.deploysThisWeek, 'deploy')} this week</a
@@ -165,45 +175,47 @@
 				</div>
 			{/if}
 
-			<div class="block">
-				<div class="label">In flight · {c.inFlight.length}</div>
-				{#if c.inFlight.length}
-					<ul class="flight">
-						{#each c.inFlight as b (b.name)}
-							<li class:unlinked={b.unlinked}>
-								<div class="row">
-									<code>{b.name}</code>
-									{#if b.items.length}
-										<span
-											>→ {#each b.items as it, i (i)}{i ? ', ' : ''}<a href="{c.base}/i/{it.id}"
-													><code>{it.id}</code> {it.title}</a
-												>{/each}</span
-										>
-									{:else if b.inferred}
-										<span
-											>→ <a class="inferred" href="{c.base}/i/{b.inferred.id}"
-												><code>{b.inferred.id}</code> {b.inferred.title}</a
-											> <span class="muted">(inferred)</span></span
-										>
-									{:else if b.tasks.length}
-										<span>→ plan {b.tasks.join(', ')}</span>
-									{:else}
-										<span class="warn-text">not in the backlog</span>
-									{/if}
-								</div>
-								<div class="muted small">
-									{b.ahead} ahead · {b.behind} behind ·
-									{#if b.pr}<a href={b.pr.url}>PR #{b.pr.number}{b.pr.draft ? ' (draft)' : ''}</a
-										>{:else}no PR{/if}
-									· {ago(b.committedAt, data.now)} · “{b.message}”
-								</div>
-							</li>
-						{/each}
-					</ul>
-				{:else}
-					<p class="muted small">No branches with work on them.</p>
-				{/if}
-			</div>
+			{#if c.inFlight.length || !c.fresh}
+				<div class="block">
+					<div class="label">In flight · {c.inFlight.length}</div>
+					{#if c.inFlight.length}
+						<ul class="flight">
+							{#each c.inFlight as b (b.name)}
+								<li class:unlinked={b.unlinked}>
+									<div class="row">
+										<code>{b.name}</code>
+										{#if b.items.length}
+											<span
+												>→ {#each b.items as it, i (i)}{i ? ', ' : ''}<a href="{c.base}/i/{it.id}"
+														><code>{it.id}</code> {it.title}</a
+													>{/each}</span
+											>
+										{:else if b.inferred}
+											<span
+												>→ <a class="inferred" href="{c.base}/i/{b.inferred.id}"
+													><code>{b.inferred.id}</code> {b.inferred.title}</a
+												> <span class="muted">(inferred)</span></span
+											>
+										{:else if b.tasks.length}
+											<span>→ plan {b.tasks.join(', ')}</span>
+										{:else}
+											<span class="warn-text">not in the backlog</span>
+										{/if}
+									</div>
+									<div class="muted small">
+										{b.ahead} ahead · {b.behind} behind ·
+										{#if b.pr}<a href={b.pr.url}>PR #{b.pr.number}{b.pr.draft ? ' (draft)' : ''}</a
+											>{:else}no PR{/if}
+										· {ago(b.committedAt, data.now)} · “{b.message}”
+									</div>
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<p class="muted small">No branches with work on them.</p>
+					{/if}
+				</div>
+			{/if}
 
 			{#if c.plan}
 				<div class="block">
@@ -236,6 +248,9 @@
 {/if}
 
 <style>
+	.fresh {
+		margin: 0.6rem 0 0;
+	}
 	.start {
 		max-width: 40rem;
 	}
