@@ -360,6 +360,7 @@ select {
 	gap: 0.5rem;
 }
 .form input[type='text'],
+.form input[type='email'],
 .form input[type='search'],
 .form select,
 .form textarea {

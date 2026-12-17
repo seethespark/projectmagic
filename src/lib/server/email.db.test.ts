@@ -247,6 +247,38 @@ describe.skipIf(!sql)('email', () => {
 		]);
 	});
 
+	it('asks for an address once, whatever the answer', async () => {
+		expect(await E.emailPrompt(ids.ana)).toEqual({ kind: 'ask' });
+		await E.emailDeclined(ids.ana);
+		expect(await E.emailPrompt(ids.ana)).toBeNull();
+		// Declining later than giving one leaves it alone.
+		await E.setEmail(user('bo'), 'bo@x.test', O);
+		await E.emailDeclined(ids.bo);
+		expect(await E.emailPrompt(ids.bo)).toEqual({ kind: 'confirm', email: 'bo@x.test' });
+		await E.useEmailLink('confirm', token('confirm', sent[0]));
+		expect(await E.emailPrompt(ids.bo)).toBeNull();
+		await E.refusedAddress(ids.bo, 'bo@x.test');
+		expect(await E.emailPrompt(ids.bo)).toEqual({ kind: 'refused', email: 'bo@x.test' });
+		await E.removeEmail(ids.bo);
+		expect(await E.emailPrompt(ids.bo)).toBeNull();
+	});
+
+	it('can still be given after saying no', async () => {
+		await E.emailDeclined(ids.ana);
+		expect(await E.setEmail(user('ana'), 'ana@x.test', O)).toMatchObject({ ok: true });
+		expect(await E.useEmailLink('confirm', token('confirm', sent[0]))).toBe(true);
+	});
+
+	it('doesn’t ask before migration 020', async () => {
+		await sql!`alter table user_email rename column asked_at to gone`;
+		try {
+			expect(await E.emailPrompt(ids.ana)).toBeNull();
+			await E.emailDeclined(ids.ana);
+		} finally {
+			await sql!`alter table user_email rename column gone to asked_at`;
+		}
+	});
+
 	it('goes with the account', async () => {
 		const [u] = await sql!`insert into app_user (github_id, github_login)
 			values (50, 'ed') returning id`;

@@ -5,12 +5,16 @@
 	import { lookAgain } from '#lib/background-refresh.svelte.ts';
 	import { ago, duration, plural, STATUS_ORDER } from '#lib/format.ts';
 
+	import type { Snippet } from 'svelte';
 	import type { Summary } from '#lib/server/summary.ts';
 	import type { cardLine } from '#lib/server/delivery.ts';
 
 	let {
-		data
+		data,
+		children
 	}: {
+		/** Said under the heading, before the projects. */
+		children?: Snippet;
 		data: {
 			cards: (Summary & {
 				base: string;
@@ -49,6 +53,8 @@
 		<strong>{waiting} waiting on you</strong>
 	</p>
 </div>
+
+{@render children?.()}
 
 {#if data.start}
 	<section class="panel start">

@@ -84,6 +84,36 @@ export async function emailSetting(userId: string): Promise<EmailSetting | null>
 	}
 }
 
+export type EmailPrompt =
+	{ kind: 'ask' } | { kind: 'confirm'; email: string } | { kind: 'refused'; email: string };
+
+/** What a page says about the person's address (PM82): asks for one, once; or that the one they gave
+ * isn't in use yet. Null when there is nothing to say, or before migration 020. */
+export async function emailPrompt(userId: string): Promise<EmailPrompt | null> {
+	if (!emailOn()) return null;
+	try {
+		const [r] = await db()<
+			{ email: string | null; confirmed: boolean; asked: boolean; problem: string | null }[]
+		>`select email, confirmed_at is not null as confirmed, problem,
+				(asked_at is not null or confirm_sent_at is not null) as asked
+			from user_email where user_id = ${userId}`;
+		if (!r) return { kind: 'ask' };
+		if (r.email && !r.confirmed) return { kind: r.problem ? 'refused' : 'confirm', email: r.email };
+		return r.email || r.asked ? null : { kind: 'ask' };
+	} catch (e) {
+		if (missingSchema(e)) return null;
+		throw e;
+	}
+}
+
+/** They were asked, and gave no address: don't ask again. */
+export async function emailDeclined(userId: string): Promise<void> {
+	await db()`insert into user_email (user_id, asked_at) values (${userId}, now())
+		on conflict (user_id) do update set asked_at = now()`.catch((e) => {
+		if (!missingSchema(e)) throw e;
+	});
+}
+
 type Result = { ok: true; done: string } | { ok: false; reason: string };
 
 /** Sets the address and sends its confirmation, or sends that again. An address already confirmed is
