@@ -14,7 +14,10 @@ export default defineConfig({
 			},
 			// Run the functions in London, next to the Neon database (eu-west-2): every page makes several
 			// queries, and from Vercel's default region each crossed the Atlantic (PM13).
-			adapter: adapter({ regions: ['lhr1'] })
+			adapter: adapter({ regions: ['lhr1'] }),
+			// A refused page is drawn at another address than the one it is shown at (BUG5), so what it
+			// loads can't be addressed from where the browser is.
+			paths: { relative: false }
 		})
 	],
 	test: {

@@ -19,6 +19,8 @@ export type RouteAccess =
 export const ROUTES: Record<string, RouteAccess> = {
 	// Signed out, the home page; signed in, the overview.
 	'/': { kind: 'public' },
+	// Only ever an error page, for what the hook refused (BUG5).
+	'/refused/[why]': { kind: 'public' },
 	'/search': { kind: 'signed-in' },
 	'/activity': { kind: 'signed-in' },
 	'/settings/ai': { kind: 'signed-in' },
