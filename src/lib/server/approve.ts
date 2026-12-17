@@ -10,8 +10,9 @@ export const APPROVAL_BODY =
 
 export interface Approver {
 	app: GitHubClient;
-	/** Whether everyone whose edit this is may edit the project: the same decision as any edit's. */
-	allowed(): Promise<boolean>;
+	/** Whether everyone whose edit is on this pull request may edit the project now: the same decision
+	 * as any edit's. */
+	allowed(pr: number): Promise<boolean>;
 	/** Of these commits, the ones Project Magic made for a person. */
 	ours(shas: string[]): Promise<string[]>;
 	/** Notes that an approval may stand on this pull request, or (null) that none does. */
@@ -70,7 +71,8 @@ export async function approveAndMerge(
 	expected: string | null = null
 ): Promise<Approved> {
 	const sleep = a.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-	if (!(await a.allowed())) return { why: 'someone whose edit it holds can no longer edit here' };
+	if (!(await a.allowed(number)))
+		return { why: 'someone whose edit it holds can no longer edit here' };
 
 	// GitHub can answer with the branch as it was a moment ago, so wait for the commit just made.
 	let pr: PullFacts;

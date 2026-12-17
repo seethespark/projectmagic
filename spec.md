@@ -684,8 +684,8 @@ history_cursor  project_id pk, last_commit_oid, present_json {id: {title, text, 
 doc_blob        oid pk, text
 blob_text       oid pk, text, fetched_at                       -- backlog texts for replaying batches
 edit_log        id, project_id, user_id null, item_id, op, base_oid, commit_oid, pr_number, at, error, rule null
-edit_commit     project_id, oid, at;  primary key (project_id, oid)
                 index (project_id, at desc)
+edit_commit     project_id, oid, at;  primary key (project_id, oid)
 webhook_delivery delivery_id pk, project_id null, event, received_at
 item_inference  (project_id, item_id) pk, source, status, waiting, model, created_at
 inference_usage (scope, day) pk, tokens                        -- scope 'tenant:<id>' or 'ask:<user id>'
@@ -1235,7 +1235,7 @@ person's merge is tried again**, naming that commit. The *Merge* button does the
 App permission, and GitHub still requires everything else, such as checks. The rules stand in for the
 review (`src/lib/core/approve.ts`); anything else waits for a person, and the notice says why:
 
-- **Everyone whose edit it is may edit the project**, by the same `can()` as any request. An acceptance
+- **Everyone whose edit it holds may still edit the project**, and whoever is merging, by the same `can()` as any request. An acceptance
   no person made (§10.1a) is never approved, nor is a pull request that holds one.
 - **Only the backlog, bugs, epics and plan files changed**, added or modified, as named by
   `.projectmagic.yml` **on the default branch**. Never that file itself or anything in `.github/`.

@@ -46,6 +46,8 @@ export async function setApprove(
 	project: ProjectRow,
 	on: boolean
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
+	if (!(await approveSetting(project.id)).available)
+		return { ok: false, reason: 'This isn’t available yet: the database needs migration 018.' };
 	if (on) {
 		const r = await userClient(userId).send<{ permissions?: { admin?: boolean } }>(
 			'GET',
@@ -76,7 +78,7 @@ async function mayEdit(userId: string, project: ProjectRow): Promise<boolean> {
 }
 
 /** What an edit needs to be approved by the App, or null where that is off. `people` are those whose
- * edits are being made, read once they are known. */
+ * edits are being made, or who is merging, read once they are known. */
 export async function approverFor(
 	project: ProjectRow,
 	people: () => string[]
@@ -84,8 +86,15 @@ export async function approverFor(
 	if (!(await approveSetting(project.id)).on) return null;
 	return {
 		app: installationClient(project.installationId),
-		async allowed() {
-			const all = await Promise.all([...new Set(people())].map((id) => mayEdit(id, project)));
+		async allowed(pr) {
+			// The approval covers the whole pull request, so also those whose edits it already holds. One
+			// with no person, from a rule or a deleted account, can't be checked.
+			const held = await db()<{ user_id: string | null }[]>`
+				select distinct user_id from edit_log
+				where project_id = ${project.id} and pr_number = ${pr} and error is null`;
+			if (held.some((h) => h.user_id === null)) return false;
+			const ids = new Set([...people(), ...held.map((h) => String(h.user_id))]);
+			const all = await Promise.all([...ids].map((id) => mayEdit(id, project)));
 			return all.length > 0 && all.every(Boolean);
 		},
 		async ours(shas) {
@@ -129,7 +138,13 @@ export async function settleEdits(
 		// Two minutes: a younger one may be a merge still under way.
 		const [left] = await db()<{ pr: number }[]>`select approving_pr as pr from project
 			where id = ${p.id} and approving_pr is not null and approving_at < now() - interval '2 minutes'`;
-		if (left && (await withdraw(gh, repo, left.pr)))
+		const settled = async (pr: number) => {
+			if (await withdraw(gh, repo, pr)) return true;
+			// Nothing more can be merged on the strength of it once the pull request is closed.
+			const r = await gh.send<{ state: string }>('GET', `${repo}/pulls/${pr}`);
+			return r.status === 200 && r.body.state === 'closed';
+		};
+		if (left && (await settled(left.pr)))
 			await db()`update project set approving_pr = null, approving_at = null
 				where id = ${p.id} and approving_pr = ${left.pr} and approving_at < now() - interval '2 minutes'`;
 	} catch (e) {

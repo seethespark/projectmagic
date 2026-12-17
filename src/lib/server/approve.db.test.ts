@@ -226,6 +226,22 @@ describe.skipIf(!url)('edits where main needs a review (PM71)', () => {
 		expect(gh().did).toEqual([]);
 	});
 
+	it('won’t approve while it holds an edit by someone who has since lost access', async () => {
+		await sql!`insert into membership (user_id, project_id, role) values (${other}, ${id}, 'editor')`;
+		await edit('AA1', other);
+		await turn(true);
+		await sql!`delete from membership`;
+		const { mergeEdits } = await edits();
+		expect(await mergeEdits(as(user), await project())).toMatchObject({
+			ok: false,
+			detail: expect.stringMatching(/can no longer edit/)
+		});
+		expect(await edit('AA2')).toMatchObject({ kind: 'pending' });
+		await sql!`delete from app_user where id = ${other}`;
+		expect(await mergeEdits(as(user), await project())).toMatchObject({ ok: false });
+		expect(gh().did).toEqual([]);
+	});
+
 	it('won’t approve for a person who can’t edit the project here', async () => {
 		await turn(true);
 		expect(await edit('AA1', other)).toMatchObject({
@@ -283,6 +299,7 @@ describe.skipIf(!url)('edits where main needs a review (PM71)', () => {
 		await setUp('017_z');
 		const { approveSetting } = await import('./approve-edits.ts');
 		expect(await approveSetting(id)).toMatchObject({ on: false, available: false });
+		expect(await turn(true)).toMatchObject({ ok: false });
 		expect(await edit('AA1')).toMatchObject({ kind: 'pending' });
 		gh().prState = 'closed';
 		await settle();
