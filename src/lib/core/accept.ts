@@ -52,13 +52,17 @@ const ROUTINE =
  * "a person's review", or "Sam's check" where Sam is one of the project's people. Anything else
  * ("the lawyer's read", "Sam's check on a phone") is something specific, and waits for it.
  */
-export function routineCheck(waiting: string | null, people: string[]): boolean {
+export function routineCheck(waiting: string | null, people: string[] | 'anyone'): boolean {
 	const text = plain(waiting ?? '');
 	if (!text) return true;
 	const m = text.match(ROUTINE);
 	if (!m) return false;
 	const name = m[1];
-	return !name || people.some((p) => name.length > 1 && p.toLowerCase().startsWith(name));
+	return (
+		!name ||
+		people === 'anyone' ||
+		people.some((p) => name.length > 1 && p.toLowerCase().startsWith(name))
+	);
 }
 
 /** Who approved a merged pull request, or why it can't be said that anyone did. */

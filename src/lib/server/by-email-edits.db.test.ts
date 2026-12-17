@@ -219,6 +219,18 @@ describe.skipIf(!url)('edits by someone with no GitHub account', () => {
 		expect(hub.s.main).toBe(BACKLOG);
 	});
 
+	it('can’t drop a specific wait before the item is built', async () => {
+		const meta = (w: string) => [
+			{ key: 'Status', value: 'blocked' },
+			{ key: 'Waiting', value: w }
+		];
+		const wait = (w: string): Op => ({ op: 'edit', id: 'AA1', change: { meta: meta(w) } });
+		await sql!`update membership set may_accept = true where user_id = ${ids.sam}`;
+		await edit('sam', wait('the lawyer’s read'));
+		await expect(edit('pat', wait('a check'))).rejects.toThrow(/lawyer/);
+		expect(await edit('pat', wait('the new lawyer’s read'))).toMatchObject({ kind: 'merged' });
+	});
+
 	it('write no title GitHub would act on into a commit', async () => {
 		const add: Op = {
 			op: 'add',

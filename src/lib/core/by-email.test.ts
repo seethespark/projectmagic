@@ -38,6 +38,7 @@ describe('what needs permission to accept (PM70)', () => {
 		['a finished item inside a body', to('Text.', 'Text.\n\n### AA9 New\n**Status:** done')],
 		['a second item with a done one’s id', to('Text.', 'Text.\n\n### AA3 Again\n**Status:** done')],
 		['another id on a done item', to('### AA3', '### AA8')],
+		['dropping a specific wait', to("the lawyer's read", '')],
 		[
 			'a kind of change on a todo item',
 			to('**Status:** todo', '**Status:** todo · **Change:** routine')
@@ -51,6 +52,19 @@ describe('what needs permission to accept (PM70)', () => {
 			to('Text.', 'Text.\n\n### AA9 New\n**Status:** todo · **Change:** routine')
 		]
 	])('%s', (_, after) => expect(needsAccept(B, after)).toBeTruthy());
+
+	it('judges a wait before an item is built too', () => {
+		const blocked = to(
+			'**Status:** todo',
+			'**Status:** blocked · **Waiting:** the supplier’s quote'
+		);
+		const as = (w: string) => blocked.replace('the supplier’s quote', w);
+		expect(needsAccept(blocked, as("Sam's check"))).toContain('AA1');
+		expect(needsAccept(blocked, B)).toContain('AA1');
+		expect(needsAccept(blocked, as('the new supplier'))).toBeNull();
+		expect(needsAccept(as("Sam's check"), as('a check'))).toBeNull();
+		expect(needsAccept(B, blocked)).toBeNull();
+	});
 
 	it.each([
 		['text of a todo item', to('Text.', 'Other text.')],

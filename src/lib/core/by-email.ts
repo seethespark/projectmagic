@@ -2,6 +2,7 @@
 // commits for them, so GitHub can't refuse them anything: these rules are the only ones.
 import { parseBacklog, type Item } from './backlog.ts';
 import { splice, SpliceError, type Op } from './splice.ts';
+import { routineCheck } from './accept.ts';
 
 /** Their name as it is written in a repository. They chose it, so only letters, numbers and plain
  * punctuation are kept: no `@`, which would mention someone, and no markdown. */
@@ -48,8 +49,9 @@ const JUDGED = ['change', 'waiting', 'comment', 'reply'] as const;
  * Why a change needs permission to accept items, or null. It compares the whole file before and
  * after, so it doesn't matter how the change was made, even through another field's text. Beside
  * making an item done, that is making it built, setting any item's `Change:` (a new item's included),
- * or changing what else the `accept` setting judges a built one by (PM68): each could have it
- * accepted with nobody looking.
+ * turning what any item waits on from something specific into a routine check (or nothing), or changing
+ * what else the `accept` setting judges a built one by (PM68): each could have it accepted with nobody
+ * looking, once it is built. A specific reason can be changed for another one.
  */
 export function needsAccept(before: string, after: string): string | null {
 	const was = byId(before);
@@ -58,6 +60,9 @@ export function needsAccept(before: string, after: string): string | null {
 		const old = was.get(key)?.meta;
 		if ((old?.change ?? null) !== (now.meta?.change ?? null))
 			return `Setting the kind of change of ${now.id} is for someone who can accept items`;
+		const waited = old?.waiting ?? null;
+		if (old && !routineCheck(waited, 'anyone') && routineCheck(now.meta?.waiting ?? null, 'anyone'))
+			return `${now.id} waits on ${waited}; only someone who can accept items can drop that`;
 		if (status !== 'done' && status !== 'built') continue;
 		if (old?.status !== status)
 			return `You can’t make ${now.id} ${status}: ask a team admin to let you accept items`;
