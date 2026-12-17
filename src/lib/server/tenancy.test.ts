@@ -339,7 +339,7 @@ describe.skipIf(!sql)('tenancy', () => {
 			expect(r).toEqual({
 				ok: false,
 				reason:
-					'This GitHub account is already connected to another Project Magic tenant. Ask its admin.'
+					'This GitHub account is already connected to another Project Magic team. Ask its admin.'
 			});
 			expect(await sql!`select tenant_id::text from installation where id = 70`).toEqual([
 				{ tenant_id: ids.t1 }

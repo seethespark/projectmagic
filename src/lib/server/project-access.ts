@@ -58,7 +58,7 @@ export async function setProjectRole(
 	const [ok] = await db()`
 		select 1 from project p join tenant_member m on m.tenant_id = p.tenant_id
 		where p.id = ${projectId} and p.tenant_id = ${tenantId} and m.user_id = ${userId}`;
-	if (!ok) return { ok: false, reason: 'That person or project is not in this tenant.' };
+	if (!ok) return { ok: false, reason: 'That person or project is not in this team.' };
 	await db().begin(async (tx) => {
 		if (role === 'inherit')
 			await tx`delete from membership where user_id = ${userId} and project_id = ${projectId} and source = 'manual'`;

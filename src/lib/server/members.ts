@@ -115,7 +115,7 @@ async function leaveTenant(
 		else {
 			await tx`delete from pending_edit where id = ${e.id}`;
 			await tx`insert into edit_log (project_id, user_id, item_id, op, error)
-				values (${e.project_id}, null, ${e.item_id}, 'discarded', ${`Pending edit discarded: its author ${why} the tenant.`})`;
+				values (${e.project_id}, null, ${e.item_id}, 'discarded', ${`Pending edit discarded: its author ${why} the team.`})`;
 		}
 	}
 	await tx`delete from membership where user_id = ${userId}
