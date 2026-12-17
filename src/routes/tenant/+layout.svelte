@@ -5,9 +5,9 @@
 </script>
 
 <div class="admin">
-	<h1>Tenant</h1>
+	<h1>Team</h1>
 	<Tabs
-		label="Tenant"
+		label="Team"
 		items={[
 			{ href: '/tenant', label: 'Overview' },
 			{ href: '/tenant/members', label: 'Members' },
@@ -16,7 +16,7 @@
 			{ href: '/tenant/billing', label: 'Plan & billing' },
 			{ href: '/tenant/settings', label: 'Settings' },
 			{ href: '/tenant/audit', label: 'Audit' },
-			{ href: '/tenant/delete', label: 'Delete tenant' }
+			{ href: '/tenant/delete', label: 'Delete team' }
 		]}
 	/>
 	{#each data.planNotices as n (n)}<p class="flash warn" role="status">{n}</p>{/each}

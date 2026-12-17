@@ -3,7 +3,7 @@
 	let { data, form } = $props();
 </script>
 
-<svelte:head><title>Tenant settings · Project Magic</title></svelte:head>
+<svelte:head><title>Team settings · Project Magic</title></svelte:head>
 
 <form method="POST" action="?/save" class="panel form">
 	{#if form?.done}<p class="flash" role="status">{form.done}</p>{/if}

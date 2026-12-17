@@ -3,7 +3,7 @@
 
 	let { data, form } = $props();
 	const FROM: Record<string, string> = {
-		admin: 'tenant admin',
+		admin: 'team admin',
 		manual: 'set by an admin',
 		github: 'from GitHub',
 		default: 'the default',
@@ -71,7 +71,7 @@
 						>
 						<td>
 							{#if m.source === 'admin'}
-								maintainer <span class="muted small">(tenant admin)</span>
+								maintainer <span class="muted small">(team admin)</span>
 							{:else}
 								<form method="POST" action="?/role" class="inline">
 									<input type="hidden" name="project" value={data.project.id} />

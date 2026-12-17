@@ -15,7 +15,7 @@ export const actions: Actions = {
 	leave: async ({ locals, request }) => {
 		const id = String((await request.formData()).get('tenant'));
 		const res = await removeMember(id, locals.user!.id, locals.user!.id);
-		return res.ok ? { done: 'You left the tenant.' } : fail(400, { reason: res.reason });
+		return res.ok ? { done: 'You left the team.' } : fail(400, { reason: res.reason });
 	},
 	delete: async ({ locals, request, cookies }) => {
 		const typed = String((await request.formData()).get('login') ?? '').trim();
