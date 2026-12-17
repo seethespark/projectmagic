@@ -805,7 +805,7 @@ of the page, and the clicked sidebar link is marked busy (`aria-busy`) until the
 brand and the views (Activity hidden) in a row, then a project picker select ("Projects…", going to
 `/`, and each project) at half width with the user menu to its right, then the page. The project list is replaced
 by the select. Inside a project, the head is compact (no repository crumb, a 24 px name, a one-line
-sync), the batch bar is hidden unless edits are unsaved and the batch toggle always, the tab bar
+sync), the batch bar is hidden unless edits are unsaved, the tab bar
 becomes a narrow view select that shares a row with *Filters* and the add buttons (shortened to
 "+ item" and "+ bug"), the "in the file's order" and drag hints are hidden, and filters fold behind
 a *Filters (n)* button.
@@ -1335,8 +1335,8 @@ Until that is set, §16 doesn't count deploys whose commit is a Project Magic ed
 Every edit is a commit, a PR and a squash merge, which takes seconds and puts one commit on main
 per click. For a run of small changes, such as setting several statuses or tidying the order, a
 project can use **batch edits**. They are on by default: a project opts out with
-`batch_edits: false`, and each person can turn them off for themselves (*Batch edits: on/off* in the
-batch bar, `POST /settings/batch`, stored in `user_pref.batch_edits`, default on). Until migration
+`batch_edits: false`, and each person can turn them off for themselves (the *Batch edits* switch
+on `/settings`, `POST /settings/batch`, stored in `user_pref.batch_edits`, default on; PM76). Until migration
 005 has run, edits are saved at once as before.
 
 - **What is held.** An item edit (add, edit, status, move, remove) by a person whose edits are
@@ -1353,8 +1353,8 @@ batch bar, `POST /settings/batch`, stored in `user_pref.batch_edits`, default on
   (migration 006, a cache), else GitHub. A replay continues from the last one when the earlier edits
   are the same. An edit that no longer applies is left out of the view and reported when the batch is
   saved.
-- **The batch bar**, above the tabs for editors: "<n> unsaved edits, saved together after a quiet
-  minute." (or ", saving now…") with **Save now**, or "Batch edits are available."; then each pending
+- **The batch bar**, above the tabs for editors, only while there are unsaved edits (PM76): "<n>
+  unsaved edits, saved together after a quiet minute." (or ", saving now…") with **Save now**; then each pending
   edit in a few words (`add NW12 <title>`, `edit NW9 (status built, title, text, details)`, `move NW9`,
   `remove NW9`) with its author and **Discard**, and, for a conflicted one, "— not saved: <why>.". A
   pending edit can't be discarded while a save holds it ("That edit is being saved right now, so it

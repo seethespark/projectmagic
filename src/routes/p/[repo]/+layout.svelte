@@ -135,32 +135,16 @@
 	</div>
 {/if}
 
-{#if p.canEdit && b.allowed}
-	<div class="batch" class:idle={!b.pending.length} role="status">
+{#if p.canEdit && b.allowed && b.pending.length}
+	<div class="batch" role="status">
 		<span>
-			{#if b.pending.length}
-				<strong>{b.pending.length} unsaved edit{b.pending.length === 1 ? '' : 's'}</strong
-				>{#if b.saving}, saving now…{:else}, saved together after a quiet minute.{/if}
-			{:else}
-				Batch edits are available.
-			{/if}
+			<strong>{b.pending.length} unsaved edit{b.pending.length === 1 ? '' : 's'}</strong
+			>{#if b.saving}, saving now…{:else}, saved together after a quiet minute.{/if}
 		</span>
 		<span class="acts">
-			{#if b.pending.length}
-				<form method="POST" action="{base}/pending" onsubmit={inPlace}>
-					<input type="hidden" name="back" value={back} />
-					<button class="button" disabled={!!sending}>Save now</button>
-				</form>
-			{/if}
-			<form method="POST" action="/settings/batch" class="batch-toggle" onsubmit={inPlace}>
-				<input type="hidden" name="on" value={b.mine ? '0' : '1'} />
+			<form method="POST" action="{base}/pending" onsubmit={inPlace}>
 				<input type="hidden" name="back" value={back} />
-				<button
-					class="button"
-					disabled={!!sending}
-					title="Hold your edits and save them as one commit, instead of one commit each"
-					>Batch edits: {b.mine ? 'on' : 'off'}</button
-				>
+				<button class="button" disabled={!!sending}>Save now</button>
 			</form>
 		</span>
 	</div>
@@ -265,13 +249,6 @@
 		color: var(--danger);
 	}
 	@media (max-width: 760px) {
-		.batch-toggle {
-			display: none;
-		}
-		/* A phone's first screen should show the list: no bar that only says batch edits exist. */
-		.batch.idle {
-			display: none;
-		}
 		.head {
 			align-items: center;
 			gap: 0.5rem;
