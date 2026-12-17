@@ -2,7 +2,7 @@
 // with their PRs and the oids of the tracked files, then text only for blobs not already parsed.
 // Parsing is keyed by blob oid. Then done detection walks main's new commits to the backlog.
 // No SvelteKit imports: the GitHub clients and the database are passed in.
-import { parseBacklog } from '#lib/core/backlog.ts';
+import { parseBlob } from '#lib/core/blob.ts';
 import { defaults, parseConfig, type Config } from '#lib/core/config.ts';
 import {
 	advanceHistory,
@@ -12,8 +12,6 @@ import {
 	type Version
 } from '#lib/core/history.ts';
 import { saveEvents, syncDelivery } from './delivery-sync.ts';
-import { parseEpicsFile } from '#lib/core/epics.ts';
-import { parseProgress } from '#lib/core/progress.ts';
 import type { PrInfo } from '#lib/core/state.ts';
 import type postgres from 'postgres';
 import type { GitHubClient } from './github-client.ts';
@@ -164,34 +162,7 @@ export async function fetchBlobs(
 	return out;
 }
 
-/** What is cached for a blob: the parse, in JSON form. */
-export function parseBlob(
-	kind: 'backlog' | 'progress' | 'config' | 'epics',
-	text: string,
-	repo: string,
-	main: string
-) {
-	if (kind === 'epics') return { epics: parseEpicsFile(text) };
-	if (kind === 'backlog') {
-		const b = parseBacklog(text);
-		// Each item's source, for the item view's branch diffs (§7.2).
-		return {
-			...b,
-			preambleText: text.slice(b.preamble.start, b.preamble.end),
-			items: b.items.map((it) => ({ ...it, source: text.slice(it.start, it.end) }))
-		};
-	}
-	if (kind === 'progress') {
-		const p = parseProgress(text);
-		return {
-			tasks: p.tasks,
-			groups: p.groups,
-			next: p.next?.number ?? null,
-			unknown: p.unknown.map((t) => t.number)
-		};
-	}
-	return parseConfig(text, { name: repo, defaultBranch: main });
-}
+export { parseBlob };
 
 export interface SyncProject {
 	id: string;

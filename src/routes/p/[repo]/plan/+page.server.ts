@@ -9,7 +9,7 @@ import {
 import { asMessage, respond, safeBack } from '#lib/server/edit-actions.ts';
 import { edits } from '#lib/server/edits.ts';
 import { loadProjectState, projectState } from '#lib/server/project-state.ts';
-import { inline } from '#lib/server/views.ts';
+import { planView } from '#lib/server/project-views.ts';
 import { error, fail } from '@sveltejs/kit';
 import { WriteError } from '#lib/server/write.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -18,27 +18,7 @@ import { accessCtx } from '#lib/server/tenants.ts';
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const s = await projectState({ locals, params });
 	if (!s.plan) error(404, 'This project has no plan');
-	const task = (t: (typeof s.plan.tasks)[number]) => ({
-		number: t.number,
-		titleHtml: inline(s, t.title),
-		status: t.status,
-		noteHtml: t.note ? inline(s, t.note) : null,
-		note: t.note,
-		statusRaw: t.statusRaw,
-		items: t.items,
-		line: t.line
-	});
-	const current = s.plan.tasks.filter((t) => !t.superseded);
-	return {
-		next: s.plan.next,
-		groups: s.plan.groups.map((g) => ({
-			...g,
-			tasks: current.filter((t) => t.group === g.title).map(task)
-		})),
-		history: s.plan.tasks.filter((t) => t.superseded).map(task),
-		disagreements: s.health.disagreements,
-		unknown: s.health.unknownTasks
-	};
+	return planView(s, s.plan);
 };
 
 export const actions: Actions = {

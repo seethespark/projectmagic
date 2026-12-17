@@ -26,6 +26,8 @@ export const load: LayoutServerLoad = async ({ locals, params }) => {
 		project: {
 			repo: s.repo,
 			param: project.param,
+			/** Where its pages are: the demo's are elsewhere (PM74). */
+			base: `/p/${project.param}`,
 			owner: s.owner,
 			name: s.name,
 			main: s.main,
