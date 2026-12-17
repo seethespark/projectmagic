@@ -25,7 +25,7 @@ export const fingerprint = (source: string) =>
 /** The logins and `For:` names that make "Sam's check" a routine one. */
 async function peopleOf(projectId: string, s: ProjectState): Promise<string[]> {
 	const members = await db()<{ login: string }[]>`
-		select u.github_login as login from project p
+		select coalesce(u.github_login, u.name) as login from project p
 		join tenant_member m on m.tenant_id = p.tenant_id
 		join app_user u on u.id = m.user_id
 		where p.id = ${projectId}`;
@@ -72,7 +72,7 @@ export async function acceptances(projectId: string): Promise<Acceptance[]> {
 	const rows = await db()<
 		{ item_id: string; at: Date; login: string | null; rule: string | null }[]
 	>`select * from (
-			select distinct on (e.item_id) e.item_id, e.at, u.github_login as login, e.rule
+			select distinct on (e.item_id) e.item_id, e.at, coalesce(u.github_login, u.name) as login, e.rule
 			from edit_log e left join app_user u on u.id = e.user_id
 			where e.project_id = ${projectId} and e.op = 'accept' and e.error is null
 			order by e.item_id, e.at desc

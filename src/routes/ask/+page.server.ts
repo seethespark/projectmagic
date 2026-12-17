@@ -37,7 +37,7 @@ export const actions: Actions = {
 		const result = await ask(
 			locals.tenant!.id,
 			locals.user!.id,
-			locals.user!.githubLogin,
+			locals.user!.label,
 			question,
 			states
 		);

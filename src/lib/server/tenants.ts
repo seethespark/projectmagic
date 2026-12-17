@@ -25,6 +25,7 @@ interface Row {
 	default_project_role: 'none' | 'viewer' | 'editor' | null;
 	join_by_github: boolean | null;
 	github_synced_at: Date | null;
+	email_members: boolean | null;
 }
 
 const toTenant = (r: Row): TenantInfo => ({
@@ -36,6 +37,7 @@ const toTenant = (r: Row): TenantInfo => ({
 	access: r.access ?? 'github',
 	defaultProjectRole: r.default_project_role ?? 'none',
 	joinByGithub: r.join_by_github ?? true,
+	emailMembers: r.email_members ?? false,
 	githubSyncedAt: r.github_synced_at?.toISOString() ?? null
 });
 
@@ -43,7 +45,8 @@ const toTenant = (r: Row): TenantInfo => ({
  * not theirs any more. */
 export async function tenantsOf(userId: string): Promise<TenantInfo[]> {
 	const rows = await db()<Row[]>`
-		select t.id, t.slug, t.name, t.status, m.role, s.access, s.default_project_role, s.join_by_github, m.github_synced_at
+		select t.id, t.slug, t.name, t.status, m.role, s.access, s.default_project_role, s.join_by_github, m.github_synced_at,
+			(to_jsonb(s)->>'email_members')::boolean as email_members
 		from tenant_member m join tenant t on t.id = m.tenant_id
 		left join tenant_setting s on s.tenant_id = t.id
 		left join user_pref p on p.user_id = m.user_id

@@ -60,7 +60,7 @@ describe.skipIf(!sql)('email', () => {
 	let E: typeof import('./email.ts');
 	let digests: typeof import('./email-digest.ts').sendEmailDigests;
 	const ids: Record<string, string> = {};
-	const user = (login: string) => ({ id: ids[login], githubLogin: login });
+	const user = (login: string) => ({ id: ids[login], label: login });
 	const confirmed = async (login: string) => {
 		await E.setEmail(user(login), `${login}@x.test`, O);
 		expect(await E.useEmailLink('confirm', token('confirm', sent.at(-1)!))).toBe(true);
@@ -362,7 +362,7 @@ describe.skipIf(!sql)('email', () => {
 	it('goes with the account', async () => {
 		const [u] = await sql!`insert into app_user (github_id, github_login)
 			values (50, 'ed') returning id`;
-		await E.setEmail({ id: String(u.id), githubLogin: 'ed' }, 'ed@x.test', O);
+		await E.setEmail({ id: String(u.id), label: 'ed' }, 'ed@x.test', O);
 		await sql!`delete from app_user where id = ${u.id}`;
 		expect(await sql!`select 1 from user_email where user_id = ${u.id}`).toHaveLength(0);
 	});

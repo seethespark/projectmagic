@@ -184,7 +184,7 @@ export const actions: Actions = {
 		const op: Op = {
 			op: 'comment',
 			id: it.id,
-			by: locals.user!.githubLogin,
+			by: locals.user!.label,
 			date: new Date().toISOString().slice(0, 10),
 			text,
 			...(assignee !== undefined && assignee !== (it.assignee ?? '') ? { assignee } : {})

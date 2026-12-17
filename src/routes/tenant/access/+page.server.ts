@@ -15,7 +15,13 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		projects: projects.map((p) => ({ id: p.id, name: p.name, param: p.param })),
 		project: chosen && { id: chosen.id, name: chosen.name, param: chosen.param },
 		members: chosen
-			? await projectAccess(t.id, chosen.id, t.access ?? 'github', t.defaultProjectRole ?? 'none')
+			? await projectAccess(
+					t.id,
+					chosen.id,
+					t.access ?? 'github',
+					t.defaultProjectRole ?? 'none',
+					t.emailMembers
+				)
 			: []
 	};
 };

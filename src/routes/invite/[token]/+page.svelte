@@ -1,28 +1,70 @@
 <script lang="ts">
+	import PublicPage from '#lib/components/PublicPage.svelte';
+	import { page } from '$app/state';
+
 	let { data, form } = $props();
 </script>
 
-<svelte:head><title>Invitation · Project Magic</title></svelte:head>
+<svelte:head>
+	<title>Invitation · Project Magic</title>
+	<meta name="referrer" content="no-referrer" />
+</svelte:head>
 
-<div class="admin">
-	<h1>Invitation</h1>
-	{#if !data.invitation}
-		<p class="panel">This invitation has expired or was withdrawn. Ask for a new one.</p>
-	{:else if !data.forYou}
-		<p class="panel">
-			This invitation to <b>{data.invitation.tenantName}</b> is for the GitHub account
-			<b>{data.invitation.githubLogin}</b>, and you are signed in as <b>{data.me}</b>. Sign out and
-			sign in as {data.invitation.githubLogin} to accept it.
-		</p>
-	{:else}
-		<form method="POST" class="panel form">
-			<p>
-				Join <b>{data.invitation.tenantName}</b> as {data.invitation.role === 'admin'
-					? 'an admin'
-					: 'a member'}.
+{#snippet body()}
+	<div class="admin">
+		<h1>Invitation</h1>
+		{#if !data.invitation}
+			<p class="panel">This invitation has expired or was withdrawn. Ask for a new one.</p>
+		{:else if !data.forYou}
+			<p class="panel">
+				This invitation to <b>{data.invitation.tenantName}</b> is for the GitHub account
+				<b>{data.invitation.to}</b>, and you are signed in as <b>{data.me}</b>. Sign out and sign in
+				as {data.invitation.to} to accept it.
 			</p>
-			{#if form?.reason}<p class="flash error" role="alert">{form.reason}</p>{/if}
-			<button class="button primary">Join</button>
-		</form>
-	{/if}
-</div>
+		{:else}
+			<form method="POST" class="panel form">
+				<p>
+					Join <b>{data.invitation.tenantName}</b> as {data.invitation.role === 'admin'
+						? 'an admin'
+						: 'a member'}{#if data.me}, as <b>{data.me}</b>{/if}.
+				</p>
+				{#if form?.reason}<p class="flash error" role="alert">{form.reason}</p>{/if}
+				{#if data.byEmail}
+					<p class="muted small">
+						You will sign in with <b>{data.byEmail.email}</b>: we send a link to it each time, and
+						there is no password.
+					</p>
+					{#if !data.byEmail.known}
+						<label>
+							<span>Your name</span>
+							<input
+								type="text"
+								name="name"
+								autocomplete="name"
+								minlength="2"
+								maxlength="80"
+								value={form && 'name' in form ? form.name : ''}
+								required
+							/>
+							<small class="muted">Your team sees it.</small>
+						</label>
+					{/if}
+				{/if}
+				<button class="button primary">Join</button>
+			</form>
+			{#if data.byEmail}
+				<p class="muted small">
+					Have a GitHub account?
+					<a href="/signin?next={encodeURIComponent(page.url.pathname)}">Sign in with it</a> and join
+					as that instead.
+				</p>
+			{/if}
+		{/if}
+	</div>
+{/snippet}
+
+{#if page.data.user}
+	{@render body()}
+{:else}
+	<PublicPage>{@render body()}</PublicPage>
+{/if}

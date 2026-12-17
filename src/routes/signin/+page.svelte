@@ -1,5 +1,8 @@
 <script lang="ts">
-	let { data } = $props();
+	import { page } from '$app/state';
+
+	let { data, form } = $props();
+	const next = $derived(page.url.searchParams.get('next'));
 </script>
 
 <svelte:head><title>Sign in · Project Magic</title></svelte:head>
@@ -34,6 +37,37 @@
 				own:
 				<a href="https://github.com/seethespark/projectmagic#setting-up">the setup guide</a>.
 			</p>
+		{/if}
+		{#if data.byEmail}
+			<section class="by-email" aria-labelledby="by-email">
+				<h2 id="by-email">No GitHub account?</h2>
+				{#if form?.sent}
+					<p class="small" role="status">
+						If <b>{form.sent}</b> belongs to someone invited to a team, a sign-in link is on its way to
+						it. It works for 15 minutes.
+					</p>
+				{:else}
+					<p class="muted small">If a team invited you by email, we can send you a sign-in link.</p>
+					{#if form?.reason}<p class="error small" role="alert">{form.reason}</p>{/if}
+					<form
+						method="POST"
+						action="?/email{next ? `&next=${encodeURIComponent(next)}` : ''}"
+						class="form"
+					>
+						<input
+							type="email"
+							name="email"
+							aria-label="Email address"
+							placeholder="Email address"
+							autocomplete="email"
+							maxlength="254"
+							value={form?.email ?? ''}
+							required
+						/>
+						<button class="button">Email me a link</button>
+					</form>
+				{/if}
+			</section>
 		{/if}
 	</div>
 </main>
@@ -108,6 +142,18 @@
 	}
 	.error {
 		color: var(--danger);
+		margin: 0;
+	}
+	.by-email {
+		border-top: 1px solid var(--line);
+		padding-top: 1rem;
+		width: 100%;
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+	}
+	.by-email h2 {
+		font-size: 18px;
 		margin: 0;
 	}
 	.small {

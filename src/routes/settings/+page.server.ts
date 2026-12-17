@@ -7,7 +7,8 @@ import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => ({
-	login: locals.user!.githubLogin,
+	login: locals.user!.label,
+	loginEmail: locals.user!.loginEmail,
 	email: await emailSetting(locals.user!.id),
 	batchEdits: await batchPref(locals.user!.id),
 	tenants: locals.tenants.map((t) => ({ id: t.id, name: t.name, role: t.role, status: t.status }))
@@ -36,8 +37,8 @@ export const actions: Actions = {
 	},
 	delete: async ({ locals, request, cookies }) => {
 		const typed = String((await request.formData()).get('login') ?? '').trim();
-		if (typed.toLowerCase() !== locals.user!.githubLogin.toLowerCase())
-			return fail(400, { reason: 'Type your GitHub login exactly to confirm.' });
+		if (typed.toLowerCase() !== locals.user!.label.toLowerCase())
+			return fail(400, { reason: `Type ${locals.user!.label} exactly to confirm.` });
 		const res = await deleteAccount(locals.user!.id, await lastAdminProblem(locals.user!.id));
 		if (!res.ok) return fail(400, { reason: res.reason });
 		clearSession(cookies);

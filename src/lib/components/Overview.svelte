@@ -23,7 +23,7 @@
 				/** Built items the project's accept setting covers (PM68). */
 				acceptable?: number;
 			})[];
-			start: { pending: boolean; admin: boolean; connected: boolean } | null;
+			start: { pending: boolean; admin: boolean; noAccess: boolean; connected: boolean } | null;
 			now: number;
 		};
 	} = $props();
@@ -33,7 +33,9 @@
 	const reading = $derived(cardless.filter((c) => firstRead(c) === 'reading'));
 	const unread = $derived(cardless.filter((c) => firstRead(c) === 'failed'));
 	// Both end by themselves, in the background (BUG11).
-	lookAgain(() => (reading.length || data.start?.connected ? data.now : null));
+	lookAgain(() =>
+		reading.length || (data.start?.connected && !data.start.noAccess) ? data.now : null
+	);
 	const waiting = $derived(tracked.reduce((n, c) => n + c.waitingCount, 0));
 	/** Four figures with nothing in any of them. */
 	const quiet = (d: ReturnType<typeof cardLine>) =>
@@ -63,6 +65,12 @@
 			<p>
 				This team is waiting for a Project Magic administrator to approve it. Once it is approved,
 				you can connect GitHub here.
+			</p>
+		{:else if data.start.noAccess}
+			<h2>No projects for you yet</h2>
+			<p>
+				This team has projects, but you haven’t been given access to any of them. Ask one of its
+				admins.
 			</p>
 		{:else if data.start.connected}
 			<h2>Adding your repositories</h2>

@@ -1,26 +1,47 @@
+import { SESSION_SECRET } from '$app/env/private';
+import { acceptByEmail, knownByEmail } from '#lib/server/email-people.ts';
 import { acceptInvitation, invitationByToken } from '#lib/server/members.ts';
+import { setSession } from '#lib/server/session.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, locals }) => {
+// Public, because someone invited by email (PM70) has no account yet: the link is what they hold.
+// An invitation to a GitHub account still needs that account signed in.
+export const load: PageServerLoad = async ({ params, locals, url }) => {
 	const i = await invitationByToken(params.token);
 	if (!i) return { invitation: null };
+	const invitation = { tenantName: i.tenantName, role: i.role, to: i.githubLogin };
+	if (i.email)
+		return {
+			invitation,
+			forYou: true,
+			me: locals.user?.label ?? null,
+			// Signed out, they join as the person the address belongs to.
+			byEmail: locals.user ? null : { email: i.email, known: await knownByEmail(i.email) }
+		};
+	if (!locals.user) redirect(303, `/signin?next=${encodeURIComponent(url.pathname)}`);
 	return {
-		invitation: { tenantName: i.tenantName, role: i.role, githubLogin: i.githubLogin },
-		forYou: i.githubId === locals.user!.githubId,
-		me: locals.user!.githubLogin
+		invitation,
+		forYou: i.githubId === locals.user.githubId,
+		me: locals.user.label,
+		byEmail: null
 	};
 };
 
 export const actions: Actions = {
-	default: async ({ params, locals }) => {
+	default: async ({ params, locals, request, cookies }) => {
 		const i = await invitationByToken(params.token);
 		if (!i) return fail(404, { reason: 'That invitation has expired or was withdrawn.' });
-		const r = await acceptInvitation(
-			{ id: locals.user!.id, githubId: locals.user!.githubId },
-			i.id
-		);
-		if (!r.ok) return fail(400, { reason: r.reason });
+		if (locals.user) {
+			const r = await acceptInvitation(locals.user, i.id, !!i.email);
+			if (!r.ok) return fail(400, { reason: r.reason });
+		} else {
+			if (!i.email) redirect(303, '/signin');
+			const name = String((await request.formData()).get('name') ?? '');
+			const r = await acceptByEmail(params.token, name);
+			if (!r.ok) return fail(400, { reason: r.reason, name });
+			setSession(cookies, r.userId, SESSION_SECRET);
+		}
 		redirect(303, '/');
 	}
 };

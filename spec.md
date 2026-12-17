@@ -783,7 +783,9 @@ installations, audit log, `project.tenant_id` and `over_limit`, `membership.sour
 `digest_failed_at`, §22); `017_acceptance`
 (`edit_log.rule` and `project.accept_claimed_at`, §10.1a); `018_approve_edits`
 (`edit_commit`, and `project.approve_edits_*` and `approving_*`, §10.2a); `019_email`
-(`user_email`, PM44); `020_email_asked` (`user_email.asked_at`, PM82).
+(`user_email`, PM44); `020_email_asked` (`user_email.asked_at`, PM82); `021_email_people`
+(`app_user.login_email`, with `github_id` and `github_login` now nullable; `tenant_setting.email_members`,
+`invitation.email` and `by_email`, `sign_in_link`; PM70).
 
 ## 9. The views
 
@@ -1540,6 +1542,28 @@ from the person's GitHub permission on the repository by default, or set by admi
   (§17.9). A tenant and the service each keep an active admin, enforced by the database (§8).
 - **Redirect targets** from forms (`back`, `next`) are only ever local paths: starting with one `/`
   not followed by `/` or `\`, with no whitespace or control characters, resolving to this origin.
+
+### 11.2a People with no GitHub account (PM70)
+
+Off until a tenant admin turns on *Members → People without a GitHub account*
+(`tenant_setting.email_members`, audited as `tenant.email_members`), and offered only while email is on
+(§17.9) and migration 021 has run. Such a person is an `app_user` with a `login_email` and a name, and no
+`github_id`.
+
+- **`can()` is their only limit**, as GitHub has no permission to refuse them by, so it holds them down
+  itself: at most `BY_EMAIL_MOST` (`viewer`, for now) on a project and `member` in the tenant, whatever
+  their rows say, and nothing at all once the tenant turns the setting off. The pages refuse to give more.
+- **Roles come from an admin**, under either kind of access: on the invitation, on *Access*, or as managed
+  access's default. Each is audited.
+- **Invitations** are emailed, at most ten a day for a tenant, and their link is never shown to the admin:
+  whoever opens it is taken to be the person. `/invite/[token]` is therefore public. Signed out, they give a
+  name and join, which signs them in; signed in with GitHub, they can join as that account instead, whose
+  project roles GitHub still decides unless access is managed. The address is deleted from the invitation
+  when it is accepted, withdrawn or expires, and never goes in the audit log.
+- **Signing in** is by a link from `/signin`, sent to the address if it is somebody's: the answer is the
+  same either way, and the sending happens after it. The link (`/signin/email/[token]`) works once, for
+  15 minutes; one a minute and five an hour are sent. Opening it changes nothing until its button is pressed.
+- They can't create a tenant or connect GitHub, and aren't offered for @mentions.
 
 ### 11.3 GitHub and transport
 

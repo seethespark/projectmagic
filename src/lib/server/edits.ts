@@ -194,7 +194,7 @@ async function perform(
 		if (result.kind === 'pending') {
 			// The PR stays open: describe every edit it holds.
 			const edits = await db()<{ op: string; item_id: string; login: string; at: Date }[]>`
-				select e.op, e.item_id, u.github_login as login, e.at from edit_log e
+				select e.op, e.item_id, coalesce(u.github_login, u.name) as login, e.at from edit_log e
 				left join app_user u on u.id = e.user_id
 				where e.project_id = ${project.id} and e.pr_number = ${result.pr} and e.error is null order by e.at`;
 			await gh.send('PATCH', `/repos/${project.owner}/${project.repo}/pulls/${result.pr}`, {

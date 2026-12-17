@@ -41,7 +41,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 	let result;
 	try {
 		result = await claimInstallation(
-			{ id: user.id, githubId: user.githubId },
+			{ id: user.id, githubId: user.githubId ?? '' },
 			tenant.id,
 			id,
 			githubAccessFor(user.id)

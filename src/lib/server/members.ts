@@ -25,6 +25,8 @@ export interface MemberRow {
 	joinedAt: string;
 	lastSeenAt: string | null;
 	disabled: boolean;
+	/** The address they sign in with, if they have no GitHub account (PM70). */
+	email: string | null;
 	/** Projects they hold an explicit role on. */
 	projects: number;
 }
@@ -40,13 +42,15 @@ export async function listMembers(tenantId: string): Promise<MemberRow[]> {
 			joined_at: Date;
 			last_seen_at: Date | null;
 			disabled_at: Date | null;
+			email: string | null;
 			projects: number;
 		}[]
-	>`select m.user_id, u.github_login, u.name, m.role, m.source, m.joined_at, m.last_seen_at, u.disabled_at,
+	>`select m.user_id, coalesce(u.github_login, u.name) as github_login, to_jsonb(u)->>'login_email' as email,
+			case when u.github_login is null then null else u.name end as name, m.role, m.source, m.joined_at, m.last_seen_at, u.disabled_at,
 			(select count(*)::int from membership ms join project p on p.id = ms.project_id
 				where ms.user_id = m.user_id and p.tenant_id = m.tenant_id and ms.role <> 'none') as projects
 		from tenant_member m join app_user u on u.id = m.user_id
-		where m.tenant_id = ${tenantId} order by (m.role = 'admin') desc, lower(u.github_login)`;
+		where m.tenant_id = ${tenantId} order by (m.role = 'admin') desc, lower(coalesce(u.github_login, u.name))`;
 	return rows.map((r) => ({
 		userId: String(r.user_id),
 		login: r.github_login,
@@ -56,6 +60,7 @@ export async function listMembers(tenantId: string): Promise<MemberRow[]> {
 		joinedAt: r.joined_at.toISOString(),
 		lastSeenAt: r.last_seen_at?.toISOString() ?? null,
 		disabled: !!r.disabled_at,
+		email: r.email,
 		projects: r.projects
 	}));
 }
@@ -80,6 +85,10 @@ export async function setMemberRole(
 		select role from tenant_member where tenant_id = ${tenantId} and user_id = ${userId}`;
 	if (!m) return { ok: false, reason: 'They are not a member.' };
 	if (m.role === role) return { ok: true };
+	const [who] = await db()<{ by_email: boolean }[]>`
+		select github_id is null as by_email from app_user where id = ${userId}`;
+	if (role === 'admin' && who?.by_email)
+		return { ok: false, reason: 'A team admin needs a GitHub account.' };
 	if (m.role === 'admin' && !(await otherAdmin(tenantId, userId)))
 		return { ok: false, reason: LAST_ADMIN };
 	try {
@@ -155,7 +164,9 @@ export interface InvitationRow {
 	id: string;
 	tenantId: string;
 	tenantName: string;
-	githubLogin: string;
+	/** Who it is to: a GitHub login, or an address (PM70). */
+	githubLogin: string | null;
+	email: string | null;
 	role: TenantRole;
 	projectRoles: Record<string, ProjectRole>;
 	createdAt: string;
@@ -166,7 +177,8 @@ type InvRow = {
 	id: string;
 	tenant_id: string;
 	tenant_name: string;
-	github_login: string;
+	github_login: string | null;
+	email: string | null;
 	role: TenantRole;
 	project_roles_json: Record<string, ProjectRole>;
 	created_at: Date;
@@ -177,6 +189,7 @@ const toInvitation = (r: InvRow): InvitationRow => ({
 	tenantId: String(r.tenant_id),
 	tenantName: r.tenant_name,
 	githubLogin: r.github_login,
+	email: r.email,
 	role: r.role,
 	projectRoles: r.project_roles_json,
 	createdAt: r.created_at.toISOString(),
@@ -187,18 +200,22 @@ const OPEN = `i.accepted_at is null and i.revoked_at is null and i.expires_at > 
 /** The open invitations a tenant has sent. */
 export async function tenantInvitations(tenantId: string): Promise<InvitationRow[]> {
 	const rows = await db()<InvRow[]>`
-		select i.id, i.tenant_id, t.name as tenant_name, i.github_login, i.role, i.project_roles_json, i.created_at, i.expires_at
+		select i.id, i.tenant_id, t.name as tenant_name, i.github_login, to_jsonb(i)->>'email' as email, i.role, i.project_roles_json, i.created_at, i.expires_at
 		from invitation i join tenant t on t.id = i.tenant_id
 		where i.tenant_id = ${tenantId} and ${db().unsafe(OPEN)} order by i.created_at desc`;
 	return rows.map(toInvitation);
 }
 
 /** The open invitations for a person, shown at their next sign-in. */
-export async function invitationsFor(githubId: string): Promise<InvitationRow[]> {
+export async function invitationsFor(who: {
+	githubId: string | null;
+	loginEmail: string | null;
+}): Promise<InvitationRow[]> {
 	const rows = await db()<InvRow[]>`
-		select i.id, i.tenant_id, t.name as tenant_name, i.github_login, i.role, i.project_roles_json, i.created_at, i.expires_at
+		select i.id, i.tenant_id, t.name as tenant_name, i.github_login, to_jsonb(i)->>'email' as email, i.role, i.project_roles_json, i.created_at, i.expires_at
 		from invitation i join tenant t on t.id = i.tenant_id
-		where i.github_id = ${githubId} and t.status <> 'deleted' and ${db().unsafe(OPEN)} order by i.created_at desc`;
+		where (i.github_id = ${who.githubId} or lower(to_jsonb(i)->>'email') = ${who.loginEmail?.toLowerCase() ?? null})
+			and t.status <> 'deleted' and ${db().unsafe(OPEN)} order by i.created_at desc`;
 	return rows.map(toInvitation);
 }
 
@@ -245,71 +262,101 @@ export async function revokeInvitation(
 	actorId: string,
 	id: string
 ): Promise<boolean> {
-	const [r] = await db()<{ github_login: string }[]>`
+	const [r] = await db()<{ github_login: string | null }[]>`
 		update invitation set revoked_at = now()
 		where id = ${id} and tenant_id = ${tenantId} and accepted_at is null and revoked_at is null returning github_login`;
 	if (!r) return false;
 	await db()`insert into audit_log (tenant_id, actor_user_id, action, target)
-		values (${tenantId}, ${actorId}, 'invitation.revoked', ${`github:${r.github_login}`})`;
+		values (${tenantId}, ${actorId}, 'invitation.revoked', ${r.github_login ? `github:${r.github_login}` : `invitation:${id}`})`;
+	// An address is kept no longer than it is needed (PM70).
+	if (!r.github_login) await db()`update invitation set email = null where id = ${id}`;
 	return true;
 }
 
 /** The invitation a link's token names, so a signed-in person can be told what they are accepting. */
 export async function invitationByToken(
 	token: string
-): Promise<(InvitationRow & { githubId: string }) | null> {
-	const [r] = await db()<(InvRow & { github_id: string })[]>`
-		select i.id, i.tenant_id, t.name as tenant_name, i.github_login, i.github_id, i.role, i.project_roles_json, i.created_at, i.expires_at
+): Promise<(InvitationRow & { githubId: string | null }) | null> {
+	const [r] = await db()<(InvRow & { github_id: string | null })[]>`
+		select i.id, i.tenant_id, t.name as tenant_name, i.github_login, to_jsonb(i)->>'email' as email, i.github_id, i.role, i.project_roles_json, i.created_at, i.expires_at
 		from invitation i join tenant t on t.id = i.tenant_id
 		where i.token_hash = ${hash(token)} and t.status <> 'deleted' and ${db().unsafe(OPEN)}`;
-	return r ? { ...toInvitation(r), githubId: String(r.github_id) } : null;
+	return r ? { ...toInvitation(r), githubId: r.github_id && String(r.github_id) } : null;
 }
 
 /** Accepts an invitation as the person it was sent to: they join with its tenant role and, under
- * managed access, its project roles. */
+ * managed access, its project roles. `held` says they opened the link in its email (PM70), which is
+ * proof enough for someone signed in with GitHub whom the admin only knew by address. */
 export async function acceptInvitation(
-	user: { id: string; githubId: string },
-	invitationId: string
+	user: { id: string; githubId: string | null; loginEmail?: string | null },
+	invitationId: string,
+	held = false
 ): Promise<{ ok: true; tenantId: string } | { ok: false; reason: string }> {
-	return db().begin(async (tx) => {
-		const [i] = await tx<
-			{
-				id: string;
-				tenant_id: string;
-				github_id: string;
-				role: TenantRole;
-				project_roles_json: Record<string, ProjectRole>;
-				invited_by: string | null;
-			}[]
-		>`select i.id, i.tenant_id, i.github_id, i.role, i.project_roles_json, i.invited_by
-			from invitation i join tenant t on t.id = i.tenant_id
-			where i.id = ${invitationId} and t.status <> 'deleted' and ${tx.unsafe(OPEN)} for update of i`;
-		if (!i) return { ok: false, reason: 'That invitation has expired or was withdrawn.' } as const;
-		const [members] = await tx<
-			{ n: number }[]
-		>`select count(*)::int as n from tenant_member where tenant_id = ${i.tenant_id}`;
-		const [already] =
-			await tx`select 1 from tenant_member where tenant_id = ${i.tenant_id} and user_id = ${user.id}`;
-		const limit = (await planOf(String(i.tenant_id))).limits.members;
-		if (!already && !hasRoom(members.n, limit))
-			return { ok: false, reason: 'This team is full. Ask its admins to make room.' } as const;
+	return db().begin((tx) => acceptIn(tx as never, user, invitationId, held));
+}
+
+/** The same, inside a transaction that may also be making the person (PM70). */
+export async function acceptIn(
+	tx: ReturnType<typeof db>,
+	user: { id: string; githubId: string | null; loginEmail?: string | null },
+	invitationId: string,
+	held = false
+): Promise<{ ok: true; tenantId: string } | { ok: false; reason: string }> {
+	const [i] = await tx<
+		{
+			id: string;
+			tenant_id: string;
+			github_id: string | null;
+			email: string | null;
+			role: TenantRole;
+			project_roles_json: Record<string, ProjectRole>;
+			invited_by: string | null;
+			email_members: boolean | null;
+			access: string | null;
+		}[]
+	>`select i.id, i.tenant_id, i.github_id, to_jsonb(i)->>'email' as email, i.role, i.project_roles_json, i.invited_by,
+			(to_jsonb(s)->>'email_members')::boolean as email_members, s.access
+		from invitation i join tenant t on t.id = i.tenant_id left join tenant_setting s on s.tenant_id = t.id
+		where i.id = ${invitationId} and t.status <> 'deleted' and ${tx.unsafe(OPEN)} for update of i`;
+	if (!i) return { ok: false, reason: 'That invitation has expired or was withdrawn.' } as const;
+	const [members] = await tx<
+		{ n: number }[]
+	>`select count(*)::int as n from tenant_member where tenant_id = ${i.tenant_id}`;
+	const [already] =
+		await tx`select 1 from tenant_member where tenant_id = ${i.tenant_id} and user_id = ${user.id}`;
+	const limit = (await planOf(String(i.tenant_id))).limits.members;
+	if (!already && !hasRoom(members.n, limit))
+		return { ok: false, reason: 'This team is full. Ask its admins to make room.' } as const;
+	if (i.github_id !== null) {
 		if (String(i.github_id) !== user.githubId)
 			return { ok: false, reason: 'That invitation is for a different GitHub account.' } as const;
-		await tx`insert into tenant_member (tenant_id, user_id, role, source, invited_by)
-			values (${i.tenant_id}, ${user.id}, ${i.role}, 'invited', ${i.invited_by})
-			on conflict (tenant_id, user_id) do nothing`;
+	} else if (
+		!held &&
+		(!i.email || !user.loginEmail || i.email.toLowerCase() !== user.loginEmail.toLowerCase())
+	)
+		return { ok: false, reason: 'That invitation is for a different address.' } as const;
+	if (!user.githubId && !i.email_members)
+		return {
+			ok: false,
+			reason: 'This team no longer takes people without a GitHub account. Ask its admins.'
+		} as const;
+	await tx`insert into tenant_member (tenant_id, user_id, role, source, invited_by)
+		values (${i.tenant_id}, ${user.id}, ${i.role}, 'invited', ${i.invited_by})
+		on conflict (tenant_id, user_id) do nothing`;
+	// GitHub decides the roles of someone who has an account there, unless the team sets them itself.
+	if (i.github_id !== null || !user.githubId || i.access === 'managed')
 		for (const [projectId, role] of Object.entries(i.project_roles_json))
 			await tx`insert into membership (user_id, project_id, role, granted_by, source)
 				select ${user.id}, p.id, ${role}, ${i.invited_by}, 'manual' from project p
 				where p.id = ${projectId} and p.tenant_id = ${i.tenant_id}
 				on conflict (user_id, project_id) do nothing`;
-		await tx`update invitation set accepted_at = now() where id = ${i.id}`;
-		await tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
-			values (${i.tenant_id}, ${user.id}, 'member.joined', ${`user:${user.id}`}, ${tx.json({ via: 'invitation', role: i.role })})`;
-		await tx`insert into user_pref (user_id, current_tenant_id) values (${user.id}, ${i.tenant_id})
-			on conflict (user_id) do update set current_tenant_id = excluded.current_tenant_id`;
-		return { ok: true, tenantId: String(i.tenant_id) } as const;
-	});
+	await tx`update invitation set accepted_at = now() where id = ${i.id}`;
+	if (i.github_id === null) await tx`update invitation set email = null where id = ${i.id}`;
+	await tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+		values (${i.tenant_id}, ${user.id}, 'member.joined', ${`user:${user.id}`}, ${tx.json({ via: 'invitation', role: i.role, ...(i.github_id === null ? { byEmail: true } : {}) })})`;
+	await tx`insert into user_pref (user_id, current_tenant_id) values (${user.id}, ${i.tenant_id})
+		on conflict (user_id) do update set current_tenant_id = excluded.current_tenant_id`;
+	return { ok: true, tenantId: String(i.tenant_id) } as const;
 }
 
 // --- Joining by GitHub access (§3.3) ---
@@ -328,7 +375,7 @@ async function admittingTenants(visible: number[]): Promise<{ id: string; name: 
 /** Whether a stranger may sign in while sign-up is closed: they hold an invitation, or their GitHub
  * access reaches a tenant that admits by it (§3.1). */
 export async function admitsStranger(githubId: string, gh: GitHubAccess): Promise<boolean> {
-	if ((await invitationsFor(githubId)).length) return true;
+	if ((await invitationsFor({ githubId, loginEmail: null })).length) return true;
 	return (await admittingTenants(await gh.visibleInstallationIds().catch(() => []))).length > 0;
 }
 

@@ -124,3 +124,37 @@ export function digestEmail(
 		text: `${text.join('\n')}\n\nYou asked for this daily email.\nStop it: ${links.unsubscribe}\nYour settings: ${links.settings}\n${NO_REPLY}.\n`
 	};
 }
+
+/** A sign-in link, for someone with no GitHub account (PM70). */
+export function signInEmail(url: string, minutes: number): Email {
+	const use = `It works once, for ${minutes} minutes.`;
+	const ignore = 'If you didn’t ask to sign in, ignore this email: nobody can sign in without it.';
+	return {
+		subject: 'Your sign-in link for Project Magic',
+		html: page(
+			`<p>${link(url, 'Sign in to Project Magic')}</p><p>${esc(use)}</p><p>${esc(ignore)}</p>`,
+			`${NO_REPLY}.`
+		),
+		text: `Sign in to Project Magic:\n${url}\n\n${use}\n\n${ignore}\n\n${NO_REPLY}.\n`
+	};
+}
+
+/** An invitation to a team (PM70). Anyone can name a team, and this goes to people who asked for
+ * nothing, so a name a mail program might turn into a link is left out, and no name is in the subject. */
+export function inviteEmail(team: string, url: string, origin: string): Email {
+	const plain = /[/\\@]|\S[.:]\S/.test(team) ? null : team;
+	const what = plain
+		? `You are invited to join the team “${plain}”`
+		: 'You are invited to join a team';
+	const where = `${what} on Project Magic, which shows what is planned, in progress and done in its projects.`;
+	const how = 'You don’t need a GitHub account. The link works for 14 days.';
+	const ignore = 'If you weren’t expecting this, ignore it: nothing happens unless you accept.';
+	return {
+		subject: 'You are invited to a team on Project Magic',
+		html: page(
+			`<p>${esc(where)}</p><p>${link(url, 'See the invitation')}</p><p>${esc(how)}</p><p>${esc(ignore)}</p>`,
+			`Sent by ${link(origin, new URL(origin).host)} because a team’s admin typed this address. Replies aren’t read.`
+		),
+		text: `${where}\n\nSee the invitation:\n${url}\n\n${how}\n\n${ignore}\n\nSent by ${origin} because a team’s admin typed this address. Replies aren’t read.\n`
+	};
+}

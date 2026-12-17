@@ -709,7 +709,7 @@ describe.skipIf(!sql)('tenancy', () => {
 			});
 
 			it('are accepted only by the account they name, once, and give the roles they carry', async () => {
-				const [inv] = await members.invitationsFor('1102');
+				const [inv] = await members.invitationsFor({ githubId: '1102', loginEmail: null });
 				expect(inv.tenantName).toBe('Team');
 				expect(await members.acceptInvitation({ id: dev, githubId: '1101' }, inv.id)).toMatchObject(
 					{ ok: false, reason: expect.stringContaining('different GitHub account') }
@@ -726,7 +726,7 @@ describe.skipIf(!sql)('tenancy', () => {
 				expect(
 					await members.acceptInvitation({ id: other, githubId: '1102' }, inv.id)
 				).toMatchObject({ ok: false });
-				expect(await members.invitationsFor('1102')).toEqual([]);
+				expect(await members.invitationsFor({ githubId: '1102', loginEmail: null })).toEqual([]);
 			});
 
 			it('can be withdrawn, and expire', async () => {
@@ -734,10 +734,10 @@ describe.skipIf(!sql)('tenancy', () => {
 				const [inv] = await members.tenantInvitations(team);
 				expect(await members.revokeInvitation(ids.t1, boss, inv.id)).toBe(false);
 				expect(await members.revokeInvitation(team, boss, inv.id)).toBe(true);
-				expect(await members.invitationsFor('1200')).toEqual([]);
+				expect(await members.invitationsFor({ githubId: '1200', loginEmail: null })).toEqual([]);
 				await members.createInvitation(team, boss, { id: 1200, login: 'late' }, 'member');
 				await sql!`update invitation set expires_at = now() - interval '1 minute' where github_id = 1200`;
-				expect(await members.invitationsFor('1200')).toEqual([]);
+				expect(await members.invitationsFor({ githubId: '1200', loginEmail: null })).toEqual([]);
 				expect(r.ok).toBe(true);
 				await members.removeMember(team, boss, other);
 			});

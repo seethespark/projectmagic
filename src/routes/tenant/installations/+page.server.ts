@@ -19,7 +19,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	let reauth = false;
 	try {
 		existing = await claimable(
-			{ githubId: locals.user!.githubId },
+			{ githubId: locals.user!.githubId ?? '' },
 			githubAccessFor(locals.user!.id)
 		);
 	} catch (e) {

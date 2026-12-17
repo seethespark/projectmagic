@@ -192,7 +192,7 @@ export async function auditLog(tenantId: string | null, limit = 200): Promise<Au
 			target: string | null;
 			data_json: unknown;
 		}[]
-	>`select a.id, a.at, u.github_login as actor, t.name as tenant, a.action, a.target, a.data_json
+	>`select a.id, a.at, coalesce(u.github_login, u.name) as actor, t.name as tenant, a.action, a.target, a.data_json
 		from audit_log a left join app_user u on u.id = a.actor_user_id left join tenant t on t.id = a.tenant_id
 		where ${tenantId === null ? db()`true` : db()`a.tenant_id = ${tenantId}`}
 		order by a.at desc, a.id desc limit ${limit}`;

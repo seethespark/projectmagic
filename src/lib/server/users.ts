@@ -9,32 +9,42 @@ import type { GitHubUser, UserTokens } from './github-app.ts';
 import type { SignupMode } from '#lib/core/tenants.ts';
 
 export interface SessionUser extends User {
-	githubLogin: string;
-	githubId: string;
+	/** Null for someone who signs in by email (PM70), with githubId. */
+	githubLogin: string | null;
+	githubId: string | null;
 	name: string | null;
+	/** The address they sign in with, if they have no GitHub account. */
+	loginEmail: string | null;
+	/** What to call them: their GitHub login, or their name. */
+	label: string;
 }
 
 interface UserRow {
 	id: string;
-	github_id: string;
-	github_login: string;
+	github_id: string | null;
+	github_login: string | null;
 	name: string | null;
 	platform_role: 'admin' | 'none';
 	disabled_at: Date | null;
+	login_email?: string | null;
 }
 
 const toUser = (r: UserRow): SessionUser => ({
 	id: String(r.id),
 	githubLogin: r.github_login,
-	githubId: String(r.github_id),
+	githubId: r.github_id === null ? null : String(r.github_id),
 	name: r.name,
+	loginEmail: r.login_email ?? null,
+	label: r.github_login ?? r.name ?? 'someone',
+	byEmail: r.github_id === null,
 	platformRole: r.platform_role,
 	disabledAt: r.disabled_at?.toISOString() ?? null
 });
 
 export async function userById(id: string): Promise<SessionUser | null> {
 	const [r] = await db()<UserRow[]>`
-		select id, github_id, github_login, name, platform_role, disabled_at from app_user where id = ${id}`;
+		select id, github_id, github_login, name, platform_role, disabled_at,
+			to_jsonb(app_user)->>'login_email' as login_email from app_user where id = ${id}`;
 	return r ? toUser(r) : null;
 }
 
@@ -46,6 +56,7 @@ export async function sessionUser(
 		(UserRow & { memberships: { project_id: string; role: Membership['role'] }[] })[]
 	>`
 		select u.id, u.github_id, u.github_login, u.name, u.platform_role, u.disabled_at,
+			to_jsonb(u)->>'login_email' as login_email,
 			coalesce(json_agg(json_build_object('project_id', m.project_id, 'role', m.role))
 				filter (where m.project_id is not null), '[]') as memberships
 		from app_user u left join membership m on m.user_id = u.id
@@ -137,11 +148,11 @@ export async function listUsers(search = ''): Promise<UserSummary[]> {
 			created_at: Date;
 			tenants: { name: string; role: string }[];
 		}[]
-	>`select u.id, u.github_login, u.name, u.platform_role, u.disabled_at, u.created_at,
+	>`select u.id, coalesce(u.github_login, u.name) as github_login, case when u.github_id is null then 'signs in by email' else u.name end as name, u.platform_role, u.disabled_at, u.created_at,
 			coalesce(json_agg(json_build_object('name', t.name, 'role', m.role) order by t.name) filter (where t.id is not null), '[]') as tenants
 		from app_user u left join tenant_member m on m.user_id = u.id left join tenant t on t.id = m.tenant_id and t.status <> 'deleted'
 		where u.github_login ilike ${like} or u.name ilike ${like}
-		group by u.id order by lower(u.github_login) limit 200`;
+		group by u.id order by lower(coalesce(u.github_login, u.name)) limit 200`;
 	return rows.map((r) => ({
 		id: String(r.id),
 		login: r.github_login,
