@@ -50,6 +50,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			unknownTasks: h.unknownTasks,
 			configWarnings: h.configWarnings,
 			assignees: h.assignees,
+			changes: h.changes,
 			epics: h.epics,
 			notes: h.notes
 		}

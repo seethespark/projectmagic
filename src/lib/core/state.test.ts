@@ -204,4 +204,75 @@ describe('assembleState: orchard', () => {
 		expect(s.done.map((d) => d.id)).not.toContain('B9');
 		expect(s.usedIds).toContain('B9');
 	});
+
+	it('reads each item’s Change, counting a missing key as customer (PM72)', () => {
+		// The fixture backlogs have no Change keys: same statuses as before, all customer.
+		for (const v of s.items) {
+			expect(v.change).toBe('customer');
+			expect(v.changeRaw).toBeNull();
+		}
+		expect(s.health.changes).toEqual([]);
+	});
+});
+
+describe('assembleState: Change keys (PM72)', () => {
+	const text = `# Backlog
+
+### T1 A customer change
+**Status:** built · **Change:** customer
+
+### T2 A reviewed change
+**Status:** built · **Change:** reviewed
+
+### T3 A routine change
+**Status:** built · **Change:** Routine
+
+### T4 No change key
+**Status:** todo
+
+### T5 A bad change value
+**Status:** built · **Change:** banana
+
+### T6 An empty change value
+**Status:** todo · **Change:**
+`;
+	const s = assembleState({
+		owner: 'nickwhiteley',
+		repo: 'orchard',
+		config: parseConfig(null, { name: 'orchard', defaultBranch: 'main' }).config,
+		configWarnings: [],
+		refs: [
+			ref({ name: 'main', backlog: parseBlob('backlog', text, 'orchard', 'main') as StoredBacklog })
+		],
+		done: [],
+		lastSyncAt: null,
+		lastError: null,
+		now: NOW
+	});
+	const item = (id: string) => s.items.find((i) => i.id === id)!;
+
+	it('maps each value, and a missing or unknown one, to a kind of change', () => {
+		expect(item('T1')).toMatchObject({ change: 'customer', changeRaw: 'customer' });
+		expect(item('T2')).toMatchObject({ change: 'reviewed', changeRaw: 'reviewed' });
+		expect(item('T3')).toMatchObject({ change: 'routine', changeRaw: 'Routine' });
+		expect(item('T4')).toMatchObject({ change: 'customer', changeRaw: null });
+		expect(item('T5')).toMatchObject({ change: 'customer', changeRaw: 'banana' });
+		expect(item('T6')).toMatchObject({ change: 'customer', changeRaw: '' });
+		// Statuses are worked out exactly as before.
+		expect(s.items.map((i) => `${i.id} ${i.status}`)).toEqual([
+			'T1 built',
+			'T2 built',
+			'T3 built',
+			'T4 todo',
+			'T5 built',
+			'T6 todo'
+		]);
+	});
+
+	it('lists an unknown or empty Change value in the health panel', () => {
+		expect(s.health.changes).toEqual([
+			"T5: Change “banana” isn't customer, reviewed or routine; counted as customer",
+			"T6: Change (empty) isn't customer, reviewed or routine; counted as customer"
+		]);
+	});
 });

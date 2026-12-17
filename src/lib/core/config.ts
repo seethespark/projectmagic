@@ -27,9 +27,18 @@ export interface Config {
 	batchEdits: boolean;
 	/** False opts the project out of model-inferred statuses (PM3). */
 	inference: boolean;
+	/** Which built items may be accepted without a further person's check (PM68): `none` waits on
+	 * a person for every built item, `internal` also covers internal changes (`routine`, and
+	 * `reviewed` once its pull request is approved), `all` also covers customer-facing ones. */
+	accept: AcceptPolicy;
 	/** Glob-like names (`*` only) of the GitHub deployment environments that count as production. */
 	productionEnvironments: string[];
 }
+
+/** The `accept` setting (PM68): `none` waits for a person on every built item, `internal` also
+ * accepts internal changes automatically, `all` accepts every built item automatically. */
+export type AcceptPolicy = 'none' | 'internal' | 'all';
+export const ACCEPT_POLICIES: readonly AcceptPolicy[] = ['none', 'internal', 'all'];
 
 export interface ConfigResult {
 	config: Config;
@@ -67,6 +76,7 @@ export function defaults(repo: RepoFacts): Config {
 		autoMerge: true,
 		batchEdits: true,
 		inference: true,
+		accept: 'none',
 		productionEnvironments: ['Production*']
 	};
 }
@@ -87,6 +97,7 @@ const KEYS = [
 	'auto_merge',
 	'batch_edits',
 	'inference',
+	'accept',
 	'production_environments'
 ];
 
@@ -187,6 +198,11 @@ export function parseConfig(text: string | null, repo: RepoFacts): ConfigResult 
 	if ('inference' in y) {
 		if (typeof y.inference === 'boolean') config.inference = y.inference;
 		else bad('inference', 'true or false');
+	}
+	if ('accept' in y) {
+		if (ACCEPT_POLICIES.includes(y.accept as AcceptPolicy))
+			config.accept = y.accept as AcceptPolicy;
+		else bad('accept', "'none', 'internal' or 'all'");
 	}
 	if ('production_environments' in y) {
 		if (isStrings(y.production_environments))

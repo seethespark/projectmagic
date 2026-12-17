@@ -7,6 +7,26 @@ export type Status = (typeof STATUSES)[number];
 export const LETTER_ID = /^[A-Z]{1,4}[0-9]+[a-z]?$/;
 export const TASK_ID = /^[0-9]+(\.[0-9]+)*[a-z]?$/;
 
+/** The kinds of change a `Change:` key names (PM72): customers notice `customer`, a person
+ * approves a `reviewed` pull request, and `routine` is any other internal change. */
+export const CHANGE_KINDS = ['customer', 'reviewed', 'routine'] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
+
+const changeLower = (raw: string | null | undefined) => raw?.trim().toLowerCase() ?? '';
+
+/** Whether a `Change:` value is one of the known kinds, so the item page can say when the value
+ * is assumed rather than written (PM72). */
+export function isChangeKind(raw: string | null | undefined): boolean {
+	return (CHANGE_KINDS as readonly string[]).includes(changeLower(raw));
+}
+
+/** A `Change:` value: the lower-cased known kind, or `customer` for a missing or unknown value,
+ * so a mistake never skips a person's check (PM72). What was written stays in `Meta.change`. */
+export function normaliseChange(raw: string | null | undefined): ChangeKind {
+	const s = changeLower(raw);
+	return isChangeKind(raw) ? (s as ChangeKind) : 'customer';
+}
+
 export type IdKind = 'letter' | 'task';
 
 export function idKind(token: string): IdKind | null {
@@ -25,6 +45,7 @@ type KnownKey =
 	| 'type'
 	| 'found'
 	| 'raised'
+	| 'change'
 	| 'epic'
 	| 'for'
 	| 'comment'
@@ -52,6 +73,9 @@ export interface Meta {
 	type?: string;
 	found?: string;
 	raised?: string;
+	/** The item's kind of change (PM72), as written; a missing or unknown value counts as
+	 * `customer` (see normaliseChange). */
+	change?: string;
 	epic?: string;
 	/** Who the item is for (PM16): `person…` or `agent…`, backticks removed. */
 	for?: string;
@@ -114,6 +138,10 @@ export function parseMeta(line: string): Meta | null {
 				break;
 			case 'for':
 				meta.for = unquote(e.value);
+				break;
+			case 'change':
+				// Backticks removed as for `For:`, since the docs write the values in backticks.
+				meta.change = unquote(e.value);
 				break;
 			case 'size':
 			case 'job':

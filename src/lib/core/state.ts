@@ -13,10 +13,16 @@ import {
 import { assigneeProblem } from './assignee.ts';
 import { EDIT_BRANCH, parsePrText } from './branchref.ts';
 import { declaredEpic, epicId, rollUp, type EpicDeclaration, type EpicRollup } from './epics.ts';
-import type { Config } from './config.ts';
+import type { AcceptPolicy, Config } from './config.ts';
 import { mergeBugs } from './bugs.ts';
 import { link, type Dangling, type Edge } from './link.ts';
-import type { MetaEntry, Status } from './meta.ts';
+import {
+	isChangeKind,
+	normaliseChange,
+	type ChangeKind,
+	type MetaEntry,
+	type Status
+} from './meta.ts';
 import type { Group, Task } from './progress.ts';
 import { deriveStatus, type LinkedBranch, type LinkedPr, type StatusSource } from './status.ts';
 
@@ -141,6 +147,12 @@ export interface ItemView {
 	/** Where a bug was found and when it was raised, as written (PM2). */
 	found: string | null;
 	raised: string | null;
+	/** The item's kind of change (PM72): `customer`, `reviewed` or `routine`. A missing or
+	 * unknown `Change:` counts as `customer`, so a mistake never skips a person's check. */
+	change: ChangeKind;
+	/** What `Change:` says, as written; null when the item has no `Change:` key. An unknown
+	 * value is kept here and listed in the health panel. */
+	changeRaw: string | null;
 	/** `Comment:` and `Reply:` (PM32): a comment for the agents, and their reply for a person. */
 	comment: string | null;
 	reply: string | null;
@@ -219,6 +231,8 @@ export interface Health {
 	notes: string[];
 	/** Items whose `For:` doesn't start with person or agent (PM16). */
 	assignees: string[];
+	/** Items whose `Change:` isn't one of the known kinds; each counts as `customer` (PM72). */
+	changes: string[];
 	/** Items whose `Epic:` isn't an epic id (PM1). */
 	epics: string[];
 }
@@ -240,6 +254,8 @@ export interface ProjectState {
 	batchEdits: boolean;
 	/** Hours of quiet before an in-progress item is stalled (PM40). */
 	stallHours: number;
+	/** The `accept` policy (PM72/PM68): which built items may be accepted without a person's check. */
+	accept: AcceptPolicy;
 	preambleText: string;
 	sections: Section[];
 	items: ItemView[];
@@ -399,6 +415,8 @@ export function assembleState(raw: StateInput): ProjectState {
 			type: it.meta?.type?.trim().toLowerCase() || (it.file ? 'bug' : null),
 			found: it.meta?.found || null,
 			raised: it.meta?.raised || null,
+			change: normaliseChange(it.meta?.change),
+			changeRaw: it.meta?.change ?? null,
 			comment: metaValue(it.meta, 'comment'),
 			reply: metaValue(it.meta, 'reply'),
 			section: it.section,
@@ -539,6 +557,7 @@ export function assembleState(raw: StateInput): ProjectState {
 		inferenceAllowed: config.inference !== false,
 		batchEdits: config.batchEdits === true,
 		stallHours: config.stallHours ?? 24,
+		accept: config.accept ?? 'none',
 		preambleText: main?.backlog?.preambleText ?? '',
 		sections: main?.backlog?.sections ?? [],
 		items: views,
@@ -584,6 +603,13 @@ export function assembleState(raw: StateInput): ProjectState {
 			assignees: views.flatMap((v) => {
 				const problem = v.assignee ? assigneeProblem(v.assignee) : null;
 				return problem ? [`${v.id}: For ${v.assignee} ${problem}`] : [];
+			}),
+			changes: views.flatMap((v) => {
+				if (v.changeRaw == null || isChangeKind(v.changeRaw)) return [];
+				const shown = v.changeRaw.trim();
+				return [
+					`${v.id}: Change ${shown ? `“${shown}”` : '(empty)'} isn't customer, reviewed or routine; counted as customer`
+				];
 			})
 		},
 		lastCommit: latest

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatMeta, idKind, normaliseStatus, parseMeta, updateMeta } from './meta.ts';
+import {
+	formatMeta,
+	idKind,
+	isChangeKind,
+	normaliseChange,
+	normaliseStatus,
+	parseMeta,
+	updateMeta
+} from './meta.ts';
 
 describe('parseMeta', () => {
 	it('reads the known keys', () => {
@@ -44,6 +52,61 @@ describe('parseMeta', () => {
 		const line = '**Status:** built · **Size:** M · **Waiting:** the three fixtures opened in CAD';
 		expect(formatMeta(parseMeta(line)!.entries)).toBe(line);
 	});
+
+	it('keeps Change as written, and does not list it as an unknown key (PM72)', () => {
+		const m = parseMeta('**Status:** todo · **Change:** reviewed')!;
+		expect(m.change).toBe('reviewed');
+		expect(m.unknown).toEqual([]);
+		// An unknown value is kept as written too; the health panel flags it.
+		const bad = parseMeta('**Status:** todo · **Change:** banana')!;
+		expect(bad.change).toBe('banana');
+		expect(bad.unknown).toEqual([]);
+		// No Change key: undefined, which counts as customer.
+		expect(parseMeta('**Status:** todo')!.change).toBeUndefined();
+		// Backticks are removed as for `For:`, since the docs write the values in backticks.
+		const quoted = parseMeta('**Status:** todo · **Change:** `routine`')!;
+		expect(quoted.change).toBe('routine');
+		expect(normaliseChange(quoted.change)).toBe('routine');
+		expect(quoted.unknown).toEqual([]);
+	});
+
+	it('round-trips Change through formatMeta, and updateMeta keeps it when rewriting other keys (PM72)', () => {
+		const line = '**Status:** todo · **Change:** reviewed';
+		expect(formatMeta(parseMeta(line)!.entries)).toBe(line);
+		const updated = updateMeta(parseMeta(line)!.entries, { status: 'built' });
+		expect(formatMeta(updated)).toBe('**Status:** built · **Change:** reviewed');
+	});
+});
+
+describe('normaliseChange', () => {
+	it.each([
+		['customer', 'customer'],
+		['reviewed', 'reviewed'],
+		['routine', 'routine'],
+		['Reviewed', 'reviewed'],
+		[' customer ', 'customer'],
+		['banana', 'customer'],
+		['', 'customer'],
+		[null, 'customer'],
+		[undefined, 'customer']
+	] as const)('%s → %s', (raw, want) => {
+		expect(normaliseChange(raw)).toBe(want);
+	});
+
+	it.each([
+		['customer', true],
+		['Reviewed', true],
+		[' routine ', true],
+		['banana', false],
+		['', false],
+		[null, false],
+		[undefined, false]
+	] as const)(
+		'isChangeKind(%s) → %s, over the same inputs as normaliseChange so the two agree',
+		(raw, want) => {
+			expect(isChangeKind(raw)).toBe(want);
+		}
+	);
 });
 
 describe('normaliseStatus', () => {

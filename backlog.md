@@ -92,7 +92,7 @@ don't say what they are.
 written in the file, a trailing ` — WORD`, doesn't change.
 
 ### PM72 Read the acceptance setting and each item's kind of change
-**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm72-accept-setting-change-key` · **Change:** routine
 
 The first step of PM68, split out because it only reads and shows two values. Nothing is accepted by
 this item: no button, no edit and no change to how a status is worked out.

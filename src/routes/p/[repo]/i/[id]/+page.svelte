@@ -148,6 +148,16 @@
 					{#if it.found}Found in {it.found}.{/if}
 					{#if it.raised}Raised {it.raised}.{/if}
 				</p>{/if}
+			{#if it.changeRaw != null || data.accept !== 'none'}
+				<p class="muted small">
+					Change: {it.change}{#if it.changeAssumed}
+						(assumed: {#if it.changeRaw === ''}(empty){:else if it.changeRaw != null}“{it.changeRaw}”
+							isn’t a known kind{:else}no Change key{/if}){/if}.
+					{#if it.change === 'customer'}Customers will notice it.{/if}
+					{#if it.change === 'reviewed'}Internal, but a person approves the pull request.{/if}
+					{#if it.change === 'routine'}Internal; its pull request needs no person’s review.{/if}
+				</p>
+			{/if}
 			{#if data.failed}<p class="error small" role="alert">
 					Your {data.failed.op} of {data.item.id}
 					{ago(data.failed.at)} didn’t save: {data.failed.error}

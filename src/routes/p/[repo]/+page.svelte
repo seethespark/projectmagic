@@ -29,6 +29,7 @@
 			h.unknownTasks.length +
 			h.configWarnings.length +
 			h.assignees.length +
+			h.changes.length +
 			h.epics.length
 	);
 
@@ -193,6 +194,7 @@
 					</li>{/each}
 				{#each h.configWarnings as c, i (i)}<li><strong>.projectmagic.yml:</strong> {c}</li>{/each}
 				{#each h.assignees as a, i (i)}<li><strong>For:</strong> {a}</li>{/each}
+				{#each h.changes as c, i (i)}<li><strong>Change:</strong> {c}</li>{/each}
 				{#each h.epics as x, i (i)}<li><strong>Epic:</strong> {x}</li>{/each}
 			</ul>
 			{#if h.notes.length}<p class="muted small">

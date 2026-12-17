@@ -1,4 +1,5 @@
 import { diffLines } from '#lib/core/diff.ts';
+import { isChangeKind } from '#lib/core/meta.ts';
 import { edits } from '#lib/server/edits.ts';
 import { findRefs, parseRef } from '#lib/core/crossref.ts';
 import { itemLinks, resolve } from '#lib/server/cross.ts';
@@ -121,6 +122,9 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			inferred: it.inferred,
 			found: it.found,
 			raised: it.raised,
+			change: it.change,
+			changeRaw: it.changeRaw,
+			changeAssumed: !isChangeKind(it.changeRaw),
 			comment: it.comment,
 			reply: it.reply,
 			section: it.section === null ? null : (s.sections[it.section]?.titleText ?? null),
@@ -151,6 +155,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 				.map((d) => d.branch)
 		},
 		repoUrl: `https://github.com/${s.owner}/${s.repo}`,
-		main: s.main
+		main: s.main,
+		accept: s.accept
 	};
 };

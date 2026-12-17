@@ -138,6 +138,7 @@ new_id_prefix: BP                # default: none, inferred (§10.1); the prefix 
 auto_merge: true                 # default true; merge each edit's PR straight away (§10.2)
 batch_edits: true                # default true; hold edits and save them as one commit (§10.5)
 inference: true                  # default true; false opts out of model-inferred statuses and Ask (§13)
+accept: none                     # default none; which built items may be accepted without a further person's check (PM68): none, internal (routine, and reviewed once its PR is approved) or all
 production_environments:         # default: ["Production*"], GitHub deployment environments (§16.6)
   - "Production – orchard-web"
 ```
@@ -154,7 +155,8 @@ production_environments:         # default: ["Production*"], GitHub deployment e
   a path or `null`; `docs`, `docs_exclude`, `production_environments` lists of non-blank strings;
   `active_branch_days` and `stall_hours` whole numbers above 0; `bug_prefix` one to four capital letters
   (`^[A-Z]{1,4}$`); `new_id_prefix` the same, or `null`; `auto_merge`, `batch_edits`, `inference`
-  booleans. A `backlog` value replaces the candidate list with that one path.
+  booleans; `accept` one of `none`, `internal`, `all`. A `backlog` value replaces the candidate
+  list with that one path.
 
 The warnings are cached with the parse and shown on the project's health panel. A config cached
 before a key existed lacks it: wherever a stored config is read, the defaults fill in missing keys.
@@ -221,6 +223,7 @@ The prose, exactly as today …
   | `Type`     | `feature` (default) · `bug` · any other word                   | tag and filter (§13) |
   | `Found`    | for a bug: `production` · `preview` · `development`            | shown; §16.4        |
   | `Raised`   | for a bug: when it was first noticed                           | shown; time to restore (§16) |
+  | `Change`   | the kind of change: `customer` · `reviewed` · `routine` (PM72); a missing or unknown value counts as `customer` | shown on the item page; §9 |
   | `Epic`     | an epic id, `EP` and a number, or `<repo>:EPn` for another repository's (PM36) | roll-up and filter (§13) |
   | `For`      | who it is for: `person…` or `agent…`, below                    | shown, filterable   |
   | `Comment`  | the date of a person's comment the agents haven't read (PM32)  | shown; §10.1        |
@@ -240,6 +243,13 @@ The prose, exactly as today …
   path and the filter's agree on all the parts both have, and unassigned items, so
   `person.nickwhiteley` shows items for `person.nickwhiteley`, for `person` and for no one, and
   `agent.claude.opus` doesn't show items for `agent.claude.sonnet`.
+
+  **`Change:` says what kind of change an item is** (PM72): `customer` (customers will notice it),
+  `reviewed` (internal, but a person must approve the pull request: design, sign-in, permissions,
+  billing or migrations) or `routine` (any other internal change). The value is kept as written and
+  shown on the item page; **a missing or unknown value counts as `customer`**, so a mistake never
+  skips a person's check, the item page says when the value is assumed, and an unknown value is
+  listed in the health panel. Reading the key changes nothing yet: no status is worked out from it.
 
   Unknown keys are kept and shown as-is. **A missing meta line is not an error.** The item is
   `todo` unless a branch or PR says otherwise, and the item is flagged `no-meta` (`<id> has no meta
@@ -2549,7 +2559,7 @@ every key:      DOCS/spec.md (section 4)` / `#   Backlog and branch rules: DOCS/
 / `#   Agents: the rules above are also in AGENTS.md and CLAUDE.md, under "Project Magic".` / `#`;
 then each default commented out in the order `name`, `backlog`, `progress`, `bugs`, `bug_prefix`,
 `epics`, `docs` (as a list), `main`, `active_branch_days`, `stall_hours`, `auto_merge`, `batch_edits`,
-`inference`;
+`inference`, `accept`;
 a blank line; `# The prefix suggested for a new item, such as PM12. Change it, or remove the line to
 take` / `# the prefix from the ids already in the backlog.`; and `new_id_prefix: <P>`.
 
