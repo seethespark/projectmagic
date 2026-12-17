@@ -10,6 +10,9 @@
 	// show no empty line when there is nothing else to say. The item page still says it.
 	// Text parts render as text; only waitingHtml is pre-escaped HTML, so the model-derived
 	// inferred values are never interpolated into HTML.
+	// In a string so Svelte keeps the spaces (a bare text node in the {#if} is trimmed).
+	const DOT = ' · ';
+
 	const parts = $derived.by(() => {
 		const out: { cls: string; text?: string; html?: string; title?: string }[] = [];
 		if (item.source !== BACKLOG_SOURCE) out.push({ cls: '', text: item.source });
@@ -49,9 +52,7 @@
 		</span>
 		{#if parts.length}
 			<span class="source">
-				{#each parts as p, i (i)}{#if i}
-						·
-					{/if}{#if p.cls}<span class={p.cls} title={p.title}
+				{#each parts as p, i (i)}{#if i}{DOT}{/if}{#if p.cls}<span class={p.cls} title={p.title}
 							>{#if p.html}{@html p.html}{:else}{p.text}{/if}</span
 						>{:else if p.html}{@html p.html}{:else}{p.text}{/if}{/each}
 			</span>
