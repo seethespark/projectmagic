@@ -8,15 +8,17 @@
 
 	// PM77: "the backlog" is the usual answer, so it says nothing — leave it out of the row, and
 	// show no empty line when there is nothing else to say. The item page still says it.
+	// Text parts render as text; only waitingHtml is pre-escaped HTML, so the model-derived
+	// inferred values are never interpolated into HTML.
 	const parts = $derived.by(() => {
-		const out: { cls: string; html: string; title?: string }[] = [];
-		if (item.source !== BACKLOG_SOURCE) out.push({ cls: '', html: item.source });
+		const out: { cls: string; text?: string; html?: string; title?: string }[] = [];
+		if (item.source !== BACKLOG_SOURCE) out.push({ cls: '', text: item.source });
 		if (item.waitingHtml) out.push({ cls: 'waiting', html: `waiting on ${item.waitingHtml}` });
-		if (item.noMeta) out.push({ cls: 'nometa', html: 'no meta line' });
+		if (item.noMeta) out.push({ cls: 'nometa', text: 'no meta line' });
 		if (item.inferred && !page.data.ai?.optedOut)
 			out.push({
 				cls: 'inferred',
-				html: `inferred ${item.inferred.status}${item.inferred.waiting ? `, waiting on ${item.inferred.waiting}` : ''}`,
+				text: `inferred ${item.inferred.status}${item.inferred.waiting ? `, waiting on ${item.inferred.waiting}` : ''}`,
 				title: `Proposed by ${item.inferred.model} from the item's text`
 			});
 		return out;
@@ -49,8 +51,9 @@
 			<span class="source">
 				{#each parts as p, i (i)}{#if i}
 						·
-					{/if}{#if p.cls}<span class={p.cls} title={p.title ?? ''}>{@html p.html}</span
-						>{:else}{p.html}{/if}{/each}
+					{/if}{#if p.cls}<span class={p.cls} title={p.title ?? ''}
+							>{#if p.html}{@html p.html}{:else}{p.text}{/if}</span
+						>{:else if p.html}{@html p.html}{:else}{p.text}{/if}{/each}
 			</span>
 		{/if}
 	</summary>
