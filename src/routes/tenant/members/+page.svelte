@@ -73,14 +73,14 @@
 			/></label
 		>
 		<label>
-			<span>Role in the tenant</span>
+			<span>Role in the team</span>
 			<select name="role"
 				><option value="member">member</option><option value="admin">admin</option></select
 			>
 		</label>
 		{#if data.managed && data.projects.length}
 			<fieldset>
-				<legend class="small muted">Project roles (this tenant sets roles itself)</legend>
+				<legend class="small muted">Project roles (this team sets roles itself)</legend>
 				{#each data.projects as p (p.id)}
 					<label class="check">
 						<select name="pr_{p.id}" aria-label="Role on {p.name}">

@@ -45,7 +45,7 @@
 		{#if data.start.pending}
 			<h2>Waiting for approval</h2>
 			<p>
-				This tenant is waiting for a Project Magic administrator to approve it. Once it is approved,
+				This team is waiting for a Project Magic administrator to approve it. Once it is approved,
 				you can connect GitHub here.
 			</p>
 		{:else if data.start.connected}
@@ -71,8 +71,7 @@
 		{:else}
 			<h2>No projects yet</h2>
 			<p>
-				This tenant has not connected GitHub yet. Only a tenant admin can do that, so ask one of
-				them.
+				This team has not connected GitHub yet. Only a team admin can do that, so ask one of them.
 			</p>
 		{/if}
 	</section>

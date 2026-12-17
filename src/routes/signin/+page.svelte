@@ -26,8 +26,7 @@
 			</p>
 		{:else if data.signup === 'open'}
 			<p class="muted small">
-				Sign in with GitHub to create a tenant for your team, or to join one you have been invited
-				to.
+				Sign in with GitHub to create a team, or to join one you have been invited to.
 			</p>
 		{:else}
 			<p class="muted small">

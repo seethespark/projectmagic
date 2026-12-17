@@ -8,7 +8,7 @@
 <svelte:head><title>Audit · Project Magic</title></svelte:head>
 
 <p class="muted">
-	What this tenant's admins did, and when a platform admin opened a support session on it (they see
+	What this team's admins did, and when a platform admin opened a support session on it (they see
 	your projects read-only, for an hour, and must give a reason).
 </p>
 

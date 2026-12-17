@@ -4,7 +4,7 @@
 	let { data } = $props();
 </script>
 
-<svelte:head><title>Tenant · Project Magic</title></svelte:head>
+<svelte:head><title>Team · Project Magic</title></svelte:head>
 
 <h2>{data.tenant.name} <code class="muted">{data.tenant.slug}</code></h2>
 

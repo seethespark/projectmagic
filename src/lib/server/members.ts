@@ -12,7 +12,7 @@ import { hasRoom } from '#lib/core/plans.ts';
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export const INVITATION_DAYS = 14;
-const LAST_ADMIN = 'A tenant needs at least one active admin. Make someone else an admin first.';
+const LAST_ADMIN = 'A team needs at least one active admin. Make someone else an admin first.';
 
 const isTrigger = (e: unknown) => (e as { code?: string })?.code === '23514';
 
@@ -115,7 +115,7 @@ async function leaveTenant(
 		else {
 			await tx`delete from pending_edit where id = ${e.id}`;
 			await tx`insert into edit_log (project_id, user_id, item_id, op, error)
-				values (${e.project_id}, null, ${e.item_id}, 'discarded', ${`Pending edit discarded: its author ${why} the tenant.`})`;
+				values (${e.project_id}, null, ${e.item_id}, 'discarded', ${`Pending edit discarded: its author ${why} the team.`})`;
 		}
 	}
 	await tx`delete from membership where user_id = ${userId}
@@ -292,7 +292,7 @@ export async function acceptInvitation(
 			await tx`select 1 from tenant_member where tenant_id = ${i.tenant_id} and user_id = ${user.id}`;
 		const limit = (await planOf(String(i.tenant_id))).limits.members;
 		if (!already && !hasRoom(members.n, limit))
-			return { ok: false, reason: 'This tenant is full. Ask its admins to make room.' } as const;
+			return { ok: false, reason: 'This team is full. Ask its admins to make room.' } as const;
 		if (String(i.github_id) !== user.githubId)
 			return { ok: false, reason: 'That invitation is for a different GitHub account.' } as const;
 		await tx`insert into tenant_member (tenant_id, user_id, role, source, invited_by)

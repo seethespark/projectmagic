@@ -31,12 +31,12 @@ export async function ask(
 	const scope = `ask:${userId}`;
 	// The plan's allowance is the tenant's: inference and every member's questions draw on it (§7.2).
 	if (!(await aiAllowed(tenantId)))
-		return { ok: false, reason: 'AI features are off for this tenant.' };
+		return { ok: false, reason: 'AI features are off for this team.' };
 	const left = await aiTokensLeft(tenantId);
 	if (left !== null && left <= 0)
 		return {
 			ok: false,
-			reason: 'This tenant has used today’s AI allowance. It resets at midnight UTC.'
+			reason: 'This team has used today’s AI allowance. It resets at midnight UTC.'
 		};
 
 	const d = digest(states);

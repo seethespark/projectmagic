@@ -8,7 +8,7 @@
 
 <p class="muted">
 	Each GitHub account (a person or an organisation) that Project Magic is installed on. Its
-	repositories become this tenant's projects.
+	repositories become this team's projects.
 </p>
 
 {#if data.ok}<p class="flash" role="status">{data.ok}</p>{/if}
@@ -97,7 +97,7 @@
 	</form>
 	{#if data.existing.length}
 		<h3>Already installed, not yet connected</h3>
-		<p class="muted small">Installations you control that no tenant has claimed.</p>
+		<p class="muted small">Installations you control that no team has claimed.</p>
 		{#each data.existing as e (e.id)}
 			<form method="POST" action="/tenant/installations/claim" class="inline">
 				<input type="hidden" name="installation" value={e.id} />

@@ -128,7 +128,7 @@ export async function claimInstallation(
 		return {
 			ok: false,
 			reason:
-				'This GitHub account is already connected to another Project Magic tenant. Ask its admin.'
+				'This GitHub account is already connected to another Project Magic team. Ask its admin.'
 		};
 	if (!(await controls({ githubId: user.githubId }, inst, gh)))
 		return {
@@ -145,7 +145,7 @@ export async function claimInstallation(
 		return {
 			ok: false,
 			reason:
-				'This GitHub account is already connected to another Project Magic tenant. Ask its admin.'
+				'This GitHub account is already connected to another Project Magic team. Ask its admin.'
 		};
 	return { ok: true, installationId: String(installationId), accountLogin: inst.account_login };
 }

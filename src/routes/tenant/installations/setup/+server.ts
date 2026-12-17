@@ -35,7 +35,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 	// Whoever started it must still be an admin of an active tenant, and that tenant becomes current.
 	const tenant = locals.tenants.find((t) => t.id === tenantId);
 	if (!tenant || tenant.role !== 'admin' || tenant.status !== 'active')
-		back('error', 'Only an admin of an active tenant can connect GitHub.');
+		back('error', 'Only an admin of an active team can connect GitHub.');
 	await switchTenant(user.id, tenant.id);
 
 	let result;

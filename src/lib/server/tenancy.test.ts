@@ -339,7 +339,7 @@ describe.skipIf(!sql)('tenancy', () => {
 			expect(r).toEqual({
 				ok: false,
 				reason:
-					'This GitHub account is already connected to another Project Magic tenant. Ask its admin.'
+					'This GitHub account is already connected to another Project Magic team. Ask its admin.'
 			});
 			expect(await sql!`select tenant_id::text from installation where id = 70`).toEqual([
 				{ tenant_id: ids.t1 }
@@ -674,7 +674,7 @@ describe.skipIf(!sql)('tenancy', () => {
 			expect(await members.removeMember(team, other, other)).toEqual({ ok: true });
 			expect(await sql!`select 1 from pending_edit`).toEqual([]);
 			expect(await sql!`select op, error from edit_log where item_id = 'A2'`).toEqual([
-				{ op: 'discarded', error: expect.stringContaining('left the tenant') }
+				{ op: 'discarded', error: expect.stringContaining('left the team') }
 			]);
 		});
 
