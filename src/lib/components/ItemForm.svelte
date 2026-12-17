@@ -73,6 +73,9 @@
 		<span class="label">Type</span>
 		<select name="type" bind:value={v.type}>
 			{#each TYPES as t (t)}<option value={t}>{t}</option>{/each}
+			{#if v.type && !(TYPES as readonly string[]).includes(v.type)}<option value={v.type}
+					>{v.type}</option
+				>{/if}
 		</select>
 		<small class="muted">The kind of work: feature, bug or chore.</small>
 	</label>

@@ -16,8 +16,11 @@ export function readItemForm(form: FormData): ItemFormValues {
 		size: get('size'),
 		status: (STATUSES as readonly string[]).includes(status) ? status : 'todo',
 		waiting: get('waiting').replace(/\s+/g, ' '),
-		// Any word is kept as written (spec §5.1); the form offers TYPES, default feature.
-		type: get('type') || (form.get('bug') === '1' ? 'bug' : DEFAULT_TYPE),
+		// Any word is kept (spec §5.1); the form offers TYPES, default feature. Whitespace is
+		// collapsed and middle dots removed, so the value can't break out of the meta line.
+		type:
+			get('type').replace(/\s+/g, ' ').replace(/·/g, '').trim() ||
+			(form.get('bug') === '1' ? 'bug' : DEFAULT_TYPE),
 		plan: get('plan'),
 		branch: get('branch'),
 		assignee: get('assignee').replace(/\s+/g, ''),
