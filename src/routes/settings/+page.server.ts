@@ -7,7 +7,7 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => ({
 	login: locals.user!.githubLogin,
-	batchEdits: locals.user ? await batchPref(locals.user.id) : false,
+	batchEdits: await batchPref(locals.user!.id),
 	tenants: locals.tenants.map((t) => ({ id: t.id, name: t.name, role: t.role, status: t.status }))
 });
 
