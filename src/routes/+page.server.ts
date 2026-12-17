@@ -28,6 +28,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			...summarise(s),
 			// How the project is addressed, which is its bare name unless its tenant has two of them.
 			repo: projects[i].param,
+			base: `/p/${projects[i].param}`,
 			canEdit: can(locals.user, 'edit', accessCtx(locals, projects[i])),
 			delivery: lines[i]
 		}))

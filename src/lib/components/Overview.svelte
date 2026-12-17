@@ -10,7 +10,11 @@
 		data
 	}: {
 		data: {
-			cards: (Summary & { canEdit: boolean; delivery: ReturnType<typeof cardLine> | null })[];
+			cards: (Summary & {
+				base: string;
+				canEdit: boolean;
+				delivery: ReturnType<typeof cardLine> | null;
+			})[];
 			start: { pending: boolean; admin: boolean; connected: boolean } | null;
 			now: number;
 		};
@@ -77,7 +81,7 @@
 		<section class="card">
 			<div class="top">
 				<div>
-					<h2><a href="/p/{c.repo}">{c.name}</a></h2>
+					<h2><a href={c.base}>{c.name}</a></h2>
 					{#if c.lastCommit}
 						<p class="muted small">
 							last commit {ago(c.lastCommit.at, data.now)} on <code>{c.lastCommit.branch}</code>
@@ -88,7 +92,7 @@
 					{#if c.pending}<span class="badge"
 							>{c.pending} pending edit{c.pending === 1 ? '' : 's'}</span
 						>{/if}
-					{#if c.notices}<a class="badge warn" href="/p/{c.repo}#health"
+					{#if c.notices}<a class="badge warn" href="{c.base}#health"
 							>{plural(c.notices, 'notice')}</a
 						>{/if}
 				</div>
@@ -98,7 +102,7 @@
 
 			<div class="counts">
 				{#each STATUS_ORDER.filter((s) => s !== 'done' && c.counts[s]) as s (s)}
-					<a href="/p/{c.repo}?status={encodeURIComponent(s)}"
+					<a href="{c.base}?status={encodeURIComponent(s)}"
 						><StatusPill status={s} /> {c.counts[s]}</a
 					>
 				{/each}
@@ -107,17 +111,17 @@
 
 			{#if c.delivery?.has}
 				<p class="delivery small">
-					<a href="/p/{c.repo}/delivery#deploys"
+					<a href="{c.base}/delivery#deploys"
 						>{plural(c.delivery.deploysThisWeek, 'deploy')} this week</a
 					>
 					·
-					<a href="/p/{c.repo}/delivery#lead">lead time {duration(c.delivery.leadTimeHours)}</a>
+					<a href="{c.base}/delivery#lead">lead time {duration(c.delivery.leadTimeHours)}</a>
 					·
-					<a href="/p/{c.repo}/delivery#restore"
+					<a href="{c.base}/delivery#restore"
 						>{plural(c.delivery.bugs, 'production bug')} in 4 weeks</a
 					>
 					·
-					<a href="/p/{c.repo}/delivery#queue">{c.delivery.queue} in the queue</a>
+					<a href="{c.base}/delivery#queue">{c.delivery.queue} in the queue</a>
 				</p>
 			{/if}
 
@@ -127,16 +131,16 @@
 					<ul class="waiting">
 						{#each c.waiting as w, i (i)}
 							<li>
-								<a href="/p/{c.repo}/i/{w.id}"><code>{w.id}</code> {w.title}</a>
+								<a href="{c.base}/i/{w.id}"><code>{w.id}</code> {w.title}</a>
 								<StatusPill status={w.status} small />
 								{#if c.canEdit && (w.status === 'built' || w.status === 'in review')}
-									<form class="accept" method="POST" action="/p/{c.repo}/i/{w.id}/edit?/status">
+									<form class="accept" method="POST" action="{c.base}/i/{w.id}/edit?/status">
 										<input type="hidden" name="status" value="done" />
 										<input type="hidden" name="back" value="/" />
 										<button class="button small" title="Mark {w.id} done">Accept</button>
 										<a
 											class="button small"
-											href="/p/{c.repo}/i/{w.id}#comment"
+											href="{c.base}/i/{w.id}#comment"
 											title={w.status === 'built'
 												? `Say what is wrong, and ${w.id} goes back to todo`
 												: `Say what is wrong, for the agent working on ${w.id}`}>Send back</a
@@ -163,13 +167,13 @@
 									<code>{b.name}</code>
 									{#if b.items.length}
 										<span
-											>→ {#each b.items as it, i (i)}{i ? ', ' : ''}<a href="/p/{c.repo}/i/{it.id}"
+											>→ {#each b.items as it, i (i)}{i ? ', ' : ''}<a href="{c.base}/i/{it.id}"
 													><code>{it.id}</code> {it.title}</a
 												>{/each}</span
 										>
 									{:else if b.inferred}
 										<span
-											>→ <a class="inferred" href="/p/{c.repo}/i/{b.inferred.id}"
+											>→ <a class="inferred" href="{c.base}/i/{b.inferred.id}"
 												><code>{b.inferred.id}</code> {b.inferred.title}</a
 											> <span class="muted">(inferred)</span></span
 										>
@@ -204,9 +208,7 @@
 					</div>
 					<p class="small">
 						<span class="label">Next</span>
-						<a href="/p/{c.repo}/plan#task-{c.plan.next.number}"
-							><code>{c.plan.next.number}</code></a
-						>
+						<a href="{c.base}/plan#task-{c.plan.next.number}"><code>{c.plan.next.number}</code></a>
 						<span class="next-title">{@html c.plan.next.titleHtml}</span>
 					</p>
 				</div>
@@ -220,7 +222,7 @@
 {#if others.length}
 	<p class="muted small others">
 		Also installed, without a backlog: {#each others as o, i (o.repo)}{i ? ', ' : ''}<a
-				href="/p/{o.repo}">{o.repo}</a
+				href={o.base}>{o.repo}</a
 			>{/each}.
 	</p>
 {/if}

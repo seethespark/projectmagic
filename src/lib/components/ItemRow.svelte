@@ -3,14 +3,14 @@
 	import StatusPill from './StatusPill.svelte';
 	import type { Row } from '#lib/server/item-view.ts';
 
-	let { item, repo }: { item: Row; repo: string } = $props();
+	let { item, base }: { item: Row; base: string } = $props();
 </script>
 
 <details class="row">
 	<summary>
-		<span class="pill"><StatusPill status={item.status} /></span>
+		<span class="status"><StatusPill status={item.status} /></span>
 		<span class="title">
-			<a class="id" href="/p/{repo}/i/{encodeURIComponent(item.id)}">{item.id}</a>
+			<a class="id" href="{base}/i/{encodeURIComponent(item.id)}">{item.id}</a>
 			{#if item.star}<span class="star" title="On the cut line">★</span>{/if}
 			<span>{@html item.titleHtml}</span>
 		</span>
@@ -62,7 +62,7 @@
 	summary:hover {
 		background: var(--surface-1);
 	}
-	.pill {
+	.status {
 		justify-self: start;
 	}
 	.title {
