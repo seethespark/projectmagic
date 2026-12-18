@@ -124,7 +124,8 @@ export const actions: Actions = {
 				: where === 'after'
 					? { after: target }
 					: {
-							section: Number(target),
+							// The synthetic -1 "Backlog" of a sectionless backlog means its section 0, as on the Add page (BUG13).
+							section: s.sections[Number(target)] ? Number(target) : 0,
 							at: where === 'start' ? ('start' as const) : ('end' as const)
 						};
 		if ('section' in to && it.file)

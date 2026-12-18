@@ -251,7 +251,26 @@ group('adding to a backlog with no sections', () => {
 		} as never);
 		expect(parseBacklog(text).items.map((i) => i.id)).toEqual(['PT1', 'PT2']);
 	});
+
+	it('moves an item to the top of the sectionless backlog (BUG13: the Edit page maps its synthetic -1 to section 0)', () => {
+		const moved = splice(text2(), { op: 'move', id: 'PT2', to: { section: 0, at: 'start' } });
+		expect(parseBacklog(moved).items.map((i) => i.id)).toEqual(['PT2', 'PT1']);
+	});
 });
+
+function text2(): string {
+	let text = '# Backlog\n\nHow to.\n';
+	for (const [id, title] of [
+		['PT1', 'Foo'],
+		['PT2', 'Bar']
+	] as const)
+		text = splice(text, {
+			op: 'add',
+			to: { section: 0, at: 'end' },
+			item: { id, title, meta: [], body: '' }
+		} as never);
+	return text;
+}
 
 group('splice: comment (PM32)', () => {
 	const comment = (id: string, text: string, by = 'nick'): Op => ({
