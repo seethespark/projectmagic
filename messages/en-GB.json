@@ -30,6 +30,7 @@
 	"error_account_name_length": "Give your name, in {min} to {max} characters.",
 	"error_invitation_just_accepted": "That invitation has just been accepted. Sign in by email.",
 	"time_never": "never",
+	"sync_too_soon": "Synced less than a minute ago, so not again yet.",
 	"members_title": "Members · Project Magic",
 	"members_col_person": "Person",
 	"members_col_role": "Role",

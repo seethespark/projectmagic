@@ -1,8 +1,9 @@
 // Where the browser reports its errors (PM48, hooks.client.ts). Anyone may post, signed in or not,
 // as an error on the sign-in page matters too; each instance takes at most 30 a minute from one
-// address, and the fields are cut to size before they are stored.
+// address, all of them together at most CLIENT_ERRORS_AN_HOUR (BUG17), and the fields are cut to size
+// before they are stored.
 import { errorText, ignorableClientError } from '#lib/core/ops.ts';
-import { recordError } from '#lib/server/ops.ts';
+import { clientErrorsFull, recordError } from '#lib/server/ops.ts';
 import type { RequestHandler } from './$types';
 
 const recent = new Map<string, number[]>();
@@ -26,6 +27,7 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress }
 	if (!message) return new Response(null, { status: 400 });
 	const stack = str(body?.stack, 8000);
 	if (ignorableClientError(message, stack)) return new Response(null, { status: 204 });
+	if (await clientErrorsFull()) return new Response(null, { status: 204 });
 	const route = str(body?.route, 200);
 	const status = Number(body?.status);
 	await recordError({

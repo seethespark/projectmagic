@@ -617,7 +617,7 @@ set up. `scripts/sync.ts` (§12) never sets up repositories.
   re-synced in the background (stale-while-revalidate). The page always shows its sync time.
 - **After each sync** that ran, inference (§13) runs in the background for the project.
 - **A daily Vercel Cron run** (`GET /api/cron/sync`, `0 5 * * *`, `maxDuration` 300 s, with
-  `Authorization: Bearer <CRON_SECRET>`; 503 if the secret isn't set, 401 if it is wrong) does, in
+  `Authorization: Bearer <CRON_SECRET>`; 503 if the secret isn't set, 401 if it is wrong, compared in constant time, BUG18) does, in
   order: re-list installations and projects; sync every active tenant's live, in-plan projects,
   longest since last synced first, until 40 s have been spent, the rest reported `deferred`; save
   every due batch (§10.5); delete `blob_text` older than 14 days; reconcile billing (§17.7); purge
@@ -646,7 +646,9 @@ set up. `scripts/sync.ts` (§12) never sets up repositories.
   accept, carry **Accept** and **Send back** (§11.2b). It answers `{ok: true, result:
   {"<owner>/<repo>": "ran" | "queued" | "deferred"}, digests: {sent, failed}}`. Each later step
   catches its own failure, so one doesn't stop the rest.
-- **A Refresh button** on every project page (`POST /p/{repo}/sync`) syncs now. It and the
+- **A Refresh button** on every project page (`POST /p/{repo}/sync`) syncs now, unless the last sync
+  was under a minute ago: anyone who can view the project can press it, and each sync spends the
+  installation's rate limit, so then it says so and doesn't (BUG19). It and the
   project header's other buttons (*Merge*, *Save now*, *Discard*, *Batch edits*) are sent from the
   page (`lib/in-place.ts`, asking for JSON), which then reloads its data where it is: the person may
   have opened another page, set filters or be typing by the time the answer comes (BUG4). Without
@@ -2638,7 +2640,11 @@ and records nothing before migration 016 (§2, *degrade, don't fail*).
   URL, which can name items), method, status, message, stack, user, tenant, project and build. The
   browser's uncaught errors and rejections, and a navigation's errors, are posted to
   `/api/client-error` (at most five a page load, each message once; extensions' errors and the
-  ResizeObserver warning ignored; 30 a minute per caller) and recorded the same way as `client`.
+  ResizeObserver warning ignored; 30 a minute per caller on each instance, and 300 an hour in all,
+  past which they are dropped, as a flood would otherwise grow the table, BUG17) and recorded the
+  same way as `client`. A message and stack are kept with their values taken out (BUG20,
+  `redact()`): the values a Postgres error quotes, tokens, long hashes and email addresses. So is a
+  job's error.
   Occurrences group by fingerprint: source, route and the message with numbers, shas, ids and quoted
   values taken out. A group can be resolved, and reopens when it happens again. The error page
   (`+error.svelte`) shows the reference and opens Feedback with it filled in.
@@ -2661,7 +2667,8 @@ and records nothing before migration 016 (§2, *degrade, don't fail*).
   (`edit catch-up`), and the page it returns to says it may be a few seconds behind (`?lag=1`).
 - **Webhook deliveries** (PM52) record their outcome (`sync started`, `projects listed`, `ignored`
   and why, including a repository with no project), detail and time. A bad signature is a
-  `webhook signature` failure; a body that isn't JSON answers 400 and is recorded.
+  `webhook signature` failure, recorded at most once an hour, as anyone can send one, and logged
+  each time (BUG16); a body that isn't JSON answers 400 and is recorded.
 - **The cron** (PM47) is a `cron_run` with each step's outcome, time and counts, saved after each
   step. Steps run on their own, so one that throws doesn't stop the rest: `sync` (ran, failed,
   queued, deferred, and the deferred ids), `pending edits`, `tidy`, `billing`, `purge tenants`,

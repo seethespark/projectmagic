@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decrypt, encrypt, sign, unsign } from './crypto.ts';
+import { decrypt, encrypt, sameSecret, sign, unsign } from './crypto.ts';
 import { readSession, sessionValue } from './session.ts';
 
 const key = Buffer.alloc(32, 7).toString('base64');
@@ -35,5 +35,14 @@ describe('the session cookie', () => {
 		expect(readSession(v, 'secret', now + 31 * 86_400_000)).toBeNull();
 		expect(readSession(v, 'wrong', now)).toBeNull();
 		expect(readSession(undefined, 'secret', now)).toBeNull();
+	});
+});
+
+describe('sameSecret (BUG18)', () => {
+	it('matches only the same secret, whatever the lengths', () => {
+		expect(sameSecret('Bearer abc', 'Bearer abc')).toBe(true);
+		expect(sameSecret('Bearer abd', 'Bearer abc')).toBe(false);
+		expect(sameSecret('', 'Bearer abc')).toBe(false);
+		expect(sameSecret('Bearer abc and more', 'Bearer abc')).toBe(false);
 	});
 });

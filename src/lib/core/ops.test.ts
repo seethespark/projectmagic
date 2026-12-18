@@ -4,6 +4,7 @@ import {
 	alertMessage,
 	attention,
 	errorText,
+	redact,
 	fingerprint,
 	migrationDrift,
 	normaliseMessage,
@@ -409,5 +410,33 @@ describe('syncRemedy', () => {
 		expect(syncRemedy('GitHub 401 /x: Bad credentials')).toMatch(/refused the App/);
 		expect(syncRemedy('GraphQL: Could not resolve to a Repository')).toMatch(/can’t find/);
 		expect(syncRemedy('GitHub timed out after 30s')).toMatch(/slow or down/);
+	});
+});
+
+// The tokens are built here, so that the secret scan doesn't take them for real ones.
+describe('redact (BUG20)', () => {
+	it.each([
+		[
+			'duplicate key value violates unique constraint "app_user_login_email" Key (lower(login_email))=(pat@x.test) already exists.',
+			'duplicate key value violates unique constraint "app_user_login_email" Key (lower(login_email))=(…) already exists.'
+		],
+		[
+			'new row for relation "tenant" violates check constraint "tenant_slug_check" Failing row contains (7, Bad Slug, Acme, active).',
+			'new row for relation "tenant" violates check constraint "tenant_slug_check" Failing row contains (…).'
+		],
+		['invalid input syntax for type bigint: "abc"', 'invalid input syntax for type bigint: "…"'],
+		[
+			`GitHub said Bad credentials for ghs_${'a1'.repeat(18)}`,
+			'GitHub said Bad credentials for ghs_…'
+		],
+		[`Slack refused xoxb-${'1234567890-'.repeat(2)}abc`, 'Slack refused xox…'],
+		[`sent Authorization: Bearer ${'ab12'.repeat(6)}`, 'sent Authorization: Bearer …'],
+		['Postmark 406 for pat.lee+pm@example.co.uk', 'Postmark 406 for …@…'],
+		['blob 3f786850e387550fdab836ed7e6dc881de23001b missing', 'blob 3f78685… missing']
+	])('%s', (raw, want) => expect(redact(raw)).toBe(want));
+
+	it('keeps what says where it went wrong', () => {
+		const plain = "Cannot read properties of undefined (reading 'id') at /p/[repo] on PR 12";
+		expect(redact(plain)).toBe(plain);
 	});
 });
