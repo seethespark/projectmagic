@@ -6,6 +6,11 @@ Magic can read its own backlog.
 
 ## After v0.1
 
+### PM84 Slack app manifest
+**Status:** todo · **For:** agent.claude.opus · **Epic:** EP3
+
+PR #163 has instructions for setting up a new Slack app.  THis would be better stored as a repo artefact as a Slack manifest.  Create the manifest which can then be added into Slack. A person can then add the generated keys to settings or env vars.
+
 ### PM73 Say "team", not "tenant", to the people who use it
 **Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm73-team-not-tenant` · **Change:** routine
 
