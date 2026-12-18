@@ -196,3 +196,14 @@ Found by PM95 (`spec.md` §22). `errorText` stores a message as thrown. Postgres
 messages (`Key (lower(login_email))=(pat@x.test) already exists`), and GitHub's can quote a path or a title.
 The standard says logs never contain secrets or data values. Keep Postgres errors to their code, constraint and
 table, and cut values out of others, with tests for the shapes seen in `app_error`.
+
+### BUG21 An organisation's admin cannot connect it unless they installed the App
+**Status:** built · **Waiting:** Nick's check, after adding *Organization members: read* to the GitHub App · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-18 · **For:** person · **Branch:** `fix/bug21-org-admin-check` · **Change:** customer
+
+Seen on 2026-12-18 on projectmagic.work, after moving to a new database: Nick, an admin of seethespark, was
+told "You are not an admin of seethespark on GitHub, so you cannot connect it". The installation was recorded
+on the redirect (`ensureRecorded`), so it has no installer, and the fallback check, `GET
+/user/memberships/orgs/{org}` with the person's token, needs the App's **Organization members: read**
+permission, which §11.3 leaves out. GitHub answers 403, which is read as "not an admin". So only the person
+who installed the App can ever connect an organisation. Ask for the permission, and when GitHub still refuses
+(an owner has not accepted it yet), say that instead of "not an admin".

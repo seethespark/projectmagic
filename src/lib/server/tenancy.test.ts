@@ -326,6 +326,20 @@ describe.skipIf(!sql)('tenancy', () => {
 			]);
 		});
 
+		it('says when GitHub will not tell the App whether the person is an admin', async () => {
+			const r = await inst.claimInstallation(
+				me,
+				ids.t1,
+				70,
+				gh({ orgRole: async () => 'unknown' })
+			);
+			expect(r).toMatchObject({ ok: false, reason: expect.stringContaining('accept') });
+			expect(r).not.toMatchObject({ reason: expect.stringContaining('not an admin') });
+			expect(await sql!`select tenant_id from installation where id = 70`).toEqual([
+				{ tenant_id: null }
+			]);
+		});
+
 		it('connects an organisation to an admin of it', async () => {
 			const r = await inst.claimInstallation(me, ids.t1, 70, gh({ orgRole: async () => 'admin' }));
 			expect(r).toMatchObject({ ok: true, accountLogin: 'strangers' });
