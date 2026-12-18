@@ -190,8 +190,9 @@ export async function clientErrorsFull(): Promise<boolean> {
 			where source = 'client' and at > now() - interval '1 hour'`;
 		return r.n >= CLIENT_ERRORS_AN_HOUR;
 	} catch (e) {
-		if (missingSchema(e)) return false;
-		throw e;
+		// Never throws, as nothing here does: a failed lookup keeps the report.
+		if (!missingSchema(e)) log('warn', 'could not count browser reports', { error: errorText(e) });
+		return false;
 	}
 }
 
@@ -210,7 +211,9 @@ export async function failedAtMost(
 		if (seen)
 			return log('warn', `${kind} failed again`, { ...detail, error: redact(errorText(error)) });
 	} catch (e) {
-		if (!missingSchema(e)) throw e;
+		// Never throws: a failed lookup records the failure, as failed() would.
+		if (!missingSchema(e))
+			log('warn', 'could not look for an earlier failure', { kind, error: errorText(e) });
 	}
 	await failed(kind, scope, error, detail);
 }

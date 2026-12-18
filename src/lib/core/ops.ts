@@ -40,14 +40,24 @@ export function errorText(e: unknown, max = 2000): string {
  * standard keeps secrets and data values out of logs. What stays is what says where it went wrong. */
 export function redact(text: string): string {
 	return (
+		// Cut first, above what is kept (8000), so the patterns never run over a huge input.
 		text
+			.slice(0, 16_000)
 			// Postgres: `Key (lower(login_email))=(pat@x.test) already exists`, `Failing row contains (…)`.
-			.replace(/(Key \([^)]*(?:\([^)]*\))?[^)]*\)=)\((?:[^()]|\([^()]*\))*\)/g, '$1(…)')
+			// Each alternative starts with a different character, so there is one way to match, and a run of
+			// unclosed brackets can't make it backtrack.
+			.replace(/(Key \((?:[^()]|\([^()]*\))*\)=)\((?:[^()]|\([^()]*\))*\)/g, '$1(…)')
 			.replace(/(Failing row contains )\((?:[^()]|\([^()]*\))*\)/g, '$1(…)')
 			.replace(/(invalid input (?:syntax|value) for (?:type )?[\w ]+: )"[^"]*"/g, '$1"…"')
 			// Tokens and secrets: GitHub's, Slack's, a bearer token, long hex or base64 runs.
 			.replace(/\b(gh[pousr]_|github_pat_)[A-Za-z0-9_]{10,}/g, '$1…')
 			.replace(/\bxox[abposr]-[A-Za-z0-9-]{10,}/g, 'xox…')
+			// Model providers' keys, and a secret written as `key=…` or `token: …`.
+			.replace(/\bsk-[A-Za-z0-9_-]{16,}/g, 'sk-…')
+			.replace(
+				/\b(api[_-]?key|key|secret|password|token)(\s*[=:]\s*)[A-Za-z0-9._~+/=-]{16,}/gi,
+				'$1$2…'
+			)
 			.replace(/\b(Bearer|token)\s+[A-Za-z0-9._~+/=-]{16,}/gi, '$1 …')
 			.replace(/\b[A-Fa-f0-9]{40,}\b/g, (h) => `${h.slice(0, 7)}…`)
 			// Email addresses.
