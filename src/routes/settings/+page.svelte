@@ -77,6 +77,47 @@
 		</section>
 	{/if}
 
+	{#if data.slack && (data.slack.canLink || data.slack.links.length)}
+		<section id="slack">
+			<h2>Slack</h2>
+			{#if form?.slackDone}<p class="flash" role="status">{form.slackDone}</p>{/if}
+			{#if form?.slackReason}<p class="flash error" role="alert">{form.slackReason}</p>{/if}
+			{#if page.url.searchParams.get('slack') === 'linked'}
+				<p class="flash" role="status">
+					Your Slack account is linked. The daily message starts tomorrow.
+				</p>
+			{/if}
+			<p class="muted">
+				The daily email's content as a direct message from Project Magic in Slack, for the teams
+				that connected that workspace. Only you see it. You link your account by signing in with
+				Slack.
+			</p>
+			{#each data.slack.links as l (l.team)}
+				<p>It is <b>{l.digest ? 'on' : 'off'}</b> in <b>{l.workspace}</b>.</p>
+				<div class="buttons">
+					<form method="POST" action="?/slackDigest">
+						<input type="hidden" name="team" value={l.team} />
+						<input type="hidden" name="on" value={l.digest ? '0' : '1'} />
+						<button class="button">Turn it {l.digest ? 'off' : 'on'}</button>
+					</form>
+					<form method="POST" action="?/slackUnlink">
+						<input type="hidden" name="team" value={l.team} />
+						<button class="button">Unlink</button>
+					</form>
+				</div>
+			{/each}
+			{#if data.slack.canLink}
+				<form method="POST" action="?/slackLink">
+					<button class="button"
+						>{data.slack.links.length
+							? 'Link another workspace'
+							: 'Link your Slack account'}</button
+					>
+				</form>
+			{/if}
+		</section>
+	{/if}
+
 	{#if page.data.ai}
 		<section>
 			<h2>Inferred statuses</h2>

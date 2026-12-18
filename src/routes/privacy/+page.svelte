@@ -14,7 +14,7 @@
 <PublicPage>
 	<article class="prose">
 		<h1>Privacy policy</h1>
-		<p class="muted">Last updated 17 December 2026</p>
+		<p class="muted">Last updated 18 December 2026</p>
 
 		<h2>Who we are</h2>
 		<p>
@@ -60,7 +60,13 @@
 			</li>
 			<li>
 				<strong>A team’s Slack webhook</strong>, encrypted, if a team admin sets up the daily
-				digest.
+				digest. If a team admin connects our Slack app instead, its access to their Slack workspace,
+				encrypted, and the workspace’s name.
+			</li>
+			<li>
+				<strong>Your Slack account’s ID</strong> in a workspace, only if you link it, for your daily message
+				there. We learn it when you sign in with Slack, and nothing else about you there. Unlinking deletes
+				it.
 			</li>
 			<li>
 				<strong>Fault records</strong>: when something fails, the page, the error and the time,
@@ -105,8 +111,9 @@
 				that has none. They receive the text of items, not your account details.
 			</li>
 			<li>
-				<strong>Slack</strong>: only if a team admin sets up the digest, and then only to that
-				team’s own Slack.
+				<strong>Slack</strong>: only if a team admin sets up the digest or connects our app, and
+				then only to that team’s own Slack. A daily message to you there names items in projects you
+				can open, and goes only if you linked your account.
 			</li>
 			<li>
 				<strong>Postmark</strong>: sends our email, only if you give an address, or are invited or

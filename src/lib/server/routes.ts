@@ -77,6 +77,9 @@ export const ROUTES: Record<string, RouteAccess> = {
 	// Links in emails (PM44), opened on any device: the signed token says whose they are.
 	'/email/confirm/[token]': { kind: 'public' },
 	'/email/unsubscribe/[token]': { kind: 'public' },
+	// Where Slack sends people back (PM43): the signed state says whose trip it was.
+	'/slack/installed': { kind: 'signed-in' },
+	'/slack/linked': { kind: 'signed-in' },
 	'/signin': { kind: 'public' },
 	'/signin/email/[token]': { kind: 'public' },
 	'/auth/github': { kind: 'public' },
