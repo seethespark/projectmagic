@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buttonValue, readButton, slackDigest } from './slack.ts';
+import { buttonValue, readButton, sendBackView, slackDigest } from './slack.ts';
 import type { DigestProject } from './evidence.ts';
 
 const item = (id: string, title = 'T', waiting: string | null = 'Sam’s check') => ({
@@ -120,6 +120,13 @@ describe('Accept and Send back (PM43)', () => {
 		)!;
 		for (const b of long.blocks)
 			expect(((b as { text?: { text: string } }).text?.text ?? '').length).toBeLessThan(3000);
+	});
+
+	it('asks for no more than Slack’s form takes', () => {
+		const input = sendBackView('WE1', '{}').blocks.find((b) => b.type === 'input') as {
+			element: { max_length: number };
+		};
+		expect(input.element.max_length).toBeLessThanOrEqual(3000);
 	});
 
 	it('reads only a well-formed button', () => {
