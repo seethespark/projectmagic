@@ -8,6 +8,7 @@ import {
 	writtenName
 } from './by-email.ts';
 import { applyBatch } from './batch.ts';
+import { splice, type Op } from './splice.ts';
 
 const B = `# Backlog
 
