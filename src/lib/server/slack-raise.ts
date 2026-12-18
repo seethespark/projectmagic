@@ -90,12 +90,17 @@ export async function openRaise(
 
 export async function raiseFromSlack(
 	userId: string,
+	team: string,
 	r: { project: string; type: TypeValue; title: string; detail: string; link: string | null },
 	origin: string,
 	now = new Date()
 ): Promise<string> {
 	const may = await mayAct(userId, r.project, 'edit');
 	if (!may.ok) return may.text;
+	// Only a project whose team still connects this workspace, as the form offered.
+	const [connected] = await db()`select 1 from slack_install
+		where slack_team_id = ${team} and tenant_id = ${may.project.tenantId}`;
+	if (!connected) return `${may.project.name}’s team no longer connects this Slack workspace.`;
 	const { user, project } = may;
 	const s = await loadProjectState(project.id, { pending: await edits.batching(user, project) });
 	if (!s.hasBacklog) return `${project.name} has no backlog to raise an item in.`;
@@ -107,7 +112,8 @@ export async function raiseFromSlack(
 		type: r.type,
 		detail: r.detail,
 		by: user.byEmail ? `${writtenName(user.name)} (no GitHub account)` : `@${user.label}`,
-		link: r.link && /^https:\/\/[a-z0-9-]+\.slack\.com\//.test(r.link) ? r.link : null,
+		link:
+			r.link && /^https:\/\/([a-z0-9-]+\.)+slack\.com\/[^\s()<>]*$/.test(r.link) ? r.link : null,
 		date: now.toISOString().slice(0, 10),
 		inBugsFile: inBugs
 	});

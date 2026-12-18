@@ -364,6 +364,30 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 			);
 		});
 
+		it('keeps an Enterprise Grid permalink', async () => {
+			await submit(
+				{ project: pick(ids.web), type: pick('feature'), title: typed('T') },
+				JSON.stringify({ link: 'https://acme.enterprise.slack.com/archives/C1/p9' })
+			);
+			expect((made[0].op.item as { body: string }).body).toContain(
+				'[this message](https://acme.enterprise.slack.com/archives/C1/p9)'
+			);
+		});
+
+		it('refuses a project whose team no longer connects the workspace', async () => {
+			await sql!`update slack_install set slack_team_id = 'T9'`;
+			const { raiseFromSlack } = await import('./slack-raise.ts');
+			const said = await raiseFromSlack(
+				ids.bo,
+				'T1',
+				{ project: ids.web, type: 'feature', title: 'T', detail: '', link: null },
+				O
+			);
+			await sql!`update slack_install set slack_team_id = 'T1'`;
+			expect(said).toBe('web’s team no longer connects this Slack workspace.');
+			expect(made).toEqual([]);
+		});
+
 		it('drops a link that isn’t Slack’s', async () => {
 			await submit(
 				{ project: pick(ids.web), type: pick('feature'), title: typed('T') },

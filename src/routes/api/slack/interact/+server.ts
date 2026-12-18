@@ -128,7 +128,11 @@ export const POST: RequestHandler = async ({ request }) => {
 		}
 		const slackUser = p.user.id;
 		later('raise', async () =>
-			tell(team, slackUser, await raiseFromSlack(person, { ...r, link }, await originFor(team)))
+			tell(
+				team,
+				slackUser,
+				await raiseFromSlack(person, team, { ...r, link }, await originFor(team))
+			)
 		);
 		return text('');
 	}

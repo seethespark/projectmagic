@@ -17,7 +17,10 @@ export default defineConfig({
 			adapter: adapter({ regions: ['lhr1'] }),
 			// A refused page is drawn at another address than the one it is shown at (BUG5), so what it
 			// loads can't be addressed from where the browser is.
-			paths: { relative: false }
+			paths: { relative: false },
+			// '*' turns SvelteKit's cross-site form check off: hooks.server.ts does it instead, so that Slack's
+			// signed form posts get through (BUG14). Never list real origins here.
+			csrf: { trustedOrigins: ['*'] }
 		})
 	],
 	test: {

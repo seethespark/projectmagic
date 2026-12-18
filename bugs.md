@@ -143,3 +143,12 @@ Found by PM70. Where `backlog.md` has no `##` headings, as a new project's doesn
 offers the backlog itself, as section -1.
 
 **Done when:** the menu offers the top of the backlog and a place after each of its items.
+
+### BUG14 Slack's button presses are refused before they reach Project Magic
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-18 · **Epic:** EP3 · **For:** person · **Branch:** `fix/slack-csrf` · **Change:** customer
+
+Found by Nick on #166. Slack posts presses to `/api/slack/interact` as a form, with no `Origin`, and
+SvelteKit's cross-site form check refused every one with a 403. It is off in dev, so the tests and the walk
+missed it. The check now runs in `hooks.server.ts`, with the same rule, except for routes that check a
+signature over the whole request, and a Playwright test against the production build covers both sides.
+
