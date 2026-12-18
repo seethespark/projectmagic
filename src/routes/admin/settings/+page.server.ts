@@ -1,3 +1,4 @@
+import { parseId } from '#lib/core/ids.ts';
 import { SIGNUP_MODES, parseSignup } from '#lib/core/tenants.ts';
 import { getSignup, setSignup } from '#lib/server/platform.ts';
 import { setDefaultTier, tiersView } from '#lib/server/tiers.ts';
@@ -12,7 +13,7 @@ export const load: PageServerLoad = async () => {
 	return {
 		signup: await getSignup(),
 		modes: SIGNUP_MODES,
-		tiers: v.tiers.filter((t) => t.enabled).map((t) => ({ id: t.id, name: t.name })),
+		tiers: v.tiers.filter((t) => t.enabled).map((t) => ({ id: t.id, name: t.name })), // tiersView's ids are formatted already
 		defaultTierId: v.defaultTierId,
 		alerts: await alertSettings()
 	};
@@ -55,10 +56,9 @@ export const actions: Actions = {
 		return { done: 'Saved.' };
 	},
 	tier: async ({ locals, request }) => {
-		const r = await setDefaultTier(
-			locals.user!.id,
-			String((await request.formData()).get('tier') ?? '')
-		);
+		const tier = parseId('tier', (await request.formData()).get('tier'));
+		if (!tier) return fail(400, { reason: 'Choose a tier.' });
+		const r = await setDefaultTier(locals.user!.id, tier);
 		return r.ok ? { done: 'Saved.' } : fail(400, { reason: r.reason });
 	}
 };

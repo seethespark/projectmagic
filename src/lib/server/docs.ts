@@ -1,5 +1,5 @@
 // Documents (spec §7.1, §9): listed lazily per branch from the tree, filtered by the project's
-// `docs` globs, and their text cached by blob oid in doc_blob.
+// `docs` globs, and their text cached by blob oid in cache.blob_text.
 import { selectDocs } from '#lib/core/glob.ts';
 import type { Config } from '#lib/core/config.ts';
 import { db } from './db.ts';
@@ -42,7 +42,7 @@ export async function listDocs(
 }
 
 export async function docText(project: ProjectRow, oid: string): Promise<string | null> {
-	const [row] = await db()<{ text: string }[]>`select text from doc_blob where oid = ${oid}`;
+	const [row] = await db()<{ text: string }[]>`select text from cache.blob_text where oid = ${oid}`;
 	if (row) return row.text;
 	const texts = await fetchBlobs(
 		installationClient(project.installationId),
@@ -52,6 +52,6 @@ export async function docText(project: ProjectRow, oid: string): Promise<string 
 	);
 	const text = texts.get(oid);
 	if (text === undefined) return null;
-	await db()`insert into doc_blob (oid, text) values (${oid}, ${text}) on conflict (oid) do nothing`;
+	await db()`insert into cache.blob_text (oid, text) values (${oid}, ${text}) on conflict (oid) do nothing`;
 	return text;
 }

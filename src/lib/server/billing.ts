@@ -2,6 +2,7 @@
 // relationship; the provider is the authority on its state. Only the stub provider exists, and it
 // takes no money. Reconcile is the one way state comes in, and it moves the tenant's tier.
 import { BILLING_PROVIDER, BILLING_STUB, VERCEL_ENV } from '$app/env/private';
+import { formatId } from '#lib/core/ids.ts';
 import { stubAvailable, tierFromSubscriptions, type SubscriptionStatus } from '#lib/core/plans.ts';
 import { errorText } from '#lib/core/ops.ts';
 import { db } from './db.ts';
@@ -34,20 +35,20 @@ export interface BillingProvider {
 const DAY = 86_400_000;
 const periodMs = (i: Interval) => (i === 'year' ? 365 : 30) * DAY;
 
-/** The stub: its own record of what it was asked (`stub_subscription`), which reconcile reads
+/** The stub: its own record of what it was asked (`cache.stub_subscription`), which reconcile reads
  * instead of our subscription row. It renews itself, and ends when cancelled and the period runs out. */
 export const stubProvider: BillingProvider = {
 	name: 'stub',
 	async ensureCustomer(tenant) {
 		const ref = `stub_cus_${tenant.id}`;
 		await db()`insert into billing_customer (tenant_id, provider, provider_ref) values (${tenant.id}, 'stub', ${ref})
-			on conflict (tenant_id, provider) do nothing`;
+			on conflict (tenant_id, provider) do update set deleted_at = null`;
 		return ref;
 	},
 	async start({ subscriptionId, checkoutId, interval }) {
 		const ref = `stub_sub_${subscriptionId}`;
-		await db()`insert into stub_subscription (ref, interval) values (${ref}, ${interval}) on conflict (ref) do nothing`;
-		return { ref, url: `/billing/stub/${checkoutId}` };
+		await db()`insert into cache.stub_subscription (ref, interval) values (${ref}, ${interval}) on conflict (ref) do nothing`;
+		return { ref, url: `/billing/stub/${formatId('checkout', checkoutId)}` };
 	},
 	async fetch(ref) {
 		const [s] = await db()<
@@ -57,7 +58,7 @@ export const stubProvider: BillingProvider = {
 				cancel_at_period_end: boolean;
 				interval: Interval;
 			}[]
-		>`select status, period_end, cancel_at_period_end, interval from stub_subscription where ref = ${ref}`;
+		>`select status, period_end, cancel_at_period_end, interval from cache.stub_subscription where ref = ${ref}`;
 		if (!s) return null;
 		if (s.status !== 'active')
 			return {
@@ -71,7 +72,7 @@ export const stubProvider: BillingProvider = {
 				return { status: 'cancelled', periodEnd: end.toISOString(), cancelAtPeriodEnd: true };
 			// It renews, as a card would.
 			while (end.getTime() <= Date.now()) end = new Date(end.getTime() + periodMs(s.interval));
-			await db()`update stub_subscription set period_end = ${end} where ref = ${ref}`;
+			await db()`update cache.stub_subscription set period_end = ${end} where ref = ${ref}`;
 		}
 		return {
 			status: 'active',
@@ -80,8 +81,8 @@ export const stubProvider: BillingProvider = {
 		};
 	},
 	async cancel(ref) {
-		await db()`update stub_subscription set cancel_at_period_end = true where ref = ${ref} and status = 'active'`;
-		await db()`update stub_subscription set status = 'cancelled' where ref = ${ref} and status <> 'active'`;
+		await db()`update cache.stub_subscription set cancel_at_period_end = true where ref = ${ref} and status = 'active'`;
+		await db()`update cache.stub_subscription set status = 'cancelled' where ref = ${ref} and status <> 'active'`;
 	}
 };
 
@@ -89,13 +90,13 @@ export const stubProvider: BillingProvider = {
 export async function stubComplete(ref: string): Promise<void> {
 	const [s] = await db()<
 		{ interval: Interval }[]
-	>`select interval from stub_subscription where ref = ${ref}`;
+	>`select interval from cache.stub_subscription where ref = ${ref}`;
 	if (!s) return;
-	await db()`update stub_subscription set status = 'active', period_end = ${new Date(Date.now() + periodMs(s.interval))}
+	await db()`update cache.stub_subscription set status = 'active', period_end = ${new Date(Date.now() + periodMs(s.interval))}
 		where ref = ${ref} and status = 'incomplete'`;
 }
 export async function stubAbandon(ref: string): Promise<void> {
-	await db()`update stub_subscription set status = 'cancelled' where ref = ${ref} and status = 'incomplete'`;
+	await db()`update cache.stub_subscription set status = 'cancelled' where ref = ${ref} and status = 'incomplete'`;
 }
 
 /** The configured provider, or null where billing is off. */
@@ -118,25 +119,27 @@ export async function startCheckout(
 	const p = provider();
 	if (!p) return { ok: false, reason: 'Billing is not set up on this service.' };
 	const [price] = await db()<{ id: string; tier_enabled: boolean }[]>`
-		select bp.id, t.enabled as tier_enabled from billing_price bp join tier t on t.id = bp.tier_id
-		where bp.tier_id = ${tierId} and bp.interval = ${interval} and bp.provider = ${p.name} and bp.active`;
+		select bp.billing_price_id as id, t.enabled as tier_enabled from billing_price bp
+		join tier t on t.tier_id = bp.tier_id and t.deleted_at is null
+		where bp.tier_id = ${tierId} and bp.interval = ${interval} and bp.provider = ${p.name} and bp.active
+		and bp.deleted_at is null`;
 	if (!price || !price.tier_enabled) return { ok: false, reason: 'That plan is not on sale.' };
 	const [tenant] = await db()<
 		{ id: string; name: string; status: string }[]
-	>`select id, name, status from tenant where id = ${tenantId}`;
+	>`select tenant_id as id, name, status from tenant where tenant_id = ${tenantId} and deleted_at is null`;
 	if (!tenant || tenant.status === 'deleted') return { ok: false, reason: 'No such team.' };
 	await p.ensureCustomer({ id: tenantId, name: tenant.name });
 	const [sub] = await db()<{ id: string }[]>`
-		insert into subscription (tenant_id, tier_id, price_id, provider) values (${tenantId}, ${tierId}, ${price.id}, ${p.name}) returning id`;
+		insert into subscription (tenant_id, tier_id, billing_price_id, provider) values (${tenantId}, ${tierId}, ${price.id}, ${p.name}) returning subscription_id as id`;
 	const [co] = await db()<{ id: string }[]>`
-		insert into checkout (tenant_id, subscription_id, created_by) values (${tenantId}, ${sub.id}, ${userId}) returning id`;
+		insert into checkout (tenant_id, subscription_id, created_by_account_id) values (${tenantId}, ${sub.id}, ${userId}) returning checkout_id as id`;
 	const started = await p.start({
 		subscriptionId: String(sub.id),
 		checkoutId: String(co.id),
 		interval
 	});
-	await db()`update subscription set provider_ref = ${started.ref} where id = ${sub.id}`;
-	await db()`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+	await db()`update subscription set provider_ref = ${started.ref} where subscription_id = ${sub.id}`;
+	await db()`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 		values (${tenantId}, ${userId}, 'billing.checkout', ${`tier:${tierId}`}, ${db().json({ interval, provider: p.name })})`;
 	return { ok: true, url: started.url };
 }
@@ -166,9 +169,11 @@ export async function subscriptionsOf(tenantId: string): Promise<SubscriptionRow
 			amount_minor: number | null;
 			currency: string | null;
 		}[]
-	>`select s.id, s.tier_id, t.name, s.status, s.current_period_end, s.cancel_at_period_end, p.interval, p.amount_minor, p.currency
-		from subscription s join tier t on t.id = s.tier_id left join billing_price p on p.id = s.price_id
-		where s.tenant_id = ${tenantId} and s.status <> 'incomplete' order by s.created_at desc`;
+	>`select s.subscription_id as id, s.tier_id, t.name, s.status, s.current_period_end, s.cancel_at_period_end, p.interval, p.amount_minor, p.currency
+		from subscription s join tier t on t.tier_id = s.tier_id
+		left join billing_price p on p.billing_price_id = s.billing_price_id and p.deleted_at is null
+		where s.tenant_id = ${tenantId} and s.status <> 'incomplete' and s.deleted_at is null
+		order by s.created_at desc`;
 	return rows.map((r) => ({
 		id: String(r.id),
 		tierId: String(r.tier_id),
@@ -190,8 +195,9 @@ export async function reconcile(tenantId: string): Promise<{ tierId: string; cha
 	const subs = await db()<
 		{ id: string; tier_id: string; provider_ref: string | null; status: SubscriptionStatus }[]
 	>`
-		select id, tier_id, provider_ref, status from subscription
-		where tenant_id = ${tenantId} and status <> 'cancelled' or (tenant_id = ${tenantId} and current_period_end > now())`;
+		select subscription_id as id, tier_id, provider_ref, status from subscription
+		where deleted_at is null and tenant_id = ${tenantId}
+		and (status <> 'cancelled' or current_period_end > now())`;
 	for (const s of subs) {
 		if (!p || !s.provider_ref) continue;
 		const state = await p.fetch(s.provider_ref);
@@ -201,13 +207,14 @@ export async function reconcile(tenantId: string): Promise<{ tierId: string; cha
 			continue;
 		}
 		await db()`update subscription set status = ${state.status}, current_period_end = ${state.periodEnd},
-			cancel_at_period_end = ${state.cancelAtPeriodEnd} where id = ${s.id}`;
+			cancel_at_period_end = ${state.cancelAtPeriodEnd} where subscription_id = ${s.id}`;
 	}
 	const data = await loadPlanData(db());
 	const all = await db()<
 		{ tier_id: string; status: SubscriptionStatus; current_period_end: Date | null }[]
 	>`
-		select tier_id, status, current_period_end from subscription where tenant_id = ${tenantId}`;
+		select tier_id, status, current_period_end from subscription
+		where tenant_id = ${tenantId} and deleted_at is null`;
 	const tierId = tierFromSubscriptions(
 		all.map((s) => ({
 			tierId: String(s.tier_id),
@@ -219,11 +226,11 @@ export async function reconcile(tenantId: string): Promise<{ tierId: string; cha
 	);
 	const [before] = await db()<
 		{ tier_id: string | null }[]
-	>`select tier_id from tenant where id = ${tenantId}`;
+	>`select tier_id from tenant where tenant_id = ${tenantId} and deleted_at is null`;
 	const changed = String(before?.tier_id ?? '') !== tierId;
 	if (changed) {
-		await db()`update tenant set tier_id = ${tierId} where id = ${tenantId}`;
-		await db()`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+		await db()`update tenant set tier_id = ${tierId} where tenant_id = ${tenantId}`;
+		await db()`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 			values (${tenantId}, null, 'billing.tier', ${`tenant:${tenantId}`}, ${db().json({ before: before?.tier_id ?? null, after: tierId })})`;
 		forgetAiCache(tenantId);
 		await applyProjectLimit(db(), tenantId);
@@ -238,20 +245,22 @@ export async function finishCheckout(
 	checkoutId: string
 ): Promise<'complete' | 'abandoned' | 'open' | null> {
 	const [co] = await db()<{ id: string; subscription_id: string }[]>`
-		select id, subscription_id from checkout where id = ${checkoutId} and tenant_id = ${tenantId}`;
+		select checkout_id as id, subscription_id from checkout
+		where checkout_id = ${checkoutId} and tenant_id = ${tenantId} and deleted_at is null`;
 	if (!co) return null;
 	await reconcile(tenantId);
 	const [sub] = await db()<
 		{ status: SubscriptionStatus }[]
-	>`select status from subscription where id = ${co.subscription_id}`;
+	>`select status from subscription where subscription_id = ${co.subscription_id}`;
 	const result =
 		sub.status === 'active' ? 'complete' : sub.status === 'cancelled' ? 'abandoned' : 'open';
-	await db()`update checkout set status = ${result} where id = ${co.id} and status = 'open' and ${result} <> 'open'`;
+	await db()`update checkout set status = ${result} where checkout_id = ${co.id} and status = 'open' and ${result} <> 'open'`;
 	if (result === 'complete') {
 		const p = provider();
 		const older = await db()<{ id: string; provider_ref: string | null }[]>`
-			select id, provider_ref from subscription
-			where tenant_id = ${tenantId} and id <> ${co.subscription_id} and status = 'active' and not cancel_at_period_end`;
+			select subscription_id as id, provider_ref from subscription
+			where tenant_id = ${tenantId} and subscription_id <> ${co.subscription_id} and status = 'active'
+			and not cancel_at_period_end and deleted_at is null`;
 		for (const o of older) if (p && o.provider_ref) await p.cancel(o.provider_ref);
 		if (older.length) await reconcile(tenantId);
 	}
@@ -263,18 +272,21 @@ export async function cancelSubscription(tenantId: string, userId: string): Prom
 	const p = provider();
 	if (!p) return false;
 	const active = await db()<{ id: string; provider_ref: string | null }[]>`
-		select id, provider_ref from subscription where tenant_id = ${tenantId} and status = 'active' and not cancel_at_period_end`;
+		select subscription_id as id, provider_ref from subscription
+		where tenant_id = ${tenantId} and status = 'active' and not cancel_at_period_end and deleted_at is null`;
 	if (!active.length) return false;
 	for (const s of active) if (s.provider_ref) await p.cancel(s.provider_ref);
 	await reconcile(tenantId);
-	await db()`insert into audit_log (tenant_id, actor_user_id, action, target) values (${tenantId}, ${userId}, 'billing.cancelled', ${`tenant:${tenantId}`})`;
+	await db()`insert into audit_entry (tenant_id, actor_account_id, action, target) values (${tenantId}, ${userId}, 'billing.cancelled', ${`tenant:${tenantId}`})`;
 	return true;
 }
 
 /** The cron's pass: every tenant with a subscription is reconciled. A failure is recorded and
  * written to the tenant's audit log, and the rest go on (PM49). */
 export async function reconcileAll(): Promise<{ tenants: number; failed: number }> {
-	const ids = await db()<{ tenant_id: string }[]>`select distinct tenant_id from subscription`;
+	const ids = await db()<
+		{ tenant_id: string }[]
+	>`select distinct tenant_id from subscription where deleted_at is null`;
 	let bad = 0;
 	for (const t of ids) {
 		const tenantId = String(t.tenant_id);
@@ -283,7 +295,7 @@ export async function reconcileAll(): Promise<{ tenants: number; failed: number 
 		} catch (e) {
 			bad++;
 			await failed('billing', { tenantId }, e);
-			await db()`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+			await db()`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 				values (${tenantId}, null, 'billing.reconcile_failed', ${`tenant:${tenantId}`},
 					${db().json({ error: errorText(e, 500) })})`.catch(() => {});
 		}

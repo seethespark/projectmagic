@@ -14,6 +14,14 @@ try {
 	const files = readdirSync('migrations')
 		.filter((f) => f.endsWith('.sql'))
 		.sort();
+	// PM91 replaced the migrations with a new baseline: a database made by the old ones is rebuilt
+	// empty, never migrated (docs/data-design.md §8).
+	const unknown = [...done].filter((f) => !files.includes(f));
+	if (unknown.length)
+		throw new Error(
+			`This database has migrations that no longer exist (${unknown.slice(0, 3).join(', ')}…). ` +
+				'It was made before the PM91 baseline: rebuild it empty, then migrate.'
+		);
 	for (const file of files) {
 		if (done.has(file)) continue;
 		await sql.begin(async (tx) => {

@@ -43,10 +43,11 @@ export const teamNotice = (p: TenantProblem, team: string, origin: string): Noti
 export async function heldEdits(userId: string): Promise<Map<string, number>> {
 	const rows = await db()<{ project_id: string; n: number }[]>`
 		select e.project_id, count(*)::int as n
-		from pending_edit e join app_user u on u.id = e.user_id
-		where e.user_id = ${userId} and e.conflict is null and u.github_id is not null
+		from pending_edit e join account u on u.account_id = e.account_id and u.deleted_at is null
+		where e.account_id = ${userId} and e.deleted_at is null and e.conflict is null
+			and u.github_id is not null
 			and (u.refresh_token_enc is null or u.refresh_token_expires_at < now()
-				or (to_jsonb(u)->>'refresh_error') is not null)
+				or u.refresh_error is not null)
 		group by e.project_id`;
 	return new Map(rows.map((r) => [String(r.project_id), r.n]));
 }
@@ -69,8 +70,8 @@ export async function newInvitations(
 	origin: string
 ): Promise<Notice[]> {
 	const rows = await db()<{ name: string }[]>`
-		select t.name from invitation i join tenant t on t.id = i.tenant_id
-		where i.github_id = ${githubId} and t.status <> 'deleted' and i.accepted_at is null
+		select t.name from invitation i join tenant t on t.tenant_id = i.tenant_id and t.deleted_at is null
+		where i.deleted_at is null and i.github_id = ${githubId} and t.status <> 'deleted' and i.accepted_at is null
 			and i.revoked_at is null and i.expires_at > now()
 			and (${since}::date is null or i.created_at >= ${since}::date)
 		order by i.created_at`;

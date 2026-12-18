@@ -1,6 +1,5 @@
 // A project's delivery figures (PM9, spec §16): the stored events and the current state, through
-// the pure functions in core/delivery.ts. Before the migration the table is missing, which reads
-// as no events.
+// the pure functions in core/delivery.ts.
 import { parseBacklog } from '#lib/core/backlog.ts';
 import { evidenceFor, type Evidence } from '#lib/core/evidence.ts';
 import { drift, type Drift } from '#lib/core/drift.ts';
@@ -27,13 +26,10 @@ interface EventRow {
 
 export async function loadEvents(projectId: string) {
 	const rows = await db()<EventRow[]>`
-		select kind, key, at, sha, data from event
+		select kind, key, at, sha, data from cache.delivery_event
 		where project_id = ${projectId}
 		and (kind = 'status' or at > now() - ${`${WINDOW_DAYS} days`}::interval)
-		order by at`.catch((e: { code?: string }) => {
-		if (e?.code === '42P01') return [] as EventRow[];
-		throw e;
-	});
+		order by at`;
 	const deploys: DeployEvent[] = [];
 	const prs: PrEvent[] = [];
 	const runs: RunEvent[] = [];
@@ -123,7 +119,7 @@ export function cardLine(d: DeliveryView) {
 }
 
 /** Items whose status git disagrees with (PM40), from the merged PRs and status changes the
- * delivery sync keeps. Empty before the events migration. */
+ * delivery sync keeps. */
 export async function loadDrift(
 	s: ProjectState,
 	projectId: string,

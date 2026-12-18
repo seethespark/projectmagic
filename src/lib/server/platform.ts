@@ -1,6 +1,7 @@
 // Running the service (specs/tenants.md §6.3, §8): the sign-up mode, and moving a tenant between
 // pending, active, suspended and deleted. Every action is written to the audit log with who, what,
 // the target and the before and after.
+import { isUuid } from '#lib/core/ids.ts';
 import { PURGE_AFTER_DAYS, parseSignup, type SignupMode } from '#lib/core/tenants.ts';
 import type { TenantStatus } from '#lib/core/access.ts';
 import { db } from './db.ts';
@@ -8,15 +9,17 @@ import { audit } from './tenants.ts';
 
 export async function getSignup(): Promise<SignupMode> {
 	const [r] = await db()<{ value_json: unknown }[]>`
-		select value_json from platform_setting where key = 'signup'`.catch(() => []);
+		select value_json from platform_setting where key = 'signup'`;
 	return parseSignup(r?.value_json);
 }
 
 export async function setSignup(mode: SignupMode, actorId: string): Promise<void> {
 	const before = await getSignup();
 	await db()`
-		insert into platform_setting (key, value_json, updated_by) values ('signup', ${db().json(mode)}, ${actorId})
-		on conflict (key) do update set value_json = excluded.value_json, updated_by = excluded.updated_by, updated_at = now()`;
+		insert into platform_setting (key, value_json, updated_by_account_id)
+		values ('signup', ${db().json(mode)}, ${actorId})
+		on conflict (key) do update set value_json = excluded.value_json,
+			updated_by_account_id = excluded.updated_by_account_id`;
 	await audit(null, actorId, 'platform.signup', 'platform_setting:signup', { before, after: mode });
 }
 
@@ -33,13 +36,15 @@ export interface TenantSummary {
 	projects: number;
 }
 
-const COUNTS = `t.id, t.slug, t.name, t.status, t.status_reason, t.created_at, t.deleted_at,
-	(select count(*)::int from tenant_member m where m.tenant_id = t.id) as members,
-	(select count(*)::int from installation i where i.tenant_id = t.id and i.removed_at is null) as installations,
-	(select count(*)::int from project p where p.tenant_id = t.id and p.uninstalled_at is null) as projects`;
+// A deleted tenant is listed (its status says so, and it can be undeleted until the purge), so
+// the tenant itself isn't filtered on deleted_at; what it counts is.
+const COUNTS = `t.tenant_id, t.slug, t.name, t.status, t.status_reason, t.created_at, t.deleted_at,
+	(select count(*)::int from tenant_membership m where m.tenant_id = t.tenant_id and m.deleted_at is null) as members,
+	(select count(*)::int from installation i where i.tenant_id = t.tenant_id and i.removed_at is null and i.deleted_at is null) as installations,
+	(select count(*)::int from project p where p.tenant_id = t.tenant_id and p.uninstalled_at is null and p.deleted_at is null) as projects`;
 
 type CountRow = {
-	id: string;
+	tenant_id: string;
 	slug: string;
 	name: string;
 	status: TenantStatus;
@@ -51,7 +56,7 @@ type CountRow = {
 	projects: number;
 };
 const toSummary = (r: CountRow): TenantSummary => ({
-	id: String(r.id),
+	id: String(r.tenant_id),
 	slug: r.slug,
 	name: r.name,
 	status: r.status,
@@ -74,10 +79,10 @@ export async function listTenants(search = ''): Promise<TenantSummary[]> {
 }
 
 export async function tenantSummary(id: string): Promise<TenantSummary | null> {
-	if (!/^\d+$/.test(id)) return null;
+	if (!isUuid(id)) return null;
 	const [r] = await db()<
 		CountRow[]
-	>`select ${db().unsafe(COUNTS)} from tenant t where t.id = ${id}`;
+	>`select ${db().unsafe(COUNTS)} from tenant t where t.tenant_id = ${id}`;
 	return r ? toSummary(r) : null;
 }
 
@@ -98,8 +103,8 @@ export async function platformOverview() {
 		count(*) filter (where status = 'suspended')::int as suspended,
 		count(*) filter (where status = 'deleted')::int as deleted,
 		count(*) filter (where created_at > now() - interval '7 days')::int as week,
-		(select count(*)::int from installation where tenant_id is null and removed_at is null) as unclaimed,
-		(select count(*)::int from installation where tenant_id is null and removed_at is null and created_at < now() - interval '7 days') as stale
+		(select count(*)::int from installation where tenant_id is null and removed_at is null and deleted_at is null) as unclaimed,
+		(select count(*)::int from installation where tenant_id is null and removed_at is null and deleted_at is null and created_at < now() - interval '7 days') as stale
 		from tenant`;
 	return c;
 }
@@ -129,43 +134,69 @@ export async function moveTenant(
 	if (action === 'suspend' && !reason?.trim())
 		return { ok: false, reason: 'Give a reason for suspending.' };
 	return db().begin(async (tx) => {
-		const [t] = await tx<
-			{ status: TenantStatus }[]
-		>`select status from tenant where id = ${tenantId} for update`;
+		const [t] = await tx<{ status: TenantStatus; purged: boolean }[]>`
+			select status,
+				coalesce(deleted_at < now() - ${`${PURGE_AFTER_DAYS} days`}::interval, false) as purged
+			from tenant where tenant_id = ${tenantId} for update`;
 		if (!t) return { ok: false, reason: 'No such tenant.' } as const;
 		if (!move.from.includes(t.status))
 			return { ok: false, reason: `A ${t.status} tenant cannot be ${action}d.` } as const;
+		// Past the purge, its projects and people are gone: undeleting would bring back an empty team.
+		if (action === 'undelete' && t.purged)
+			return { ok: false, reason: 'This tenant was purged, so it cannot be undeleted.' } as const;
 		await tx`update tenant set status = ${move.to},
 			status_reason = ${action === 'suspend' ? reason!.trim() : null},
-			deleted_at = ${action === 'delete' ? tx`now()` : null} where id = ${tenantId}`;
+			deleted_at = ${action === 'delete' ? tx`now()` : null} where tenant_id = ${tenantId}`;
 		let detached: number[] = [];
 		if (action === 'delete') {
 			detached = (
-				await tx<{ id: string }[]>`
-					update installation set tenant_id = null, claimed_by = null, claimed_at = null
-					where tenant_id = ${tenantId} returning id`
-			).map((r) => Number(r.id));
-			await tx`update project set uninstalled_at = coalesce(uninstalled_at, now()) where tenant_id = ${tenantId}`;
+				await tx<{ github_installation_id: string }[]>`
+					update installation set tenant_id = null, claimed_by_account_id = null, claimed_at = null
+					where tenant_id = ${tenantId} and deleted_at is null returning github_installation_id`
+			).map((r) => Number(r.github_installation_id));
+			await tx`update project set uninstalled_at = coalesce(uninstalled_at, now())
+				where tenant_id = ${tenantId} and deleted_at is null`;
 		}
-		await tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+		await tx`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 			values (${tenantId}, ${actorId}, ${`tenant.${action}`}, ${`tenant:${tenantId}`},
 				${tx.json({ before: t.status, after: move.to, reason: reason?.trim() || null, detached })})`;
 		return { ok: true, detached } as const;
 	});
 }
 
-/** The cron's job (§8.4): a tenant deleted more than 30 days ago loses its real data. Its projects
- * go (and with them their edit logs, memberships and pending edits), then its members, settings and
- * audit log. */
+/** The cron's job (§8.4): a tenant deleted more than 30 days ago loses its real data (PM89). Its
+ * projects, memberships, invitations, installation claims and settings are logically deleted, its
+ * caches are removed, and its audit entries keep their rows with the target and data cleared. The
+ * `tenant` row stays, deleted. A tenant with nothing left to purge isn't picked again. */
 export async function purgeDeletedTenants(): Promise<number> {
-	const due = await db()<{ id: string }[]>`
-		select id from tenant where status = 'deleted'
-		and deleted_at < now() - ${`${PURGE_AFTER_DAYS} days`}::interval`;
-	for (const t of due)
+	const due = await db()<{ tenant_id: string }[]>`
+		select t.tenant_id from tenant t where t.status = 'deleted'
+		and t.deleted_at < now() - ${`${PURGE_AFTER_DAYS} days`}::interval
+		and (exists (select 1 from project p where p.tenant_id = t.tenant_id and p.deleted_at is null)
+			or exists (select 1 from tenant_membership m where m.tenant_id = t.tenant_id and m.deleted_at is null)
+			or exists (select 1 from invitation i where i.tenant_id = t.tenant_id and i.deleted_at is null)
+			or exists (select 1 from installation n where n.tenant_id = t.tenant_id and n.deleted_at is null)
+			or exists (select 1 from tenant_setting s where s.tenant_id = t.tenant_id and s.deleted_at is null)
+			or exists (select 1 from audit_entry a where a.tenant_id = t.tenant_id
+				and (a.target is not null or a.data_json is not null)))`;
+	for (const { tenant_id: id } of due)
 		await db().begin(async (tx) => {
-			await tx`delete from project where tenant_id = ${t.id}`;
-			await tx`delete from audit_log where tenant_id = ${t.id}`;
-			await tx`delete from tenant where id = ${t.id}`;
+			await tx`delete from cache.branch_file where project_id in (select project_id from project where tenant_id = ${id})`;
+			await tx`delete from cache.branch where project_id in (select project_id from project where tenant_id = ${id})`;
+			await tx`delete from cache.done_item where project_id in (select project_id from project where tenant_id = ${id})`;
+			await tx`delete from cache.delivery_event where project_id in (select project_id from project where tenant_id = ${id})`;
+			await tx`delete from cache.history_cursor where project_id in (select project_id from project where tenant_id = ${id})`;
+			await tx`delete from cache.item_inference where project_id in (select project_id from project where tenant_id = ${id})`;
+			await tx`update project_membership set deleted_at = now()
+				where deleted_at is null and project_id in (select project_id from project where tenant_id = ${id})`;
+			await tx`update pending_edit set deleted_at = now()
+				where deleted_at is null and project_id in (select project_id from project where tenant_id = ${id})`;
+			await tx`update project set deleted_at = now() where tenant_id = ${id} and deleted_at is null`;
+			await tx`update tenant_membership set deleted_at = now() where tenant_id = ${id} and deleted_at is null`;
+			await tx`update invitation set deleted_at = now() where tenant_id = ${id} and deleted_at is null`;
+			await tx`update installation set deleted_at = now() where tenant_id = ${id} and deleted_at is null`;
+			await tx`update tenant_setting set deleted_at = now() where tenant_id = ${id} and deleted_at is null`;
+			await tx`update audit_entry set target = null, data_json = null where tenant_id = ${id}`;
 		});
 	return due.length;
 }
@@ -192,10 +223,12 @@ export async function auditLog(tenantId: string | null, limit = 200): Promise<Au
 			target: string | null;
 			data_json: unknown;
 		}[]
-	>`select a.id, a.at, coalesce(u.github_login, u.name) as actor, t.name as tenant, a.action, a.target, a.data_json
-		from audit_log a left join app_user u on u.id = a.actor_user_id left join tenant t on t.id = a.tenant_id
+	>`select a.audit_entry_id as id, a.created_at as at, coalesce(u.github_login, u.name) as actor,
+			t.name as tenant, a.action, a.target, a.data_json
+		from audit_entry a left join account u on u.account_id = a.actor_account_id
+			left join tenant t on t.tenant_id = a.tenant_id
 		where ${tenantId === null ? db()`true` : db()`a.tenant_id = ${tenantId}`}
-		order by a.at desc, a.id desc limit ${limit}`;
+		order by a.created_at desc, a.audit_entry_id desc limit ${limit}`;
 	return rows.map((r) => ({
 		id: String(r.id),
 		at: r.at.toISOString(),

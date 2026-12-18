@@ -2,19 +2,11 @@
 // do, and the edit it asks for. The edit itself is the Board's (edits.ts, tested on its own), so it is
 // recorded here rather than made. Skipped unless TEST_DATABASE_URL names a database this test may wipe.
 import { createHmac } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatId } from '#lib/core/ids.ts';
+import { freshSchema, testSql } from './test-database.ts';
 
-const url = process.env.TEST_DATABASE_URL;
-const sql = url
-	? postgres(url, {
-			prepare: false,
-			max: 4,
-			onnotice: () => {},
-			connection: { search_path: 'slack_act_test' }
-		})
-	: null;
+const sql = testSql('slack_actions');
 const SECRET = 'signing-secret';
 vi.mock('./db.ts', () => ({ db: () => sql }));
 const later: Promise<unknown>[] = [];
@@ -82,6 +74,8 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 	let A: typeof import('./slack-actions.ts');
 	let POST: typeof import('../../routes/api/slack/interact/+server.ts').POST;
 	const ids: Record<string, string> = {};
+	/** The project as a button or a form carries it. */
+	let web = '';
 	let replies: { to: string; text: string }[] = [];
 	let slack: { method: string; params: Record<string, string> }[] = [];
 	const press = async (payload: Record<string, unknown>, headers?: Record<string, string>) => {
@@ -106,31 +100,32 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 	});
 
 	beforeAll(async () => {
-		await sql!.unsafe('drop schema if exists slack_act_test cascade; create schema slack_act_test');
-		for (const f of readdirSync('migrations').sort())
-			await sql!.unsafe(readFileSync(`migrations/${f}`, 'utf8'));
+		await freshSchema('slack_actions', sql!);
 		for (const [n, login] of ['ana', 'bo', 'cy'].entries()) {
-			const [u] = await sql!`insert into app_user (github_id, github_login)
-				values (${n + 1}, ${login}) returning id`;
+			const [u] = await sql!`insert into account (github_id, github_login)
+				values (${n + 1}, ${login}) returning account_id as id`;
 			ids[login] = String(u.id);
 		}
 		const [t] = await sql!`insert into tenant (slug, name, status)
-			values ('acme', 'Acme', 'active') returning id`;
+			values ('acme', 'Acme', 'active') returning tenant_id as id`;
 		ids.acme = String(t.id);
 		await sql!`insert into tenant_setting (tenant_id, access) values (${t.id}, 'managed')`;
-		await sql!`insert into installation (id, tenant_id, account_login) values (99, ${t.id}, 'acme')`;
+		const [inst] =
+			await sql!`insert into installation (github_installation_id, tenant_id, github_account_login)
+			values (99, ${t.id}, 'acme') returning installation_id as id`;
 		const [p] =
 			await sql!`insert into project (github_repo_id, owner, repo, installation_id, tenant_id)
-			values (10, 'acme', 'web', 99, ${t.id}) returning id`;
+			values (10, 'acme', 'web', ${inst.id}, ${t.id}) returning project_id as id`;
 		ids.web = String(p.id);
+		web = formatId('project', ids.web);
 		// Ana runs the team, Bo edits web, and Cy can only look.
-		await sql!`insert into tenant_member (tenant_id, user_id, role) values
+		await sql!`insert into tenant_membership (tenant_id, account_id, role) values
 			(${t.id}, ${ids.ana}, 'admin'), (${t.id}, ${ids.bo}, 'member'), (${t.id}, ${ids.cy}, 'member')`;
-		await sql!`insert into membership (user_id, project_id, role, source) values
+		await sql!`insert into project_membership (account_id, project_id, role, source) values
 			(${ids.bo}, ${ids.web}, 'editor', 'manual'), (${ids.cy}, ${ids.web}, 'viewer', 'manual')`;
-		await sql!`insert into slack_install (tenant_id, slack_team_id, slack_team_name, bot_token_enc, origin)
+		await sql!`insert into slack_installation (tenant_id, slack_team_id, slack_team_name, bot_token_enc, origin)
 			values (${t.id}, 'T1', 'Acme Slack', 'x', ${O})`;
-		await sql!`insert into slack_link (user_id, slack_team_id, slack_user_id) values
+		await sql!`insert into slack_link (account_id, slack_team_id, slack_user_id) values
 			(${ids.bo}, 'T1', 'U-BO'), (${ids.cy}, 'T1', 'U-CY')`;
 		A = await import('./slack-actions.ts');
 		POST = (await import('../../routes/api/slack/interact/+server.ts')).POST;
@@ -174,7 +169,7 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 		expect(
 			A.fromSlack(body, h['x-slack-request-timestamp'], h['x-slack-signature'], Date.now(), '')
 		).toBe(false);
-		const res = await press(button('U-BO', 'accept', `${ids.web}:WE1`), {
+		const res = await press(button('U-BO', 'accept', `${web}:WE1`), {
 			'x-slack-request-timestamp': h['x-slack-request-timestamp'],
 			'x-slack-signature': 'v0=00'
 		});
@@ -183,7 +178,7 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 	});
 
 	it('accepts as the linked person, recorded as an acceptance', async () => {
-		const res = await press(button('U-BO', 'accept', `${ids.web}:WE1`));
+		const res = await press(button('U-BO', 'accept', `${web}:WE1`));
 		expect(res.status).toBe(200);
 		expect(made).toHaveLength(1);
 		expect(made[0].user).toBe('bo');
@@ -193,10 +188,10 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 	});
 
 	it('refuses someone who may only look, someone not linked, and an item no longer built', async () => {
-		await press(button('U-CY', 'accept', `${ids.web}:WE1`));
-		await press(button('U-NOBODY', 'accept', `${ids.web}:WE1`));
+		await press(button('U-CY', 'accept', `${web}:WE1`));
+		await press(button('U-NOBODY', 'accept', `${web}:WE1`));
 		status = 'done';
-		await press(button('U-BO', 'accept', `${ids.web}:WE1`));
+		await press(button('U-BO', 'accept', `${web}:WE1`));
 		expect(made).toEqual([]);
 		expect(replies.map((r) => r.text)).toEqual([
 			'You can’t accept items in web now.',
@@ -213,7 +208,7 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 			view: {
 				callback_id: 'send_back',
 				private_metadata: JSON.stringify({
-					value: `${ids.web}:WE1`,
+					value: `${web}:WE1`,
 					responseUrl: 'https://hooks.slack.com/actions/2'
 				}),
 				state: { values: { why: { text: { value: 'The button is the wrong colour.' } } } }
@@ -231,7 +226,7 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 
 	it('sends back only an item still waiting to be checked', async () => {
 		status = 'todo';
-		expect(await A.sendBackFromSlack(ids.bo, `${ids.web}:WE1`, 'Wrong.', O)).toBe(
+		expect(await A.sendBackFromSlack(ids.bo, `${web}:WE1`, 'Wrong.', O)).toBe(
 			`WE1 is todo now, so there is nothing to send back. Comment on it in Project Magic instead: ${O}/p/web/i/WE1`
 		);
 		expect(made).toEqual([]);
@@ -260,7 +255,7 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 		outcome = () => {
 			throw new ReauthRequired();
 		};
-		await press(button('U-BO', 'accept', `${ids.web}:WE1`));
+		await press(button('U-BO', 'accept', `${web}:WE1`));
 		expect(replies[0].text).toBe(
 			`Your GitHub sign-in has expired. Sign in to Project Magic again, then try once more: ${O}/signin`
 		);
@@ -292,7 +287,7 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 		const typed = (v: string) => ({ value: { value: v } });
 
 		it('offers the projects they may edit, and starts from a message', async () => {
-			await sql!`update slack_install set bot_token_enc = ${(await import('./crypto.ts')).encrypt('xoxb', Buffer.alloc(32, 7).toString('base64'))}`;
+			await sql!`update slack_installation set bot_token_enc = ${(await import('./crypto.ts')).encrypt('xoxb', Buffer.alloc(32, 7).toString('base64'))}`;
 			await press(
 				shortcut('U-BO', {
 					type: 'message_action',
@@ -304,7 +299,7 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 			const view = viewOf();
 			expect(view.callback_id).toBe('raise');
 			expect(view.blocks[0].element.options).toEqual([
-				{ text: { type: 'plain_text', text: 'web' }, value: ids.web }
+				{ text: { type: 'plain_text', text: 'web' }, value: web }
 			]);
 			expect(view.blocks[3].element.initial_value).toBe('The export is broken');
 			expect(JSON.parse(view.private_metadata)).toEqual({
@@ -323,7 +318,7 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 		it('commits a feature to Triage and a bug to the bugs file, and links to it', async () => {
 			await submit(
 				{
-					project: pick(ids.web),
+					project: pick(web),
 					type: pick('feature'),
 					title: typed('Export to CSV'),
 					detail: typed('Customers ask.')
@@ -341,13 +336,13 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 			const said = slack.find((c) => c.method === 'chat.postMessage')!.params.text;
 			expect(said).toBe(`Raised WE2. ${O}/p/web/i/WE2`);
 			made = [];
-			await submit({ project: pick(ids.web), type: pick('bug'), title: typed('Crash') });
+			await submit({ project: pick(web), type: pick('bug'), title: typed('Crash') });
 			expect(made[0]).toMatchObject({ file: 'bugs.md', op: { item: { id: 'BUG2' } } });
 		});
 
 		it('asks for a title, and refuses a project they can’t edit', async () => {
 			const res = await submit({
-				project: pick(ids.web),
+				project: pick(web),
 				type: pick('feature'),
 				title: typed(' ')
 			});
@@ -355,9 +350,9 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 				response_action: 'errors',
 				errors: { title: 'Give it a title.' }
 			});
-			await sql!`update membership set role = 'viewer' where user_id = ${ids.bo}`;
-			await submit({ project: pick(ids.web), type: pick('feature'), title: typed('T') });
-			await sql!`update membership set role = 'editor' where user_id = ${ids.bo}`;
+			await sql!`update project_membership set role = 'viewer' where account_id = ${ids.bo}`;
+			await submit({ project: pick(web), type: pick('feature'), title: typed('T') });
+			await sql!`update project_membership set role = 'editor' where account_id = ${ids.bo}`;
 			expect(made).toEqual([]);
 			expect(slack.find((c) => c.method === 'chat.postMessage')!.params.text).toBe(
 				'You can’t change web’s backlog now.'
@@ -366,7 +361,7 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 
 		it('keeps an Enterprise Grid permalink', async () => {
 			await submit(
-				{ project: pick(ids.web), type: pick('feature'), title: typed('T') },
+				{ project: pick(web), type: pick('feature'), title: typed('T') },
 				JSON.stringify({ link: 'https://acme.enterprise.slack.com/archives/C1/p9' })
 			);
 			expect((made[0].op.item as { body: string }).body).toContain(
@@ -376,17 +371,17 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 
 		it('refuses a project whose team no longer connects the workspace', async () => {
 			const { raiseFromSlack } = await import('./slack-raise.ts');
-			await sql!`update slack_install set slack_team_id = 'T9'`;
+			await sql!`update slack_installation set slack_team_id = 'T9'`;
 			let said: string;
 			try {
 				said = await raiseFromSlack(
 					ids.bo,
 					'T1',
-					{ project: ids.web, type: 'feature', title: 'T', detail: '', link: null },
+					{ project: web, type: 'feature', title: 'T', detail: '', link: null },
 					O
 				);
 			} finally {
-				await sql!`update slack_install set slack_team_id = 'T1'`;
+				await sql!`update slack_installation set slack_team_id = 'T1'`;
 			}
 			expect(said).toBe('web’s team no longer connects this Slack workspace.');
 			expect(made).toEqual([]);
@@ -394,7 +389,7 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 
 		it('drops a link that isn’t Slack’s', async () => {
 			await submit(
-				{ project: pick(ids.web), type: pick('feature'), title: typed('T') },
+				{ project: pick(web), type: pick('feature'), title: typed('T') },
 				JSON.stringify({ link: 'https://evil.test/x' })
 			);
 			expect((made[0].op.item as { body: string }).body).toBe(

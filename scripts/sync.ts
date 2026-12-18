@@ -22,7 +22,10 @@ try {
 	const projects = await sql<
 		{ id: string; owner: string; repo: string; installation_id: string; config_json: null }[]
 	>`
-		select id, owner, repo, installation_id, config_json from project order by repo`;
+		select p.project_id as id, p.owner, p.repo, i.github_installation_id as installation_id,
+			p.config_json
+		from project p join installation i on i.installation_id = p.installation_id
+		where p.deleted_at is null and i.deleted_at is null order by p.repo`;
 	for (const p of projects) {
 		if (only.length && !only.includes(p.repo)) continue;
 		try {
@@ -34,7 +37,7 @@ try {
 			});
 			console.log(p.repo, JSON.stringify(s));
 		} catch (e) {
-			await sql`update project set last_error = ${String(e)} where id = ${p.id}`;
+			await sql`update project set last_error = ${String(e)} where project_id = ${p.id}`;
 			console.log(p.repo, 'FAILED', e);
 		}
 	}

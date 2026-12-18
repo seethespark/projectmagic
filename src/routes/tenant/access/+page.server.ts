@@ -1,3 +1,4 @@
+import { formatId, parseId } from '#lib/core/ids.ts';
 import { PROJECT_ROLES, type AccessMode, type ProjectRole } from '#lib/core/access.ts';
 import { allProjects } from '#lib/server/projects.ts';
 import { projectAccess, setAccessMode, setProjectRole } from '#lib/server/project-access.ts';
@@ -12,16 +13,26 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		access: t.access ?? 'github',
 		defaultRole: t.defaultProjectRole ?? 'none',
-		projects: projects.map((p) => ({ id: p.id, name: p.name, param: p.param })),
-		project: chosen && { id: chosen.id, name: chosen.name, param: chosen.param },
+		projects: projects.map((p) => ({
+			id: formatId('project', p.id),
+			name: p.name,
+			param: p.param
+		})),
+		project: chosen && {
+			id: formatId('project', chosen.id),
+			name: chosen.name,
+			param: chosen.param
+		},
 		members: chosen
-			? await projectAccess(
-					t.id,
-					chosen.id,
-					t.access ?? 'github',
-					t.defaultProjectRole ?? 'none',
-					!!t.emailMembers
-				)
+			? (
+					await projectAccess(
+						t.id,
+						chosen.id,
+						t.access ?? 'github',
+						t.defaultProjectRole ?? 'none',
+						!!t.emailMembers
+					)
+				).map((p) => ({ ...p, userId: formatId('account', p.userId) }))
 			: []
 	};
 };
@@ -50,8 +61,8 @@ export const actions: Actions = {
 		const res = await setProjectRole(
 			locals.tenant!.id,
 			locals.user!.id,
-			String(f.get('project')),
-			String(f.get('user')),
+			parseId('project', f.get('project')) ?? '',
+			parseId('account', f.get('user')) ?? '',
 			role as ProjectRole | 'none' | 'inherit',
 			extra === 'accept'
 		);

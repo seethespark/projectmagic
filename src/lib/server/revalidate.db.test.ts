@@ -1,18 +1,9 @@
 // Which projects a page load syncs again (§7.4), against a real Postgres. Skipped unless
 // TEST_DATABASE_URL names a database this test may wipe, as in ops.db.test.ts.
-import { readdirSync, readFileSync } from 'node:fs';
-import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { freshSchema, testSql } from './test-database.ts';
 
-const url = process.env.TEST_DATABASE_URL;
-const sql = url
-	? postgres(url, {
-			prepare: false,
-			max: 2,
-			onnotice: () => {},
-			connection: { search_path: 'revalidate_test' }
-		})
-	: null;
+const sql = testSql('revalidate');
 const work: Promise<unknown>[] = [];
 const syncProject = vi.fn();
 vi.mock('./db.ts', () => ({ db: () => sql }));
@@ -35,18 +26,15 @@ describe.skipIf(!sql)('revalidate', () => {
 	let load: () => Promise<void>;
 
 	beforeAll(async () => {
-		await sql!.unsafe(
-			'drop schema if exists revalidate_test cascade; create schema revalidate_test'
-		);
-		for (const f of readdirSync('migrations').sort())
-			await sql!.unsafe(readFileSync(`migrations/${f}`, 'utf8'));
+		await freshSchema('revalidate', sql!);
 		const [t] = await sql!`insert into tenant (slug, name, status)
-			values ('acme', 'Acme', 'active') returning id`;
-		await sql!`insert into installation (id, tenant_id, account_login) values (99, ${t.id}, 'acme')`;
+			values ('acme', 'Acme', 'active') returning tenant_id`;
+		const [i] = await sql!`insert into installation (github_installation_id, tenant_id,
+				github_account_login) values (99, ${t.tenant_id}, 'acme') returning installation_id`;
 		const [p] =
 			await sql!`insert into project (github_repo_id, owner, repo, installation_id, tenant_id)
-			values (10, 'acme', 'web', 99, ${t.id}) returning id`;
-		id = String(p.id);
+			values (10, 'acme', 'web', ${i.installation_id}, ${t.tenant_id}) returning project_id`;
+		id = p.project_id;
 		const { revalidate } = await import('./sync-runner.ts');
 		load = async () => {
 			await revalidate([id]);

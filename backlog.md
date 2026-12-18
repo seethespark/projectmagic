@@ -72,7 +72,7 @@ migrations are deleted and numbering starts at 1 again. The order becomes PM91, 
 
 
 ### PM89 Timestamps and logical deletes
-**Status:** todo · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check, with PM91 · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `chore/pm91-schema-rebuild` · **Change:** customer
 
 Builds PM88's code for logical deletes, after PM91's new baseline has added `created_at`, `deleted_at` and
 `updated_at` by a trigger to every table (`docs/data-design.md` §4, §8). Code that sets `updated_at` is
@@ -89,7 +89,7 @@ table, row, actor and time, metadata only, never a tenant's content. `audit_log`
 or kept, as PM88 decides.
 
 ### PM91 UUIDv7 keys named after their table, and full-word table names
-**Status:** todo · **Size:** XL · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check, after rebuilding production empty · **Size:** XL · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `chore/pm91-schema-rebuild` · **Change:** customer
 
 The rebuild (`docs/data-design.md` §8): deletes `migrations/001` to `023` and writes a new baseline from `001`
 in the final shape, with PM88's names, UUIDv7 keys, timestamps, `set_updated_at()`, `deleted_at`, partial

@@ -21,8 +21,8 @@ class RefreshRefused extends Error {}
 
 /** Why a person's sign-in can't be refreshed (PM54), for the Operations tab; cleared when it can. */
 async function noteRefresh(userId: string, error: string | null): Promise<void> {
-	await db()`update app_user set refresh_error = ${error}, refresh_error_at = ${error ? new Date() : null}
-		where id = ${userId} and refresh_error is distinct from ${error}`.catch(() => {});
+	await db()`update account set refresh_error = ${error}, refresh_error_at = ${error ? new Date() : null}
+		where account_id = ${userId} and refresh_error is distinct from ${error}`.catch(() => {});
 }
 
 async function accessToken(userId: string): Promise<string> {
@@ -47,7 +47,8 @@ async function refreshed(userId: string): Promise<string> {
 			const [row] = await tx<
 				{ refresh_token_enc: string | null; refresh_token_expires_at: Date | null }[]
 			>`
-			select refresh_token_enc, refresh_token_expires_at from app_user where id = ${userId} for update`;
+			select refresh_token_enc, refresh_token_expires_at from account
+			where account_id = ${userId} and deleted_at is null for update`;
 			const again = access.get(userId);
 			if (again && again.expires - Date.now() > 5 * 60_000) return again.token;
 			if (
@@ -64,10 +65,10 @@ async function refreshed(userId: string): Promise<string> {
 				if (e instanceof GitHubError && e.status < 500) throw new RefreshRefused(errorText(e, 300));
 				throw e;
 			}
-			await tx`update app_user set
+			await tx`update account set
 			refresh_token_enc = ${t.refreshToken ? encrypt(t.refreshToken, TOKEN_ENCRYPTION_KEY) : row.refresh_token_enc},
 			refresh_token_expires_at = ${t.refreshExpiresAt ?? row.refresh_token_expires_at}
-			where id = ${userId}`;
+			where account_id = ${userId}`;
 			access.set(userId, {
 				token: t.accessToken,
 				expires: t.accessExpiresAt?.getTime() ?? Date.now() + 3_600_000

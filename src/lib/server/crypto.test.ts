@@ -29,9 +29,11 @@ describe('encrypt and decrypt', () => {
 describe('the session cookie', () => {
 	const now = Date.UTC(2026, 9, 14);
 	it('carries the user id for thirty days', () => {
-		const v = sessionValue('42', 'secret', now);
-		expect(readSession(v, 'secret', now)).toBe('42');
-		expect(readSession(v, 'secret', now + 29 * 86_400_000)).toBe('42');
+		const id = '0193d1e2-7c4a-7b3e-9f00-0123456789ab';
+		const v = sessionValue(id, 'secret', now);
+		expect(v.startsWith('acc_')).toBe(true); // the account's formatted id (PM91)
+		expect(readSession(v, 'secret', now)).toBe(id);
+		expect(readSession(v, 'secret', now + 29 * 86_400_000)).toBe(id);
 		expect(readSession(v, 'secret', now + 31 * 86_400_000)).toBeNull();
 		expect(readSession(v, 'wrong', now)).toBeNull();
 		expect(readSession(undefined, 'secret', now)).toBeNull();

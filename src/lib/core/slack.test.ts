@@ -75,12 +75,12 @@ describe('Accept and Send back (PM43)', () => {
 	it('offers them only on built items in projects they may accept in, and only when asked', () => {
 		const p = {
 			...project([built('WE1'), { ...item('WE2'), kind: 'blocked' as const }]),
-			accept: '7'
+			accept: 'prj_01JF8Y4Z2AFCZ9Y0014D2PF2DB'
 		};
 		const other = { ...project([built('OT1')]), name: 'other' };
 		const m = slackDigest([p, other], [], S, true);
 		expect(actionsOf(m).map((a) => a.elements.map((e) => `${e.action_id} ${e.value}`))).toEqual([
-			['accept 7:WE1', 'send_back 7:WE1']
+			[`accept prj_01JF8Y4Z2AFCZ9Y0014D2PF2DB:WE1`, `send_back prj_01JF8Y4Z2AFCZ9Y0014D2PF2DB:WE1`]
 		]);
 		expect(actionsOf(slackDigest([p], [], S, false))).toEqual([]);
 		expect(text(m)).toContain('WE2');
@@ -89,7 +89,7 @@ describe('Accept and Send back (PM43)', () => {
 	it('gives at most ten items buttons, and lists the rest', () => {
 		const p = {
 			...project(Array.from({ length: 14 }, (_, i) => built(`WE${i}`))),
-			accept: '7'
+			accept: 'prj_01JF8Y4Z2AFCZ9Y0014D2PF2DB'
 		};
 		const m = slackDigest([p], [], S, true)!;
 		expect(actionsOf(m)).toHaveLength(10);
@@ -101,7 +101,7 @@ describe('Accept and Send back (PM43)', () => {
 		const many = Array.from({ length: 20 }, (_, n) => ({
 			...project([built(`P${n}`)]),
 			name: `p${n}`,
-			accept: '7'
+			accept: 'prj_01JF8Y4Z2AFCZ9Y0014D2PF2DB'
 		}));
 		const m = slackDigest(many, [], S, true)!;
 		expect(m.blocks.length).toBeLessThanOrEqual(50);
@@ -110,7 +110,7 @@ describe('Accept and Send back (PM43)', () => {
 			[
 				{
 					...project([built('WE1')]),
-					accept: '7',
+					accept: 'prj_01JF8Y4Z2AFCZ9Y0014D2PF2DB',
 					items: [{ ...built('WE1'), title: 'x'.repeat(5000) }]
 				}
 			],
@@ -130,8 +130,13 @@ describe('Accept and Send back (PM43)', () => {
 	});
 
 	it('reads only a well-formed button', () => {
-		expect(readButton(buttonValue('7', 'WE1'))).toEqual({ project: '7', item: 'WE1' });
-		expect(readButton('7:WE1 x')).toBeNull();
+		// A button carries the project's formatted id (PM91), which the action parses again.
+		expect(readButton(buttonValue('prj_01JF8Y4Z2AFCZ9Y0014D2PF2DB', 'WE1'))).toEqual({
+			project: 'prj_01JF8Y4Z2AFCZ9Y0014D2PF2DB',
+			item: 'WE1'
+		});
+		expect(readButton('prj_01JF8Y4Z2AFCZ9Y0014D2PF2DB:WE1 x')).toBeNull();
+		expect(readButton('7:WE1')).toBeNull();
 		expect(readButton('x:WE1')).toBeNull();
 	});
 });

@@ -14,7 +14,7 @@ import { listPending } from './batch.ts';
 import { db } from './db.ts';
 import { loadEvents } from './delivery.ts';
 import { edits } from './edits.ts';
-import { failed, missingSchema } from './ops.ts';
+import { failed } from './ops.ts';
 import { loadProjectState } from './project-state.ts';
 import { projectById } from './projects.ts';
 
@@ -27,9 +27,9 @@ export const fingerprint = (source: string) =>
 async function peopleOf(projectId: string, s: ProjectState): Promise<string[]> {
 	const members = await db()<{ login: string }[]>`
 		select u.github_login as login from project p
-		join tenant_member m on m.tenant_id = p.tenant_id
-		join app_user u on u.id = m.user_id
-		where p.id = ${projectId} and u.github_login is not null`;
+		join tenant_membership m on m.tenant_id = p.tenant_id and m.deleted_at is null
+		join account u on u.account_id = m.account_id and u.deleted_at is null
+		where p.project_id = ${projectId} and p.deleted_at is null and u.github_login is not null`;
 	const named = s.items.flatMap((i) => i.assignee?.match(/^person\.([a-z0-9_-]+)/i)?.[1] ?? []);
 	return [...new Set([...members.map((m) => m.login), ...named])];
 }
@@ -68,19 +68,16 @@ export async function verdicts(
 	);
 }
 
-/** The latest acceptance of each item, newest first. Empty before migration 017. */
+/** The latest acceptance of each item, newest first. */
 export async function acceptances(projectId: string): Promise<Acceptance[]> {
 	const rows = await db()<
 		{ item_id: string; at: Date; login: string | null; rule: string | null }[]
 	>`select * from (
-			select distinct on (e.item_id) e.item_id, e.at, coalesce(u.github_login, u.name) as login, e.rule
-			from edit_log e left join app_user u on u.id = e.user_id
+			select distinct on (e.item_id) e.item_id, e.created_at as at, coalesce(u.github_login, u.name) as login, e.rule
+			from edit_attempt e left join account u on u.account_id = e.account_id
 			where e.project_id = ${projectId} and e.op = 'accept' and e.error is null
-			order by e.item_id, e.at desc
-		) a order by at desc`.catch((e) => {
-		if (missingSchema(e)) return [];
-		throw e;
-	});
+			order by e.item_id, e.created_at desc
+		) a order by at desc`;
 	return rows.map((r) => ({
 		itemId: r.item_id,
 		at: r.at.toISOString(),
@@ -89,17 +86,14 @@ export async function acceptances(projectId: string): Promise<Acceptance[]> {
 	}));
 }
 
-/** One automatic acceptance at a time: when this one claimed it; null when another runs, or before migration 017. */
+/** One automatic acceptance at a time: when this one claimed it; null when another runs. */
 async function claim(projectId: string): Promise<string | null> {
 	// As text: a Date would lose the microseconds that tell one claim from another.
 	const rows = await db()<{ at: string }[]>`
 		update project p set accept_claimed_at = clock_timestamp() from tenant t
-		where p.id = ${projectId} and t.id = p.tenant_id and t.status = 'active' and not p.over_limit
+		where p.project_id = ${projectId} and p.deleted_at is null and t.tenant_id = p.tenant_id and t.status = 'active' and not p.over_limit
 		and (p.accept_claimed_at is null or p.accept_claimed_at < now() - interval '3 minutes')
-		returning p.accept_claimed_at::text as at`.catch((e) => {
-		if (missingSchema(e)) return [];
-		throw e;
-	});
+		returning p.accept_claimed_at::text as at`;
 	return rows[0]?.at ?? null;
 }
 
@@ -124,8 +118,8 @@ export async function acceptByRule(projectId: string): Promise<number> {
 		const recent = new Set(
 			(
 				await db()<{ item_id: string }[]>`
-					select item_id from edit_log where project_id = ${projectId} and op = 'accept'
-					and at > now() - (case when error is null then interval '1 day' else interval '1 hour' end)`
+					select item_id from edit_attempt where project_id = ${projectId} and op = 'accept'
+					and created_at > now() - (case when error is null then interval '1 day' else interval '1 hour' end)`
 			).map((r) => r.item_id)
 		);
 		const items = ready.filter((i) => !recent.has(i.id));
@@ -144,6 +138,6 @@ export async function acceptByRule(projectId: string): Promise<number> {
 	} finally {
 		if (claimed)
 			await db()`update project set accept_claimed_at = null
-				where id = ${projectId} and accept_claimed_at::text = ${claimed}`.catch(() => {});
+				where project_id = ${projectId} and accept_claimed_at::text = ${claimed}`.catch(() => {});
 	}
 }

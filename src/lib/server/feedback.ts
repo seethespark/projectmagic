@@ -9,10 +9,10 @@ export async function submitFeedback(
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
 	const [{ n }] = await db()<{ n: number }[]>`
 		select count(*)::int as n from feedback
-		where user_id = ${userId} and created_at > now() - interval '1 hour'`;
+		where account_id = ${userId} and created_at > now() - interval '1 hour'`;
 	if (n >= HOURLY_LIMIT)
 		return { ok: false, reason: 'That is a lot of feedback; try again later.' };
-	await db()`insert into feedback (user_id, tenant_id, score, comment, page)
+	await db()`insert into feedback (account_id, tenant_id, score, comment, page)
 		values (${userId}, ${tenantId}, ${f.score}, ${f.comment}, ${f.page})`;
 	return { ok: true };
 }
@@ -33,10 +33,11 @@ export async function listFeedback(limit = 200): Promise<{
 	scored: number;
 }> {
 	const rows = await db()<(Omit<FeedbackRow, 'at'> & { at: Date })[]>`
-		select f.id::text, f.created_at as at, coalesce(u.name, u.github_login) as who, t.name as tenant,
+		select f.feedback_id::text as id, f.created_at as at, coalesce(u.name, u.github_login) as who, t.name as tenant,
 			f.score, f.comment, f.page
-		from feedback f join app_user u on u.id = f.user_id left join tenant t on t.id = f.tenant_id
-		order by f.created_at desc, f.id desc limit ${limit}`;
+		from feedback f join account u on u.account_id = f.account_id
+		left join tenant t on t.tenant_id = f.tenant_id and t.deleted_at is null
+		order by f.created_at desc, f.feedback_id desc limit ${limit}`;
 	const [s] = await db()<{ avg: number | null; n: number }[]>`
 		select avg(score)::float as avg, count(score)::int as n from feedback`;
 	return {

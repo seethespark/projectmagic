@@ -12,13 +12,14 @@ export async function startSupport(
 	const why = reason.trim();
 	if (why.length < 5)
 		return { ok: false, reason: 'Say why, in a few words: the tenant’s admins can read it.' };
-	const [t] = await db()`select 1 from tenant where id = ${tenantId} and status <> 'deleted'`;
+	const [t] =
+		await db()`select 1 from tenant where tenant_id = ${tenantId} and status <> 'deleted' and deleted_at is null`;
 	if (!t) return { ok: false, reason: 'No such tenant.' };
 	await db().begin(async (tx) => {
-		await tx`update support_session set ended_at = now() where user_id = ${userId} and ended_at is null`;
-		await tx`insert into support_session (tenant_id, user_id, reason, expires_at)
+		await tx`update support_session set ended_at = now() where account_id = ${userId} and ended_at is null`;
+		await tx`insert into support_session (tenant_id, account_id, reason, expires_at)
 			values (${tenantId}, ${userId}, ${why}, now() + ${`${SUPPORT_MINUTES} minutes`}::interval)`;
-		await tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+		await tx`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 			values (${tenantId}, ${userId}, 'support.opened', ${`tenant:${tenantId}`}, ${tx.json({ reason: why, minutes: SUPPORT_MINUTES })})`;
 	});
 	return { ok: true };
@@ -26,9 +27,9 @@ export async function startSupport(
 
 export async function endSupport(userId: string): Promise<void> {
 	const ended = await db()<{ tenant_id: string }[]>`
-		update support_session set ended_at = now() where user_id = ${userId} and ended_at is null and expires_at > now()
+		update support_session set ended_at = now() where account_id = ${userId} and ended_at is null and expires_at > now()
 		returning tenant_id`;
 	for (const s of ended)
-		await db()`insert into audit_log (tenant_id, actor_user_id, action, target)
+		await db()`insert into audit_entry (tenant_id, actor_account_id, action, target)
 			values (${s.tenant_id}, ${userId}, 'support.ended', ${`tenant:${s.tenant_id}`})`;
 }

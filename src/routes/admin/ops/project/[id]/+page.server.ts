@@ -1,14 +1,16 @@
 // One project under Operations (PM51): its sync, its webhooks, its held edits and its edit log, with
 // what needs attention and the fixes. Metadata only.
+import { parseId } from '#lib/core/ids.ts';
 import { attention } from '#lib/core/ops.ts';
 import { projectOps, snapshot } from '#lib/server/ops-view.ts';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params }) => {
-	const p = await projectOps(params.id);
+	const projectId = parseId('project', params.id);
+	const p = projectId ? await projectOps(projectId) : null;
 	if (!p) error(404, 'Not found');
-	const items = attention(await snapshot(p.tenantId)).filter(
+	const items = attention(await snapshot(parseId('tenant', p.tenantId))).filter(
 		(a) => a.key.endsWith(`:${p.id}`) || a.key.includes(`:${p.id}:`)
 	);
 	return {

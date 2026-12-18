@@ -21,12 +21,6 @@ export interface PendingRow extends PendingOp {
 /** A claim on edits being saved goes stale after this long. */
 const STALE_CLAIM = '3 minutes';
 
-/** The table may not exist until migration 005 has run: no pending edits is then the right answer. */
-const missingTable = (e: { code?: string }) => {
-	if (e?.code === '42P01' || e?.code === '42703') return [];
-	throw e;
-};
-
 export async function listPending(projectId: string): Promise<PendingRow[]> {
 	const rows = await db()<
 		{
@@ -41,12 +35,12 @@ export async function listPending(projectId: string): Promise<PendingRow[]> {
 			conflict: string | null;
 			claimed: boolean;
 		}[]
-	>`select p.id, p.file, p.item_id, p.op, p.base, p.user_id, coalesce(u.github_login, u.name) as login, p.created_at, p.conflict,
+	>`select p.pending_edit_id as id, p.file, p.item_id, p.op, p.base, p.account_id as user_id, coalesce(u.github_login, u.name) as login, p.created_at, p.conflict,
 			(p.claimed_at is not null and p.claimed_at > now() - ${STALE_CLAIM}::interval) as claimed
-		from pending_edit p left join app_user u on u.id = p.user_id
-		where p.project_id = ${projectId} order by p.id`.catch(missingTable);
+		from pending_edit p left join account u on u.account_id = p.account_id
+		where p.project_id = ${projectId} and p.deleted_at is null order by p.pending_edit_id`;
 	return rows.map((r) => ({
-		id: Number(r.id),
+		id: String(r.id),
 		file: r.file,
 		item: r.item_id,
 		op: r.op,
@@ -62,8 +56,8 @@ export async function listPending(projectId: string): Promise<PendingRow[]> {
 /** A cheap fingerprint of the pending edits, so cached state is rebuilt when they change. */
 export async function pendingKey(projectId: string): Promise<string> {
 	const [r] = await db()<{ k: string }[]>`
-		select count(*) || ':' || coalesce(max(id), 0) || ':' || count(conflict) as k
-		from pending_edit where project_id = ${projectId}`.catch(missingTable);
+		select count(*) || ':' || coalesce(max(pending_edit_id::text), '') || ':' || count(conflict) as k
+		from pending_edit where project_id = ${projectId} and deleted_at is null`;
 	return r?.k ?? '';
 }
 
@@ -76,32 +70,28 @@ export async function queue(
 ): Promise<number> {
 	const [r] = await db()<{ n: number }[]>`
 		with added as (
-			insert into pending_edit (project_id, user_id, file, item_id, op, base)
+			insert into pending_edit (project_id, account_id, file, item_id, op, base)
 			values (${projectId}, ${userId}, ${file}, ${opItem(op)}, ${db().json(JSON.parse(JSON.stringify(op)))}, ${base})
 			returning 1
 		)
-		select (select count(*) from pending_edit where project_id = ${projectId})::int + 1 as n`;
+		select (select count(*) from pending_edit where project_id = ${projectId} and deleted_at is null)::int + 1 as n`;
 	return r?.n ?? 1;
 }
 
 /** False when a save holds the edit: it may already be on its way to main, so it stays. */
-export async function discard(projectId: string, id: number): Promise<boolean> {
-	const gone = await db()`delete from pending_edit where project_id = ${projectId} and id = ${id}
-		and (claimed_at is null or claimed_at < now() - ${STALE_CLAIM}::interval) returning id`;
+export async function discard(projectId: string, id: string): Promise<boolean> {
+	const gone = await db()`update pending_edit set deleted_at = now()
+		where project_id = ${projectId} and pending_edit_id = ${id} and deleted_at is null
+		and (claimed_at is null or claimed_at < now() - ${STALE_CLAIM}::interval) returning pending_edit_id`;
 	return gone.length > 0;
 }
 
-/** On unless the person turned it off; off when the migration hasn't run, so edits save at once. */
+/** On unless the person turned it off. */
 export async function batchPref(userId: string): Promise<boolean> {
-	try {
-		const [r] = await db()<
-			{ batch_edits: boolean }[]
-		>`select batch_edits from user_pref where user_id = ${userId}`;
-		return r ? r.batch_edits : true;
-	} catch (e) {
-		missingTable(e as { code?: string });
-		return false;
-	}
+	const [r] = await db()<
+		{ batch_edits: boolean }[]
+	>`select batch_edits from account where account_id = ${userId} and deleted_at is null`;
+	return r ? r.batch_edits : true;
 }
 
 /** The text of a blob never changes, so it is kept by oid. */
@@ -121,16 +111,12 @@ async function blobText(
 		return text;
 	};
 	// The database next (a round trip), GitHub last (a second or more).
-	const [row] = await db()<{ text: string }[]>`select text from blob_text where oid = ${oid}`.catch(
-		missingTable
-	);
+	const [row] = await db()<{ text: string }[]>`select text from cache.blob_text where oid = ${oid}`;
 	if (row) return keep(row.text);
 	const got = await fetchBlobs(installationClient(installation), owner, repo, [oid]);
 	const text = got.get(oid) ?? null;
 	if (text === null) return null;
-	await db()`insert into blob_text (oid, text) values (${oid}, ${text}) on conflict do nothing`.catch(
-		missingTable
-	);
+	await db()`insert into cache.blob_text (oid, text) values (${oid}, ${text}) on conflict do nothing`;
 	return keep(text);
 }
 
@@ -163,4 +149,4 @@ export async function overlayBacklog(
 }
 
 /** The last replay for a file: the edits applied, and the text they made. */
-const replayed = new Map<string, { ids: number[]; text: string }>();
+const replayed = new Map<string, { ids: string[]; text: string }>();

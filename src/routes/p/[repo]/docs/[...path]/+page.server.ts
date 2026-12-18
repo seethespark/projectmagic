@@ -13,7 +13,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const project = locals.project!;
 	const s = await projectState({ locals, params });
 	const [row] = await db()<{ config_json: ReturnType<typeof parseConfig>['config'] | null }[]>`
-		select config_json from project where id = ${project.id}`;
+		select config_json from project
+		where project_id = ${project.id} and deleted_at is null`;
 	// A config cached before a key existed lacks it: the defaults fill in.
 	const defaults = parseConfig(null, { name: project.repo, defaultBranch: s.main }).config;
 	const config = row?.config_json ? { ...defaults, ...row.config_json } : defaults;
@@ -23,7 +24,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const branch = s.branches.find((b) => b.name === ref);
 	if (!branch) error(404, `No branch ${ref}`);
 	const [head] = await db()<{ head_oid: string }[]>`
-		select head_oid from ref where project_id = ${project.id} and name = ${ref}`;
+		select head_oid from cache.branch where project_id = ${project.id} and name = ${ref}`;
 	// The branch can go between the cached state and this read.
 	if (!head) error(404, `No branch ${ref}`);
 	const docs = await listDocs(project, config, head.head_oid);

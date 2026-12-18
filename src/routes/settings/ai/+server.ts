@@ -6,7 +6,7 @@ import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ locals, request }) => {
 	const form = await request.formData();
-	await db()`insert into user_pref (user_id, ai_opt_out) values (${locals.user!.id}, ${form.get('optOut') === '1'})
-		on conflict (user_id) do update set ai_opt_out = excluded.ai_opt_out`;
+	await db()`update account set ai_opt_out = ${form.get('optOut') === '1'}
+		where account_id = ${locals.user!.id} and deleted_at is null`;
 	redirect(303, safeBack(form.get('back'), '/'));
 };

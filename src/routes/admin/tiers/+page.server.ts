@@ -1,3 +1,4 @@
+import { parseId } from '#lib/core/ids.ts';
 import { QUOTAS, QUOTA_LABEL } from '#lib/core/plans.ts';
 import {
 	createTier,
@@ -16,6 +17,10 @@ export const load: PageServerLoad = async () => ({
 	quotas: QUOTAS.map((q) => ({ key: q, label: QUOTA_LABEL[q] }))
 });
 
+/** The tier a form names: its formatted id, as the page wrote it. */
+const tierOf = (v: FormDataEntryValue | null) => parseId('tier', v);
+const noTier = () => fail(400, { reason: 'No such tier.' });
+
 const done = (r: { ok: true } | { ok: false; reason: string }) =>
 	r.ok ? { done: 'Saved.' } : fail(400, { reason: r.reason });
 
@@ -24,10 +29,12 @@ export const actions: Actions = {
 		done(await createTier(locals.user!.id, String((await request.formData()).get('name') ?? ''))),
 	update: async ({ locals, request }) => {
 		const f = await request.formData();
+		const tier = tierOf(f.get('tier'));
+		if (!tier) return noTier();
 		return done(
 			await updateTier(
 				locals.user!.id,
-				String(f.get('tier')),
+				tier,
 				String(f.get('name') ?? ''),
 				f.get('enabled') === 'on'
 			)
@@ -35,12 +42,15 @@ export const actions: Actions = {
 	},
 	move: async ({ locals, request }) => {
 		const f = await request.formData();
-		await moveTier(locals.user!.id, String(f.get('tier')), f.get('dir') === 'up' ? 'up' : 'down');
+		const tier = tierOf(f.get('tier'));
+		if (!tier) return noTier();
+		await moveTier(locals.user!.id, tier, f.get('dir') === 'up' ? 'up' : 'down');
 		return { done: 'Moved.' };
 	},
 	quota: async ({ locals, request }) => {
 		const f = await request.formData();
-		const tier = String(f.get('tier'));
+		const tier = tierOf(f.get('tier'));
+		if (!tier) return noTier();
 		for (const q of QUOTAS) {
 			const r = await setTierQuota(locals.user!.id, tier, q, String(f.get(q) ?? ''));
 			if (!r.ok) return fail(400, { reason: `${QUOTA_LABEL[q]}: ${r.reason}` });
@@ -49,7 +59,8 @@ export const actions: Actions = {
 	},
 	price: async ({ locals, request }) => {
 		const f = await request.formData();
-		const tier = String(f.get('tier'));
+		const tier = tierOf(f.get('tier'));
+		if (!tier) return noTier();
 		for (const interval of ['month', 'year'] as const) {
 			const raw = String(f.get(interval) ?? '').trim();
 			if (raw !== '' && !/^\d{1,7}(\.\d{1,2})?$/.test(raw))
@@ -67,14 +78,11 @@ export const actions: Actions = {
 	},
 	flag: async ({ locals, request }) => {
 		const f = await request.formData();
-		const min = String(f.get('min') ?? '');
+		const raw = String(f.get('min') ?? '');
+		const min = raw === '' ? null : parseId('tier', raw);
+		if (raw !== '' && !min) return noTier();
 		return done(
-			await setFlag(
-				locals.user!.id,
-				String(f.get('flag')),
-				f.get('enabled') === 'on',
-				min === '' ? null : min
-			)
+			await setFlag(locals.user!.id, String(f.get('flag')), f.get('enabled') === 'on', min)
 		);
 	}
 };

@@ -133,7 +133,7 @@ export function describeAcceptance(ids: string[], automatic: boolean): string {
 	return `Backlog: accept ${shown}${automatic ? ' (by the accept setting)' : ''}`;
 }
 
-/** An acceptance as `edit_log` records it. */
+/** An acceptance as `edit_attempt` records it. */
 export interface Acceptance {
 	itemId: string;
 	at: string;

@@ -7,6 +7,7 @@ export interface ProjectRow extends Project {
 	repo: string;
 	/** `name` from .projectmagic.yml, else the repository's. */
 	name: string;
+	/** GitHub's number for the installation, for its API and links. */
 	installationId: number;
 	/** Beyond the tenant's plan: listed on its Installations page, not shown or synced. */
 	overLimit: boolean;
@@ -50,15 +51,20 @@ const toProject = (r: Row): ProjectRow => ({
 	edits: r.edit_state ? { state: r.edit_state, detail: r.edit_detail, pr: r.edit_pr } : null
 });
 
-const COLUMNS = `id, tenant_id, owner, repo, installation_id, hidden, last_sync_at, last_error, config_json->>'name' as name, edit_state, edit_detail, edit_pr, over_limit`;
+const COLUMNS = `p.project_id as id, p.tenant_id, p.owner, p.repo, i.github_installation_id as installation_id, p.hidden, p.last_sync_at, p.last_error, p.config_json->>'name' as name, p.edit_state, p.edit_detail, p.edit_pr, p.over_limit`;
 
-// `(to_jsonb(p)->>'uninstalled_at') is null`: still in the GitHub App.
+/** The project joined to its installation, as `COLUMNS` reads it. */
+const FROM = `project p join installation i on i.installation_id = p.installation_id and i.deleted_at is null`;
+
+// `p.uninstalled_at is null`: still in the GitHub App.
 /** A tenant's projects. Every lookup takes the tenant: nothing here reads across tenants. */
 export async function allProjects(tenantId: string): Promise<ProjectRow[]> {
 	const rows = await db()<Row[]>`
 		select ${db().unsafe(COLUMNS)}
-		from project p where tenant_id = ${tenantId} and (to_jsonb(p)->>'uninstalled_at') is null and not over_limit
-		order by lower(repo), lower(owner)`;
+		from ${db().unsafe(FROM)}
+		where p.tenant_id = ${tenantId} and p.deleted_at is null and p.uninstalled_at is null
+		and not p.over_limit
+		order by lower(p.repo), lower(p.owner)`;
 	const projects = rows.map(toProject);
 	for (const p of projects) p.param = repoParam(p, projects);
 	return projects;
@@ -68,8 +74,9 @@ export async function allProjects(tenantId: string): Promise<ProjectRow[]> {
  * ambiguous, so it isn't for links. */
 export async function projectById(id: string): Promise<ProjectRow | null> {
 	const [r] = await db()<Row[]>`
-		select ${db().unsafe(COLUMNS)} from project p
-		where id = ${id} and (to_jsonb(p)->>'uninstalled_at') is null and not over_limit`;
+		select ${db().unsafe(COLUMNS)} from ${db().unsafe(FROM)}
+		where p.project_id = ${id} and p.deleted_at is null and p.uninstalled_at is null
+		and not p.over_limit`;
 	return r ? toProject(r) : null;
 }
 
@@ -100,7 +107,8 @@ export async function tenantsWithRepo(tenantIds: string[], param: string): Promi
 /** For the webhook, which knows only GitHub's repository id: not scoped to a tenant. */
 export async function projectByGitHubId(githubRepoId: number): Promise<ProjectRow | null> {
 	const [r] = await db()<Row[]>`
-		select ${db().unsafe(COLUMNS)} from project where github_repo_id = ${githubRepoId}`;
+		select ${db().unsafe(COLUMNS)} from ${db().unsafe(FROM)}
+		where p.github_repo_id = ${githubRepoId} and p.deleted_at is null`;
 	return r ? toProject(r) : null;
 }
 
@@ -112,9 +120,9 @@ export const projectsFor = (locals: { tenant: { id: string } | null }): Promise<
  * tenant, because the cron serves them all. */
 export async function activeProjects(): Promise<ProjectRow[]> {
 	const rows = await db()<Row[]>`
-		select ${db().unsafe(COLUMNS)} from project p
-		where (to_jsonb(p)->>'uninstalled_at') is null and not over_limit
-			and tenant_id in (select id from tenant where status = 'active')
-		order by last_sync_at asc nulls first`;
+		select ${db().unsafe(COLUMNS)} from ${db().unsafe(FROM)}
+		where p.deleted_at is null and p.uninstalled_at is null and not p.over_limit
+			and p.tenant_id in (select tenant_id from tenant where status = 'active' and deleted_at is null)
+		order by p.last_sync_at asc nulls first`;
 	return rows.map(toProject);
 }

@@ -1,20 +1,12 @@
 // The App's approval (PM71) through the whole edit path, against a real Postgres and a stand-in for
 // GitHub with a protected main. Skipped unless TEST_DATABASE_URL is set (see ops.db.test.ts).
-import { readdirSync, readFileSync } from 'node:fs';
-import postgres from 'postgres';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaults } from '#lib/core/config.ts';
 import { APPROVAL_BODY } from './approve.ts';
+import { freshSchema, testSql } from './test-database.ts';
 
 const url = process.env.TEST_DATABASE_URL;
-const sql = url
-	? postgres(url, {
-			prepare: false,
-			max: 2,
-			onnotice: () => {},
-			connection: { search_path: 'approve_test' }
-		})
-	: null;
+const sql = testSql('approve_db');
 
 const BACKLOG =
 	'# Backlog\n\n## Now\n\n### AA1 Tidy\n**Status:** todo\n\n### AA2 More\n**Status:** todo\n';
@@ -127,32 +119,30 @@ let id = '';
 let user = '';
 let other = '';
 
-async function setUp(upTo = '999') {
+async function setUp() {
 	vi.resetModules();
 	hub.s = fresh();
-	await sql!.unsafe('drop schema if exists approve_test cascade; create schema approve_test');
-	for (const f of readdirSync('migrations').sort())
-		if (f <= upTo) await sql!.unsafe(readFileSync(`migrations/${f}`, 'utf8'));
-	const people = await sql!`insert into app_user (github_id, github_login, refresh_token_enc)
-		values (1, 'sam-lee', 'x'), (2, 'ana', 'x') returning id`;
+	await freshSchema('approve_db', sql!);
+	const people =
+		await sql!`insert into account (github_id, github_login, refresh_token_enc, batch_edits)
+		values (1, 'sam-lee', 'x', false), (2, 'ana', 'x', false) returning account_id as id`;
 	[user, other] = people.map((p) => String(p.id));
 	const [t] =
-		await sql!`insert into tenant (slug, name, status) values ('acme', 'Acme', 'active') returning id`;
-	await sql!`insert into tenant_member (tenant_id, user_id, role, source)
+		await sql!`insert into tenant (slug, name, status) values ('acme', 'Acme', 'active') returning tenant_id as id`;
+	await sql!`insert into tenant_membership (tenant_id, account_id, role, source)
 		values (${t.id}, ${user}, 'admin', 'signup'), (${t.id}, ${other}, 'member', 'signup')`;
-	await sql!`insert into installation (id, tenant_id, account_login) values (99, ${t.id}, 'acme')`;
+	const [ins] =
+		await sql!`insert into installation (github_installation_id, tenant_id, github_account_login) values (99, ${t.id}, 'acme') returning installation_id`;
 	const cfg = sql!.json(
 		JSON.parse(JSON.stringify(defaults({ name: 'web', defaultBranch: 'main' })))
 	);
 	const [p] =
 		await sql!`insert into project (github_repo_id, owner, repo, installation_id, tenant_id, config_json)
-		values (10, 'acme', 'web', 99, ${t.id}, ${cfg}) returning id`;
+		values (10, 'acme', 'web', ${ins.installation_id}, ${t.id}, ${cfg}) returning project_id as id`;
 	id = String(p.id);
-	await sql!`insert into ref (project_id, name, head_oid, committed_at, ahead, behind, active, pr_json)
+	await sql!`insert into cache.branch (project_id, name, head_oid, committed_at, ahead, behind, active, pr_json)
 		values (${id}, 'main', 'm', now(), 0, 0, true, '{}')`;
-	await sql!`insert into ref_file (project_id, ref_name, path, oid) values (${id}, 'main', 'backlog.md', 'b')`;
-	// Edits one at a time, not held for a batch.
-	await sql!`insert into user_pref (user_id, batch_edits) values (${user}, false), (${other}, false)`;
+	await sql!`insert into cache.branch_file (project_id, branch_name, path, oid) values (${id}, 'main', 'backlog.md', 'b')`;
 }
 
 const project = async () => (await (await import('./projects.ts')).projectById(id))!;
@@ -220,17 +210,17 @@ describe.skipIf(!url)('edits where main needs a review (PM71)', () => {
 		await edit('AA1');
 		await turn(true);
 		gh().commits!.push('auto1');
-		await sql!`insert into edit_log (project_id, user_id, item_id, op, commit_oid, pr_number)
+		await sql!`insert into edit_attempt (project_id, account_id, item_id, op, commit_oid, pr_number)
 			values (${id}, null, 'AA2', 'accept', 'auto1', 7)`;
 		expect(await edit('AA2')).toMatchObject({ kind: 'pending' });
 		expect(gh().did).toEqual([]);
 	});
 
 	it('won’t approve while it holds an edit by someone who has since lost access', async () => {
-		await sql!`insert into membership (user_id, project_id, role) values (${other}, ${id}, 'editor')`;
+		await sql!`insert into project_membership (account_id, project_id, role) values (${other}, ${id}, 'editor')`;
 		await edit('AA1', other);
 		await turn(true);
-		await sql!`delete from membership`;
+		await sql!`update project_membership set deleted_at = now()`;
 		const { mergeEdits } = await edits();
 		expect(await mergeEdits(as(user), await project())).toMatchObject({
 			ok: false,
@@ -238,9 +228,9 @@ describe.skipIf(!url)('edits where main needs a review (PM71)', () => {
 		});
 		expect(await edit('AA2')).toMatchObject({ kind: 'pending' });
 		// The same commit, carried over from a pull request closed without merging.
-		await sql!`update edit_log set pr_number = 6`;
+		await sql!`update edit_attempt set pr_number = 6`;
 		expect(await mergeEdits(as(user), await project())).toMatchObject({ ok: false });
-		await sql!`delete from app_user where id = ${other}`;
+		await sql!`update account set deleted_at = now() where account_id = ${other}`;
 		expect(await mergeEdits(as(user), await project())).toMatchObject({ ok: false });
 		expect(gh().did).toEqual([]);
 	});
@@ -251,7 +241,7 @@ describe.skipIf(!url)('edits where main needs a review (PM71)', () => {
 			kind: 'pending',
 			reason: expect.stringMatching(/can no longer edit/)
 		});
-		await sql!`insert into membership (user_id, project_id, role) values (${other}, ${id}, 'editor')`;
+		await sql!`insert into project_membership (account_id, project_id, role) values (${other}, ${id}, 'editor')`;
 		expect(await edit('AA2', other)).toMatchObject({ kind: 'merged' });
 	});
 
@@ -264,7 +254,7 @@ describe.skipIf(!url)('edits where main needs a review (PM71)', () => {
 		await turn(true);
 		expect(await approveSetting(id)).toMatchObject({ on: true, by: 'sam-lee' });
 		const [t] =
-			await sql!`insert into tenant (slug, name, status) values ('new', 'New', 'active') returning id`;
+			await sql!`insert into tenant (slug, name, status) values ('new', 'New', 'active') returning tenant_id as id`;
 		const [was] = await sql!`select tenant_id from project`;
 		await sql!`update project set tenant_id = ${t.id}`;
 		expect((await approveSetting(id)).on).toBe(false);
@@ -273,7 +263,7 @@ describe.skipIf(!url)('edits where main needs a review (PM71)', () => {
 		expect(await turn(false)).toEqual({ ok: true });
 		expect((await approveSetting(id)).on).toBe(false);
 		const log =
-			await sql!`select data_json from audit_log where action = 'edits.approve' order by id`;
+			await sql!`select data_json from audit_entry where action = 'edits.approve' order by created_at`;
 		expect(log.map((l) => l.data_json.on)).toEqual([true, false]);
 	});
 
@@ -296,16 +286,5 @@ describe.skipIf(!url)('edits where main needs a review (PM71)', () => {
 		expect(gh().approvals[0].state).toBe('DISMISSED');
 		const [r] = await sql!`select approving_pr from project`;
 		expect(r.approving_pr).toBeNull();
-	});
-
-	it('before migration 018, edits and syncs work as they did', async () => {
-		await setUp('017_z');
-		const { approveSetting } = await import('./approve-edits.ts');
-		expect(await approveSetting(id)).toMatchObject({ on: false, available: false });
-		expect(await turn(true)).toMatchObject({ ok: false });
-		expect(await edit('AA1')).toMatchObject({ kind: 'pending' });
-		gh().prState = 'closed';
-		await settle();
-		expect((await project()).edits).toBeNull();
 	});
 });

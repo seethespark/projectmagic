@@ -2,6 +2,7 @@
 // §9.3). Tiers are data, never named in code. Changing a tier's limits applies to its tenants at once;
 // going down takes nothing away (§7.2): only adding more is refused, and projects over the limit stop
 // syncing. Every change is written to the audit log with the before and after.
+import { formatId } from '#lib/core/ids.ts';
 import { QUOTAS, type Quota } from '#lib/core/plans.ts';
 import { db } from './db.ts';
 import { forgetAiCache } from './plans.ts';
@@ -17,7 +18,7 @@ const audit = (
 	data: unknown,
 	tenantId: string | null = null
 ) =>
-	tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+	tx`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 		values (${tenantId}, ${actor}, ${action}, ${target}, ${tx.json(data as never)})`;
 
 export type Done = { ok: true } | { ok: false; reason: string };
@@ -26,7 +27,11 @@ export type Done = { ok: true } | { ok: false; reason: string };
 export async function reapplyAll(): Promise<void> {
 	forgetAiCache();
 	const data = await loadPlanData(db());
-	for (const t of await db()<{ id: string }[]>`select id from tenant where status <> 'deleted'`)
+	for (const t of await db()<
+		{
+			id: string;
+		}[]
+	>`select tenant_id as id from tenant where status <> 'deleted' and deleted_at is null`)
 		await applyProjectLimit(db(), String(t.id), data);
 }
 
@@ -51,7 +56,7 @@ export interface TiersView {
 export async function tiersView(): Promise<TiersView> {
 	const data: PlanData = await loadPlanData(db());
 	const counts = await db()<{ tier_id: string; n: number }[]>`
-		select coalesce(tier_override_id, tier_id) as tier_id, count(*)::int as n from tenant where status <> 'deleted' group by 1`;
+		select coalesce(tier_override_id, tier_id) as tier_id, count(*)::int as n from tenant where status <> 'deleted' and deleted_at is null group by 1`;
 	const prices = await db()<
 		{
 			tier_id: string;
@@ -61,19 +66,20 @@ export async function tiersView(): Promise<TiersView> {
 			active: boolean;
 		}[]
 	>`
-		select tier_id, interval, amount_minor, currency, active from billing_price where provider = 'stub' order by interval`;
+		select tier_id, interval, amount_minor, currency, active from billing_price
+		where provider = 'stub' and deleted_at is null order by interval`;
 	return {
-		defaultTierId: data.defaultTierId,
+		defaultTierId: data.defaultTierId ? formatId('tier', data.defaultTierId) : null,
 		flags: [...data.flags].map(([key, f]) => ({
 			key,
 			label: f.label,
 			enabled: f.enabled,
-			minTierId: f.minTierId
+			minTierId: f.minTierId ? formatId('tier', f.minTierId) : null
 		})),
 		tiers: data.tiers.map((t) => {
 			const rows = data.tierQuotas.get(t.id);
 			return {
-				id: t.id,
+				id: formatId('tier', t.id),
 				name: t.name,
 				position: t.position,
 				enabled: t.enabled,
@@ -101,7 +107,9 @@ export async function createTier(actor: string, name: string): Promise<Done> {
 		return { ok: false, reason: 'Give the tier a name of up to 40 characters.' };
 	await db().begin(async (tx) => {
 		const [t] = await tx<{ id: string }[]>`
-			insert into tier (name, position) values (${n}, coalesce((select max(position) from tier), 0) + 1) returning id`;
+			insert into tier (name, position)
+			values (${n}, coalesce((select max(position) from tier where deleted_at is null), 0) + 1)
+			returning tier_id as id`;
 		await audit(tx as never, actor, 'tier.created', `tier:${t.id}`, { name: n });
 	});
 	return { ok: true };
@@ -127,8 +135,8 @@ export async function updateTier(
 	await db().begin(async (tx) => {
 		const [before] = await tx<
 			{ name: string; enabled: boolean }[]
-		>`select name, enabled from tier where id = ${id}`;
-		await tx`update tier set name = ${n}, enabled = ${enabled} where id = ${id}`;
+		>`select name, enabled from tier where tier_id = ${id} and deleted_at is null`;
+		await tx`update tier set name = ${n}, enabled = ${enabled} where tier_id = ${id} and deleted_at is null`;
 		await audit(tx as never, actor, 'tier.updated', `tier:${id}`, {
 			before,
 			after: { name: n, enabled }
@@ -142,12 +150,12 @@ export async function moveTier(actor: string, id: string, dir: 'up' | 'down'): P
 	await db().begin(async (tx) => {
 		const all = await tx<
 			{ id: string; position: number }[]
-		>`select id, position from tier order by position for update`;
+		>`select tier_id as id, position from tier where deleted_at is null order by position for update`;
 		const i = all.findIndex((t) => String(t.id) === id);
 		const j = dir === 'up' ? i - 1 : i + 1;
 		if (i < 0 || j < 0 || j >= all.length) return;
-		await tx`update tier set position = ${all[j].position} where id = ${all[i].id}`;
-		await tx`update tier set position = ${all[i].position} where id = ${all[j].id}`;
+		await tx`update tier set position = ${all[j].position} where tier_id = ${all[i].id}`;
+		await tx`update tier set position = ${all[i].position} where tier_id = ${all[j].id}`;
 		await audit(tx as never, actor, 'tier.moved', `tier:${id}`, { dir });
 	});
 	await reapplyAll();
@@ -168,12 +176,13 @@ export async function setTierQuota(
 	await db().begin(async (tx) => {
 		const [before] = await tx<
 			{ value: string | null }[]
-		>`select value from tier_quota where tier_id = ${tierId} and quota = ${quota}`;
+		>`select value from tier_quota where tier_id = ${tierId} and quota = ${quota} and deleted_at is null`;
 		if (v === 'inherit' || v === '')
-			await tx`delete from tier_quota where tier_id = ${tierId} and quota = ${quota}`;
+			await tx`update tier_quota set deleted_at = now()
+				where tier_id = ${tierId} and quota = ${quota} and deleted_at is null`;
 		else
 			await tx`insert into tier_quota (tier_id, quota, value) values (${tierId}, ${quota}, ${v === 'unlimited' ? null : Number(v)})
-				on conflict (tier_id, quota) do update set value = excluded.value`;
+				on conflict (tier_id, quota) where deleted_at is null do update set value = excluded.value`;
 		await audit(tx as never, actor, 'tier.quota', `tier:${tierId}`, {
 			quota,
 			before: before ? before.value : 'inherit',
@@ -191,8 +200,10 @@ export async function setFlag(
 	minTierId: string | null
 ): Promise<Done> {
 	await db().begin(async (tx) => {
-		const [before] = await tx`select enabled, min_tier_id from flag where key = ${key}`;
-		await tx`update flag set enabled = ${enabled}, min_tier_id = ${minTierId} where key = ${key}`;
+		const [before] =
+			await tx`select enabled, min_tier_id from feature_flag where key = ${key} and deleted_at is null`;
+		await tx`update feature_flag set enabled = ${enabled}, min_tier_id = ${minTierId}
+			where key = ${key} and deleted_at is null`;
 		await audit(tx as never, actor, 'flag.updated', `flag:${key}`, {
 			before,
 			after: { enabled, minTierId }
@@ -213,13 +224,14 @@ export async function setPrice(
 	const a = amount.trim();
 	await db().begin(async (tx) => {
 		if (a === '') {
-			await tx`update billing_price set active = false where tier_id = ${tierId} and interval = ${interval} and provider = 'stub'`;
+			await tx`update billing_price set active = false
+				where tier_id = ${tierId} and interval = ${interval} and provider = 'stub' and deleted_at is null`;
 			await audit(tx as never, actor, 'price.off', `tier:${tierId}`, { interval });
 			return;
 		}
 		await tx`insert into billing_price (tier_id, interval, provider, amount_minor, currency, active)
 			values (${tierId}, ${interval}, 'stub', ${a}, ${currency}, true)
-			on conflict (tier_id, interval, provider) do update set amount_minor = excluded.amount_minor, currency = excluded.currency, active = true`;
+			on conflict (tier_id, interval, provider) where deleted_at is null do update set amount_minor = excluded.amount_minor, currency = excluded.currency, active = true`;
 		await audit(tx as never, actor, 'price.set', `tier:${tierId}`, {
 			interval,
 			amountMinor: Number(a),
@@ -230,14 +242,16 @@ export async function setPrice(
 }
 
 export async function setDefaultTier(actor: string, tierId: string): Promise<Done> {
-	const [t] = await db()<{ enabled: boolean }[]>`select enabled from tier where id = ${tierId}`;
+	const [t] = await db()<
+		{ enabled: boolean }[]
+	>`select enabled from tier where tier_id = ${tierId} and deleted_at is null`;
 	if (!t?.enabled) return { ok: false, reason: 'Choose an enabled tier.' };
 	await db().begin(async (tx) => {
 		const [before] = await tx<
 			{ value_json: unknown }[]
 		>`select value_json from platform_setting where key = 'default_tier'`;
-		await tx`insert into platform_setting (key, value_json, updated_by) values ('default_tier', ${tx.json(tierId)}, ${actor})
-			on conflict (key) do update set value_json = excluded.value_json, updated_by = excluded.updated_by, updated_at = now()`;
+		await tx`insert into platform_setting (key, value_json, updated_by_account_id) values ('default_tier', ${tx.json(tierId)}, ${actor})
+			on conflict (key) do update set value_json = excluded.value_json, updated_by_account_id = excluded.updated_by_account_id`;
 		await audit(tx as never, actor, 'platform.default_tier', 'platform_setting:default_tier', {
 			before: before?.value_json ?? null,
 			after: tierId
@@ -257,8 +271,8 @@ export async function setTierOverride(
 	await db().begin(async (tx) => {
 		const [before] = await tx<
 			{ tier_override_id: string | null }[]
-		>`select tier_override_id from tenant where id = ${tenantId}`;
-		await tx`update tenant set tier_override_id = ${tierId} where id = ${tenantId}`;
+		>`select tier_override_id from tenant where tenant_id = ${tenantId} and deleted_at is null`;
+		await tx`update tenant set tier_override_id = ${tierId} where tenant_id = ${tenantId} and deleted_at is null`;
 		await audit(
 			tx as never,
 			actor,
@@ -292,10 +306,11 @@ export async function setQuotaOverride(
 	if (expiresAt && Number.isNaN(expiresAt.getTime()))
 		return { ok: false, reason: 'That expiry is not a date.' };
 	await db().begin(async (tx) => {
-		const [before] =
-			await tx`select value, expires_at from tenant_quota_override where tenant_id = ${tenantId} and quota = ${quota}`;
+		const [before] = await tx`select value, expires_at from tenant_quota_override
+				where tenant_id = ${tenantId} and quota = ${quota} and deleted_at is null`;
 		if (remove) {
-			await tx`delete from tenant_quota_override where tenant_id = ${tenantId} and quota = ${quota}`;
+			await tx`update tenant_quota_override set deleted_at = now()
+				where tenant_id = ${tenantId} and quota = ${quota} and deleted_at is null`;
 			await audit(
 				tx as never,
 				actor,
@@ -306,10 +321,10 @@ export async function setQuotaOverride(
 			);
 			return;
 		}
-		await tx`insert into tenant_quota_override (tenant_id, quota, value, reason, expires_at, set_by)
+		await tx`insert into tenant_quota_override (tenant_id, quota, value, reason, expires_at, set_by_account_id)
 			values (${tenantId}, ${quota}, ${v === 'unlimited' ? null : Number(v)}, ${reason.trim()}, ${expiresAt}, ${actor})
-			on conflict (tenant_id, quota) do update set value = excluded.value, reason = excluded.reason,
-				expires_at = excluded.expires_at, set_by = excluded.set_by, set_at = now()`;
+			on conflict (tenant_id, quota) where deleted_at is null do update set value = excluded.value, reason = excluded.reason,
+				expires_at = excluded.expires_at, set_by_account_id = excluded.set_by_account_id, set_at = now()`;
 		await audit(
 			tx as never,
 			actor,
@@ -336,14 +351,20 @@ export async function setFlagOverride(
 	if (expiresAt && Number.isNaN(expiresAt.getTime()))
 		return { ok: false, reason: 'That expiry is not a date.' };
 	if (state !== 'remove' && !reason.trim()) return { ok: false, reason: 'Give a reason.' };
+	const [def] = await db()<
+		{ id: string }[]
+	>`select feature_flag_id as id from feature_flag where key = ${flag} and deleted_at is null`;
+	if (!def) return { ok: false, reason: 'Unknown flag.' };
 	await db().begin(async (tx) => {
 		if (state === 'remove')
-			await tx`delete from tenant_flag_override where tenant_id = ${tenantId} and flag = ${flag}`;
+			await tx`update tenant_flag_override set deleted_at = now()
+				where tenant_id = ${tenantId} and feature_flag_id = ${def.id} and deleted_at is null`;
 		else
-			await tx`insert into tenant_flag_override (tenant_id, flag, on_, reason, expires_at, set_by)
-				values (${tenantId}, ${flag}, ${state === 'on'}, ${reason.trim()}, ${expiresAt}, ${actor})
-				on conflict (tenant_id, flag) do update set on_ = excluded.on_, reason = excluded.reason,
-					expires_at = excluded.expires_at, set_by = excluded.set_by, set_at = now()`;
+			await tx`insert into tenant_flag_override (tenant_id, feature_flag_id, enabled, reason, expires_at, set_by_account_id)
+				values (${tenantId}, ${def.id}, ${state === 'on'}, ${reason.trim()}, ${expiresAt}, ${actor})
+				on conflict (tenant_id, feature_flag_id) where deleted_at is null do update set enabled = excluded.enabled,
+					reason = excluded.reason, expires_at = excluded.expires_at,
+					set_by_account_id = excluded.set_by_account_id, set_at = now()`;
 		await audit(
 			tx as never,
 			actor,
@@ -366,12 +387,15 @@ export interface TenantOverrides {
 
 export async function tenantOverrides(tenantId: string): Promise<TenantOverrides> {
 	const [t] = await db()<{ tier_id: string | null; tier_override_id: string | null }[]>`
-		select tier_id, tier_override_id from tenant where id = ${tenantId}`;
+		select tier_id, tier_override_id from tenant where tenant_id = ${tenantId} and deleted_at is null`;
 	const [q, f] = await Promise.all([
 		db()<{ quota: string; value: string | null; reason: string; expires_at: Date | null }[]>`
-			select quota, value, reason, expires_at from tenant_quota_override where tenant_id = ${tenantId} order by quota`,
+			select quota, value, reason, expires_at from tenant_quota_override
+			where tenant_id = ${tenantId} and deleted_at is null order by quota`,
 		db()<{ flag: string; on_: boolean; reason: string; expires_at: Date | null }[]>`
-			select flag, on_, reason, expires_at from tenant_flag_override where tenant_id = ${tenantId} order by flag`
+			select f.key as flag, o.enabled as on_, o.reason, o.expires_at from tenant_flag_override o
+			join feature_flag f on f.feature_flag_id = o.feature_flag_id and f.deleted_at is null
+			where o.tenant_id = ${tenantId} and o.deleted_at is null order by f.key`
 	]);
 	return {
 		tierId: t?.tier_id ? String(t.tier_id) : null,

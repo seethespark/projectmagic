@@ -12,13 +12,16 @@ import { syncInstallations, syncProject, type SyncSummary } from './sync.ts';
 import type { GitHubClient } from './github-client.ts';
 import { settleEdits } from './approve-edits.ts';
 import { errorText, isRateLimited, STUCK_MS } from '#lib/core/ops.ts';
-import { failed, missingSchema, startJob, track } from './ops.ts';
+import { failed, startJob, track } from './ops.ts';
 
 interface Row {
 	id: string;
 	owner: string;
 	repo: string;
+	/** GitHub's number for the installation (a bigint, so a string). */
 	installation_id: string;
+	/** Our key for the installation. */
+	installation_key: string;
 	config_json: Config | null;
 }
 
@@ -29,7 +32,7 @@ async function claim(projectId: string): Promise<boolean> {
 			sync_started_at = case when sync_started_at is null or sync_started_at < now() - ${`${STUCK_MS} milliseconds`}::interval
 				then now() else sync_started_at end,
 			sync_again = sync_started_at is not null and sync_started_at >= now() - ${`${STUCK_MS} milliseconds`}::interval
-		where id = ${projectId}
+		where project_id = ${projectId} and deleted_at is null
 		returning not sync_again as run`;
 	return r?.run ?? false;
 }
@@ -40,7 +43,7 @@ async function release(projectId: string): Promise<boolean> {
 		update project set
 			sync_started_at = case when sync_again then now() else null end,
 			sync_again = false
-		where id = ${projectId}
+		where project_id = ${projectId}
 		returning sync_started_at is not null as again`;
 	return r?.again ?? false;
 }
@@ -63,14 +66,16 @@ function counted(gh: GitHubClient): { gh: GitHubClient; calls: () => number } {
 
 async function runOnce(projectId: string, trigger: Trigger): Promise<SyncSummary | null> {
 	const [p] = await db()<(Row & { last_sync_at: Date | null; last_webhook_at: Date | null })[]>`
-		select id, owner, repo, installation_id, config_json, last_sync_at, last_webhook_at
-		from project where id = ${projectId}`;
+		select p.project_id as id, p.owner, p.repo, i.github_installation_id as installation_id,
+			p.installation_id as installation_key, p.config_json, p.last_sync_at, p.last_webhook_at
+		from project p join installation i on i.installation_id = p.installation_id and i.deleted_at is null
+		where p.project_id = ${projectId} and p.deleted_at is null`;
 	if (!p) return null;
 	const main = p.config_json?.main ?? 'main';
 	const head = async () =>
 		(
 			await db()<{ head_oid: string }[]>`
-				select head_oid from ref where project_id = ${projectId} and name = ${main}`
+				select head_oid from cache.branch where project_id = ${projectId} and name = ${main}`
 		)[0]?.head_oid ?? null;
 	// A sync whose function died while it ran is marked, rather than left looking as if it runs.
 	await db()`update job_run set outcome = 'stuck', ended_at = now(), error = 'never finished'
@@ -96,21 +101,18 @@ async function runOnce(projectId: string, trigger: Trigger): Promise<SyncSummary
 			!!after &&
 			before !== after &&
 			(!p.last_webhook_at || (!!p.last_sync_at && p.last_webhook_at < p.last_sync_at));
-		await db()`update project set failing_since = null, fail_count = 0 where id = ${projectId}`.catch(
-			(e) => {
-				if (!missingSchema(e)) throw e;
-			}
-		);
+		await db()`update project set failing_since = null, fail_count = 0
+			where project_id = ${projectId}`;
 		// The App got a token for the installation, so a refusal recorded earlier is over (PM53).
 		await db()`update installation set token_error = null, token_error_at = null
-			where id = ${p.installation_id} and token_error is not null`.catch(() => {});
+			where installation_id = ${p.installation_key} and token_error is not null`.catch(() => {});
 		await job.end('ok', undefined, { ...summary, calls: c.calls(), missedWebhook });
 		return summary;
 	} catch (e) {
 		const message = errorText(e);
-		await db()`update project set last_error = ${message} where id = ${projectId}`;
+		await db()`update project set last_error = ${message} where project_id = ${projectId}`;
 		await db()`update project set failing_since = coalesce(failing_since, now()), fail_count = fail_count + 1
-			where id = ${projectId}`.catch(() => {});
+			where project_id = ${projectId}`.catch(() => {});
 		await job.end(isRateLimited(message) ? 'rate limited' : 'failed', e, { calls: c.calls() });
 		return null;
 	}
@@ -144,7 +146,8 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 async function idle(projectId: string, until: number): Promise<void> {
 	while (Date.now() < until) {
 		const [r] = await db()<{ running: boolean }[]>`
-			select sync_started_at is not null as running from project where id = ${projectId}`;
+			select sync_started_at is not null as running from project
+			where project_id = ${projectId}`;
 		if (!r?.running) return;
 		await sleep(250);
 	}
@@ -164,7 +167,7 @@ export function syncUntil(
 			idle: () => idle(projectId, until),
 			done: async () => {
 				const [r] = await db()<{ head_oid: string }[]>`
-					select head_oid from ref where project_id = ${projectId} and name = ${ref}`;
+					select head_oid from cache.branch where project_id = ${projectId} and name = ${ref}`;
 				return r?.head_oid === oid;
 			},
 			sleep,
@@ -189,11 +192,15 @@ export async function syncProjectList(): Promise<number> {
 	);
 }
 
-/** After a claim: list the installation's repositories as projects, then sync each. */
+/** After a claim: list the installation's repositories as projects, then sync each. The argument is
+ * GitHub's number for the installation. */
 export async function syncAfterClaim(installationId: string): Promise<void> {
 	await syncProjectList();
 	const projects = await db()<{ id: string }[]>`
-		select id from project where installation_id = ${installationId} and uninstalled_at is null`;
+		select p.project_id as id from project p
+		join installation i on i.installation_id = p.installation_id and i.deleted_at is null
+		where i.github_installation_id = ${installationId} and p.uninstalled_at is null
+		and p.deleted_at is null`;
 	for (const p of projects) syncInBackground(String(p.id), 'claim');
 }
 
@@ -212,11 +219,12 @@ export async function syncAll(
 	// A suspended installation can't be read: its projects would fail every day (PM51 shows it).
 	for (const p of await db()<
 		{ id: string; owner: string; repo: string }[]
-	>`select p.id, p.owner, p.repo from project p join tenant t on t.id = p.tenant_id
-		left join installation i on i.id = p.installation_id
-		where (to_jsonb(p)->>'uninstalled_at') is null and not p.over_limit and t.status = 'active'
-		and i.suspended_at is null
-		order by p.last_sync_at asc nulls first, p.id`) {
+	>`select p.project_id as id, p.owner, p.repo from project p
+		join tenant t on t.tenant_id = p.tenant_id and t.deleted_at is null
+		join installation i on i.installation_id = p.installation_id and i.deleted_at is null
+		where p.deleted_at is null and p.uninstalled_at is null and not p.over_limit
+		and t.status = 'active' and i.suspended_at is null
+		order by p.last_sync_at asc nulls first, p.project_id`) {
 		if (Date.now() >= until) {
 			out[`${p.owner}/${p.repo}`] = 'deferred';
 			deferred.push(String(p.id));
@@ -233,18 +241,15 @@ export async function syncAll(
 export async function revalidate(projectIds: string[]): Promise<void> {
 	if (!projectIds.length) return;
 	const stale = await db()<{ id: string }[]>`
-		select id from project where id in ${db()(projectIds)}
-		and sync_started_at is null
+		select project_id as id from project where project_id in ${db()(projectIds)}
+		and deleted_at is null and sync_started_at is null
 		and (last_sync_at is null or last_sync_at < now() - interval '10 minutes')
 		and (last_error is not null or last_webhook_at is null or last_webhook_at < now() - interval '1 day')`;
 	if (!stale.length) return;
 	const tried = await db()<{ project_id: string }[]>`
 		select distinct project_id from job_run where kind = 'sync'
 		and project_id in ${db()(stale.map((p) => p.id))}
-		and started_at > now() - interval '10 minutes'`.catch((e) => {
-		if (!missingSchema(e)) throw e;
-		return [];
-	});
+		and started_at > now() - interval '10 minutes'`;
 	const recent = new Set(tried.map((r) => String(r.project_id)));
 	for (const p of stale) if (!recent.has(String(p.id))) syncInBackground(String(p.id), 'page');
 }

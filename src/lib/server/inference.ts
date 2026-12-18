@@ -1,7 +1,7 @@
 // Inferred status (PM3): propose a status for each item with no meta line, within a daily token
 // limit, and cache the proposal against the item's text. A project can opt out with
 // `inference: false` in .projectmagic.yml, which stands in for a tenant's opt-out until PM20; a
-// person can hide the proposals from their own views (user_pref).
+// person can hide the proposals from their own views (account.ai_opt_out).
 import {
 	INFERENCE_API_KEY,
 	INFERENCE_BASE_URL,
@@ -94,16 +94,16 @@ export async function inferProject(projectId: string): Promise<number> {
 	const model = configured();
 	if (!model) return 0;
 	const s = await loadProjectState(projectId);
-	const [row] = await db()<{ config_json: { inference?: boolean } | null }[]>`
-		select config_json from project where id = ${projectId}`;
-	if (row?.config_json?.inference === false) return 0;
-	const [{ tenant_id: tenantId }] = await db()<{ tenant_id: string }[]>`
-		select tenant_id from project where id = ${projectId}`;
-	if (!(await aiAllowed(String(tenantId)))) return 0;
+	const [row] = await db()<
+		{ config_json: { inference?: boolean } | null; tenant_id: string }[]
+	>`select config_json, tenant_id from project where project_id = ${projectId} and deleted_at is null`;
+	if (!row || row.config_json?.inference === false) return 0;
+	const tenantId = row.tenant_id;
+	if (!(await aiAllowed(tenantId))) return 0;
 	const cached = new Map(
 		(
 			await db()<{ item_id: string; source: string }[]>`
-				select item_id, source from item_inference where project_id = ${projectId}`
+				select item_id, source from cache.item_inference where project_id = ${projectId}`
 		).map((r) => [r.item_id, r.source])
 	);
 	const candidates = s.items
@@ -120,23 +120,23 @@ export async function inferProject(projectId: string): Promise<number> {
 		capped: false,
 		error: undefined
 	};
-	const job = await startJob('inference', { projectId, tenantId: String(tenantId) });
+	const job = await startJob('inference', { projectId, tenantId });
 	const saved = await inferItems(
 		candidates,
 		{
 			complete: completer(model),
 			model: `${model.provider}:${model.model}`,
 			// The plan's allowance for the whole tenant, counting questions asked too (§7.2).
-			limit: (await planOf(String(tenantId))).limits.ai_tokens_daily ?? Number.MAX_SAFE_INTEGER,
+			limit: (await planOf(tenantId)).limits.ai_tokens_daily ?? Number.MAX_SAFE_INTEGER,
 			async spent() {
-				return (await usageOf(String(tenantId))).aiTokensToday;
+				return (await usageOf(tenantId)).aiTokensToday;
 			},
 			async record(tokens) {
 				await db()`insert into inference_usage (scope, day, tokens) values (${scope}, current_date, ${tokens})
 				on conflict (scope, day) do update set tokens = inference_usage.tokens + excluded.tokens`;
 			},
 			async save(item, result) {
-				await db()`insert into item_inference (project_id, item_id, source, status, waiting, model)
+				await db()`insert into cache.item_inference (project_id, item_id, source, status, waiting, model)
 				values (${projectId}, ${item.id}, ${item.source}, ${result.status}, ${result.waiting}, ${`${model.provider}:${model.model}`})
 				on conflict (project_id, item_id) do update set source = excluded.source,
 					status = excluded.status, waiting = excluded.waiting, model = excluded.model,

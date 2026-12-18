@@ -14,7 +14,7 @@ import { sendEmailDigests } from './email-digest.ts';
 import { sendSlackDigests } from './slack.ts';
 import { tidyEmailPeople } from './email-people.ts';
 import { checkAlerts } from './alerts.ts';
-import { log, missingSchema, purgeOpsRecords, version } from './ops.ts';
+import { log, purgeOpsRecords, version } from './ops.ts';
 
 export interface CronResult {
 	ok: boolean;
@@ -32,17 +32,17 @@ export async function runCron(trigger: 'cron' | 'admin' = 'cron'): Promise<CronR
 	let runId: string | null = null;
 	try {
 		const [r] = await db()<{ id: string }[]>`
-			insert into cron_run (version) values (${version()}) returning id`;
+			insert into cron_run (version) values (${version()}) returning cron_run_id::text as id`;
 		runId = r ? String(r.id) : null;
 	} catch (e) {
-		if (!missingSchema(e)) log('warn', 'could not record cron run', { error: errorText(e) });
+		log('warn', 'could not record cron run', { error: errorText(e) });
 	}
 	const steps: CronStep[] = [];
 	const save = async (ended: boolean) => {
 		if (!runId) return;
 		await db()`update cron_run set steps_json = ${db().json(JSON.parse(JSON.stringify(steps)))},
 			ended_at = ${ended ? new Date() : null}, ok = ${ended ? steps.every((s) => s.ok) : null}
-			where id = ${runId}`.catch(() => {});
+			where cron_run_id = ${runId}`.catch(() => {});
 	};
 	const step = async (name: string, run: () => Promise<StepOutcome | void>) => {
 		const t0 = Date.now();
@@ -79,12 +79,8 @@ export async function runCron(trigger: 'cron' | 'admin' = 'cron'): Promise<CronR
 	});
 	// The backstop for batch edits (PM25): saves any that page loads and webhooks didn't.
 	await step('pending edits', async () => {
-		let held: { project_id: string }[] = [];
-		try {
-			held = await db()`select distinct project_id from pending_edit`;
-		} catch (e) {
-			if (!missingSchema(e)) throw e;
-		}
+		const held = await db()<{ project_id: string }[]>`
+			select distinct project_id from pending_edit where deleted_at is null`;
 		let projects = 0;
 		for (const p of await activeProjects())
 			if (held.some((h) => String(h.project_id) === p.id)) {
@@ -94,11 +90,11 @@ export async function runCron(trigger: 'cron' | 'admin' = 'cron'): Promise<CronR
 		return { counts: { projects } };
 	});
 	await step('tidy', async () => {
-		await db()`delete from blob_text where fetched_at < now() - interval '14 days'`.catch(() => []);
+		await db()`delete from cache.blob_text where fetched_at < now() - interval '14 days'`;
 		await db()`delete from webhook_delivery where received_at < now() - interval '14 days'`;
 		// Background work whose function died is marked, so it doesn't look as if it still runs.
 		await db()`update job_run set outcome = 'stuck', ended_at = now(), error = 'never finished'
-			where outcome = 'running' and started_at < now() - interval '15 minutes'`.catch(() => {});
+			where outcome = 'running' and started_at < now() - interval '15 minutes'`;
 		await tidyEmailPeople();
 		return { counts: await purgeOpsRecords() };
 	});

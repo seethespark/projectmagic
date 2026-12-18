@@ -1,5 +1,5 @@
 // Who may sign in (specs/tenants.md §3.1): anyone with a GitHub account while sign-up is open or
-// waits for approval, and otherwise only people who already have an app_user row. The first
+// waits for approval, and otherwise only people who already have an account row. The first
 // platform admin comes from BOOTSTRAP_ADMIN_GITHUB_LOGIN, on first sign-in, while none exists.
 import { BOOTSTRAP_ADMIN_GITHUB_LOGIN, TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import type { Membership, User } from '#lib/core/access.ts';
@@ -21,7 +21,7 @@ export interface SessionUser extends User {
 }
 
 interface UserRow {
-	id: string;
+	account_id: string;
 	github_id: string | null;
 	github_login: string | null;
 	name: string | null;
@@ -31,7 +31,7 @@ interface UserRow {
 }
 
 const toUser = (r: UserRow): SessionUser => ({
-	id: String(r.id),
+	id: String(r.account_id),
 	githubLogin: r.github_login,
 	githubId: r.github_id === null ? null : String(r.github_id),
 	name: r.name,
@@ -44,8 +44,8 @@ const toUser = (r: UserRow): SessionUser => ({
 
 export async function userById(id: string): Promise<SessionUser | null> {
 	const [r] = await db()<UserRow[]>`
-		select id, github_id, github_login, name, platform_role, disabled_at,
-			to_jsonb(app_user)->>'login_email' as login_email from app_user where id = ${id}`;
+		select account_id, github_id, github_login, name, platform_role, disabled_at, login_email
+		from account where account_id = ${id} and deleted_at is null`;
 	return r ? toUser(r) : null;
 }
 
@@ -55,37 +55,39 @@ export async function sessionUser(
 ): Promise<{ user: SessionUser; memberships: Membership[] } | null> {
 	const [r] = await db()<
 		(UserRow & {
-			memberships: { project_id: string; role: Membership['role']; may_accept: string | null }[];
+			memberships: { project_id: string; role: Membership['role']; may_accept: boolean }[];
 		})[]
 	>`
-		select u.id, u.github_id, u.github_login, u.name, u.platform_role, u.disabled_at,
-			to_jsonb(u)->>'login_email' as login_email,
+		select u.account_id, u.github_id, u.github_login, u.name, u.platform_role, u.disabled_at,
+			u.login_email,
 			coalesce(json_agg(json_build_object('project_id', m.project_id, 'role', m.role,
-				'may_accept', to_jsonb(m)->>'may_accept'))
+				'may_accept', m.may_accept))
 				filter (where m.project_id is not null), '[]') as memberships
-		from app_user u left join membership m on m.user_id = u.id
-		where u.id = ${id} group by u.id`;
+		from account u
+		left join project_membership m on m.account_id = u.account_id and m.deleted_at is null
+		where u.account_id = ${id} and u.deleted_at is null group by u.account_id`;
 	if (!r) return null;
 	return {
 		user: toUser(r),
 		memberships: r.memberships.map((m) => ({
-			userId: String(r.id),
+			userId: String(r.account_id),
 			projectId: String(m.project_id),
 			role: m.role,
-			mayAccept: m.may_accept === 'true'
+			mayAccept: m.may_accept
 		}))
 	};
 }
 
 export async function membershipsOf(userId: string): Promise<Membership[]> {
 	const rows = await db()<
-		{ project_id: string; role: Membership['role']; may_accept: string | null }[]
-	>`select project_id, role, to_jsonb(membership)->>'may_accept' as may_accept from membership where user_id = ${userId}`;
+		{ project_id: string; role: Membership['role']; may_accept: boolean }[]
+	>`select project_id, role, may_accept from project_membership
+		where account_id = ${userId} and deleted_at is null`;
 	return rows.map((r) => ({
 		userId,
 		projectId: String(r.project_id),
 		role: r.role,
-		mayAccept: r.may_accept === 'true'
+		mayAccept: r.may_accept
 	}));
 }
 
@@ -104,34 +106,34 @@ export async function signIn(
 	return db()
 		.begin(async (tx) => {
 			let [row] = await tx<UserRow[]>`
-			update app_user
+			update account
 			set github_login = ${gh.login}, name = ${gh.name},
 				refresh_token_enc = coalesce(${sealed}, refresh_token_enc),
 				refresh_token_expires_at = coalesce(${tokens.refreshExpiresAt}, refresh_token_expires_at)
-			where github_id = ${gh.id}
-			returning id, github_id, github_login, name, platform_role, disabled_at`;
+			where github_id = ${gh.id} and deleted_at is null
+			returning account_id, github_id, github_login, name, platform_role, disabled_at`;
 			if (!row) {
 				const bootstrap = BOOTSTRAP_ADMIN_GITHUB_LOGIN?.toLowerCase() === gh.login.toLowerCase();
 				// Serialise concurrent first sign-ins, so only one bootstrap admin is made.
-				await tx`lock table app_user in share row exclusive mode`;
+				await tx`lock table account in share row exclusive mode`;
 				const [{ admins }] = await tx<{ admins: number }[]>`
-				select count(*)::int as admins from app_user where platform_role = 'admin'`;
+				select count(*)::int as admins from account where platform_role = 'admin' and deleted_at is null`;
 				const first = bootstrap && admins === 0;
 				if (!first && signup === 'closed' && !(await admitted()))
 					return { ok: false, reason: 'not-invited' } as const;
 				[row] = await tx<UserRow[]>`
-				insert into app_user (github_id, github_login, name, platform_role, refresh_token_enc, refresh_token_expires_at)
+				insert into account (github_id, github_login, name, platform_role, refresh_token_enc, refresh_token_expires_at)
 				values (${gh.id}, ${gh.login}, ${gh.name}, ${first ? 'admin' : 'none'}, ${sealed}, ${tokens.refreshExpiresAt})
-				returning id, github_id, github_login, name, platform_role, disabled_at`;
+				returning account_id, github_id, github_login, name, platform_role, disabled_at`;
 			}
 			if (row.disabled_at) return { ok: false, reason: 'disabled' } as const;
 			return { ok: true, user: toUser(row) } as const;
 		})
 		.then(async (r) => {
-			// A new sign-in mends a refused refresh (PM54); before migration 016 there is nothing to clear.
+			// A new sign-in mends a refused refresh (PM54).
 			if (r.ok && sealed)
-				await db()`update app_user set refresh_error = null, refresh_error_at = null
-				where id = ${r.user.id} and refresh_error is not null`.catch(() => {});
+				await db()`update account set refresh_error = null, refresh_error_at = null
+				where account_id = ${r.user.id} and refresh_error is not null`;
 			return r;
 		});
 }
@@ -151,7 +153,7 @@ export async function listUsers(search = ''): Promise<UserSummary[]> {
 	const like = `%${search.trim().replace(/[\\%_]/g, '\\$&')}%`;
 	const rows = await db()<
 		{
-			id: string;
+			account_id: string;
 			github_login: string;
 			name: string | null;
 			platform_role: 'admin' | 'none';
@@ -159,13 +161,15 @@ export async function listUsers(search = ''): Promise<UserSummary[]> {
 			created_at: Date;
 			tenants: { name: string; role: string }[];
 		}[]
-	>`select u.id, coalesce(u.github_login, u.name) as github_login, case when u.github_id is null then 'signs in by email' else u.name end as name, u.platform_role, u.disabled_at, u.created_at,
-			coalesce(json_agg(json_build_object('name', t.name, 'role', m.role) order by t.name) filter (where t.id is not null), '[]') as tenants
-		from app_user u left join tenant_member m on m.user_id = u.id left join tenant t on t.id = m.tenant_id and t.status <> 'deleted'
-		where u.github_login ilike ${like} or u.name ilike ${like}
-		group by u.id order by lower(coalesce(u.github_login, u.name)) limit 200`;
+	>`select u.account_id, coalesce(u.github_login, u.name) as github_login, case when u.github_id is null then 'signs in by email' else u.name end as name, u.platform_role, u.disabled_at, u.created_at,
+			coalesce(json_agg(json_build_object('name', t.name, 'role', m.role) order by t.name) filter (where t.tenant_id is not null), '[]') as tenants
+		from account u
+		left join tenant_membership m on m.account_id = u.account_id and m.deleted_at is null
+		left join tenant t on t.tenant_id = m.tenant_id and t.status <> 'deleted' and t.deleted_at is null
+		where u.deleted_at is null and (u.github_login ilike ${like} or u.name ilike ${like})
+		group by u.account_id order by lower(coalesce(u.github_login, u.name)) limit 200`;
 	return rows.map((r) => ({
-		id: String(r.id),
+		id: String(r.account_id),
 		login: r.github_login,
 		name: r.name,
 		platformRole: r.platform_role,
@@ -178,20 +182,23 @@ export async function listUsers(search = ''): Promise<UserSummary[]> {
 /** Tenants the person is the only active admin of, which block disabling or deleting them. */
 export async function soleAdminOf(userId: string): Promise<string[]> {
 	const rows = await db()<{ name: string }[]>`
-		select t.name from tenant_member m join tenant t on t.id = m.tenant_id
-		where m.user_id = ${userId} and m.role = 'admin' and t.status <> 'deleted'
+		select t.name from tenant_membership m join tenant t on t.tenant_id = m.tenant_id
+		where m.account_id = ${userId} and m.role = 'admin' and m.deleted_at is null
+			and t.status <> 'deleted' and t.deleted_at is null
 			and not exists (
-				select 1 from tenant_member o join app_user ou on ou.id = o.user_id
-				where o.tenant_id = m.tenant_id and o.role = 'admin' and o.user_id <> m.user_id and ou.disabled_at is null)`;
+				select 1 from tenant_membership o join account ou on ou.account_id = o.account_id
+				where o.tenant_id = m.tenant_id and o.role = 'admin' and o.account_id <> m.account_id
+					and o.deleted_at is null and ou.disabled_at is null and ou.deleted_at is null)`;
 	return rows.map((r) => r.name);
 }
 
 async function lastPlatformAdmin(userId: string): Promise<boolean> {
 	const [r] = await db()<{ n: number }[]>`
-		select count(*)::int as n from app_user where platform_role = 'admin' and disabled_at is null and id <> ${userId}`;
+		select count(*)::int as n from account
+		where platform_role = 'admin' and disabled_at is null and deleted_at is null and account_id <> ${userId}`;
 	const [me] = await db()<
 		{ platform_role: string }[]
-	>`select platform_role from app_user where id = ${userId}`;
+	>`select platform_role from account where account_id = ${userId} and deleted_at is null`;
 	return me?.platform_role === 'admin' && r.n === 0;
 }
 
@@ -214,8 +221,9 @@ export async function setUserDisabled(
 	}
 	try {
 		await db().begin(async (tx) => {
-			await tx`update app_user set disabled_at = ${disabled ? tx`now()` : null} where id = ${userId}`;
-			await tx`insert into audit_log (tenant_id, actor_user_id, action, target)
+			await tx`update account set disabled_at = ${disabled ? tx`now()` : null}
+				where account_id = ${userId} and deleted_at is null`;
+			await tx`insert into audit_entry (tenant_id, actor_account_id, action, target)
 				values (null, ${actorId}, ${disabled ? 'user.disabled' : 'user.enabled'}, ${`user:${userId}`})`;
 		});
 	} catch (e) {

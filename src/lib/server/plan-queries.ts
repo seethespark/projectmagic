@@ -25,12 +25,13 @@ export interface PlanData {
 export async function loadPlanData(sql: Sql): Promise<PlanData> {
 	const [tiers, quotas, flags, setting] = await Promise.all([
 		sql<{ id: string; name: string; position: number; enabled: boolean }[]>`
-			select id, name, position, enabled from tier order by position`,
+			select tier_id as id, name, position, enabled from tier
+			where deleted_at is null order by position`,
 		sql<
 			{ tier_id: string; quota: string; value: string | null }[]
-		>`select tier_id, quota, value from tier_quota`,
+		>`select tier_id, quota, value from tier_quota where deleted_at is null`,
 		sql<{ key: string; label: string; enabled: boolean; min_tier_id: string | null }[]>`
-			select key, label, enabled, min_tier_id from flag`,
+			select key, label, enabled, min_tier_id from feature_flag where deleted_at is null`,
 		sql<
 			{ value_json: unknown }[]
 		>`select value_json from platform_setting where key = 'default_tier'`
@@ -84,12 +85,16 @@ export async function tenantPlan(
 ): Promise<TenantPlan> {
 	const d = data ?? (await loadPlanData(sql));
 	const [t] = await sql<{ tier_id: string | null; tier_override_id: string | null }[]>`
-		select tier_id, tier_override_id from tenant where id = ${tenantId}`;
+		select tier_id, tier_override_id from tenant
+		where tenant_id = ${tenantId} and deleted_at is null`;
 	const [qo, fo] = await Promise.all([
 		sql<{ quota: string; value: string | null; expires_at: Date | null }[]>`
-			select quota, value, expires_at from tenant_quota_override where tenant_id = ${tenantId}`,
+			select quota, value, expires_at from tenant_quota_override
+			where tenant_id = ${tenantId} and deleted_at is null`,
 		sql<{ flag: string; on_: boolean; expires_at: Date | null }[]>`
-			select flag, on_, expires_at from tenant_flag_override where tenant_id = ${tenantId}`
+			select f.key as flag, o.enabled as on_, o.expires_at from tenant_flag_override o
+			join feature_flag f on f.feature_flag_id = o.feature_flag_id and f.deleted_at is null
+			where o.tenant_id = ${tenantId} and o.deleted_at is null`
 	]);
 	const tier = effectiveTier(
 		d.tiers,
@@ -142,11 +147,13 @@ export interface Usage {
 export async function tenantUsage(sql: Sql, tenantId: string): Promise<Usage> {
 	const [r] = await sql<{ members: number; projects: number; tokens: string }[]>`
 		select
-			(select count(*)::int from tenant_member where tenant_id = ${tenantId}) as members,
-			(select count(*)::int from project where tenant_id = ${tenantId} and uninstalled_at is null and not over_limit) as projects,
+			(select count(*)::int from tenant_membership where tenant_id = ${tenantId} and deleted_at is null) as members,
+			(select count(*)::int from project where tenant_id = ${tenantId} and deleted_at is null
+				and uninstalled_at is null and not over_limit) as projects,
 			(select coalesce(sum(tokens), 0) from inference_usage where day = current_date and (
 				scope = ${`tenant:${tenantId}`}
-				or scope in (select 'ask:' || user_id from tenant_member where tenant_id = ${tenantId}))) as tokens`;
+				or scope in (select 'ask:' || account_id from tenant_membership
+					where tenant_id = ${tenantId} and deleted_at is null))) as tokens`;
 	return { members: r.members, projects: r.projects, aiTokensToday: Number(r.tokens) };
 }
 
@@ -159,12 +166,14 @@ export async function applyProjectLimit(
 ): Promise<string[]> {
 	const plan = await tenantPlan(sql, tenantId, {}, data);
 	const projects = await sql<{ id: string; pinned: boolean }[]>`
-		select id, pinned from project where tenant_id = ${tenantId} and uninstalled_at is null`;
+		select project_id as id, pinned from project
+		where tenant_id = ${tenantId} and uninstalled_at is null and deleted_at is null`;
 	const over = projectsOverLimit(
 		projects.map((p) => ({ id: String(p.id), pinned: p.pinned })),
 		plan.limits.projects
 	);
-	await sql`update project set over_limit = (id = any(${over.map(Number)}))
-		where tenant_id = ${tenantId} and uninstalled_at is null and over_limit <> (id = any(${over.map(Number)}))`;
+	await sql`update project set over_limit = (project_id = any(${over}::uuid[]))
+		where tenant_id = ${tenantId} and uninstalled_at is null and deleted_at is null
+		and over_limit <> (project_id = any(${over}::uuid[]))`;
 	return over;
 }

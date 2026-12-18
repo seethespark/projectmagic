@@ -21,14 +21,16 @@ export const actions: Actions = {
 	/** Uninstalls the App from an account nobody has claimed. */
 	uninstall: async ({ locals, request }) => {
 		const id = Number((await request.formData()).get('installation'));
+		if (!Number.isInteger(id)) return fail(400, { reason: 'Choose an installation.' });
 		const [i] = await db()<{ account_login: string }[]>`
-			select account_login from installation where id = ${id} and tenant_id is null and removed_at is null`;
+			select github_account_login as account_login from installation
+			where github_installation_id = ${id} and tenant_id is null and removed_at is null and deleted_at is null`;
 		if (!i) return fail(404, { reason: 'That installation is claimed, or already gone.' });
 		const r = await asApp()
 			.send('DELETE', `/app/installations/${id}`)
 			.catch(() => null);
 		if (!r || r.status >= 300) return fail(502, { reason: 'GitHub would not uninstall it.' });
-		await db()`update installation set removed_at = now() where id = ${id}`;
+		await db()`update installation set removed_at = now() where github_installation_id = ${id} and deleted_at is null`;
 		await audit(null, locals.user!.id, 'installation.uninstalled', `installation:${id}`, {
 			account: i.account_login
 		});

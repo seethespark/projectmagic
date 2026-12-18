@@ -360,10 +360,10 @@ describe('applyChange: a batch (PM25)', () => {
 	it('writes several edits as one commit and one PR, leaving out the one whose item changed', async () => {
 		const gh = new FakeRepo(BACKLOG);
 		const edits = [
-			{ id: 1, op: setStatus('NW9', 'done'), base: itemSource(BACKLOG, 'NW9') },
-			{ id: 2, op: setStatus('NW7', 'built'), base: 'stale' }
+			{ id: '1', op: setStatus('NW9', 'done'), base: itemSource(BACKLOG, 'NW9') },
+			{ id: '2', op: setStatus('NW7', 'built'), base: 'stale' }
 		];
-		let applied: number[] = [];
+		let applied: string[] = [];
 		const res = await applyChange(gh, target, {
 			apply: (text) => {
 				const r = applyBatch(text, edits);
@@ -377,7 +377,7 @@ describe('applyChange: a batch (PM25)', () => {
 				)
 		});
 		expect(res).toMatchObject({ kind: 'merged', message: 'Backlog: edit NW9 DXF export' });
-		expect(applied).toEqual([1]);
+		expect(applied).toEqual(['1']);
 		expect(gh.calls.filter((c) => c.startsWith('PUT /contents'))).toHaveLength(1);
 		expect(gh.text('main')).toContain('**Status:** done');
 		expect(gh.text('main')).toContain('### NW7 Renewal reminder\n**Status:** todo');

@@ -1,19 +1,11 @@
 // People with no GitHub account (PM70), against a real Postgres, with Postmark answered here. Skipped
 // unless TEST_DATABASE_URL names a database this test may wipe, as in ops.db.test.ts.
-import { readdirSync, readFileSync } from 'node:fs';
-import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { can, type Project } from '#lib/core/access.ts';
+import { freshSchema, testSql } from './test-database.ts';
 
-const url = process.env.TEST_DATABASE_URL;
-const sql = url
-	? postgres(url, {
-			prepare: false,
-			max: 4,
-			onnotice: () => {},
-			connection: { search_path: 'email_people_test' }
-		})
-	: null;
+// Two acceptances run at once, each in a transaction, and a third query waits for a connection.
+const sql = testSql('email_people', 4);
 vi.mock('./db.ts', () => ({ db: () => sql }));
 vi.mock('@vercel/functions', () => ({ waitUntil: () => {} }));
 vi.mock('$app/env/private', () => ({
@@ -58,23 +50,21 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 	};
 
 	beforeAll(async () => {
-		await sql!.unsafe(
-			'drop schema if exists email_people_test cascade; create schema email_people_test'
-		);
-		for (const f of readdirSync('migrations').sort())
-			await sql!.unsafe(readFileSync(`migrations/${f}`, 'utf8'));
-		const [u] = await sql!`insert into app_user (github_id, github_login)
-			values (1, 'ana') returning id`;
+		await freshSchema('email_people', sql!);
+		const [u] = await sql!`insert into account (github_id, github_login)
+			values (1, 'ana') returning account_id as id`;
 		ids.ana = String(u.id);
 		const [t] = await sql!`insert into tenant (slug, name, status)
-			values ('acme', 'Acme', 'active') returning id`;
+			values ('acme', 'Acme', 'active') returning tenant_id as id`;
 		ids.tenant = String(t.id);
-		await sql!`insert into tenant_member (tenant_id, user_id, role) values (${t.id}, ${u.id}, 'admin')`;
-		await sql!`insert into installation (id, tenant_id, account_login) values (99, ${t.id}, 'acme')`;
+		await sql!`insert into tenant_membership (tenant_id, account_id, role) values (${t.id}, ${u.id}, 'admin')`;
+		const [inst] =
+			await sql!`insert into installation (github_installation_id, tenant_id, github_account_login)
+			values (99, ${t.id}, 'acme') returning installation_id as id`;
 		for (const [n, repo] of ['web', 'secret'].entries()) {
 			const [p] =
 				await sql!`insert into project (github_repo_id, owner, repo, installation_id, tenant_id)
-				values (${n + 10}, 'acme', ${repo}, 99, ${t.id}) returning id`;
+				values (${n + 10}, 'acme', ${repo}, ${inst.id}, ${t.id}) returning project_id as id`;
 			ids[repo] = String(p.id);
 		}
 		[P, M, T, U, A] = await Promise.all([
@@ -85,6 +75,15 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 			import('./project-access.ts')
 		]);
 	});
+	/** Everyone who signed in by email, and what refers to them. */
+	const wipeEmailPeople = async () => {
+		await sql!`delete from invitation`;
+		const gone = `(select account_id from account where login_email is not null)`;
+		for (const t of ['sign_in_link', 'project_membership', 'tenant_membership', 'account_email'])
+			await sql!.unsafe(`delete from ${t} where account_id in ${gone}`);
+		await sql!.unsafe(`delete from audit_entry where actor_account_id in ${gone}`);
+		await sql!`delete from account where login_email is not null`;
+	};
 	beforeEach(async () => {
 		sent = [];
 		refuse = null;
@@ -94,8 +93,7 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 			sent.push(JSON.parse(String(init.body)));
 			return Response.json({ ErrorCode: 0 });
 		});
-		await sql!`delete from invitation`;
-		await sql!`delete from app_user where login_email is not null`;
+		await wipeEmailPeople();
 		await P.setEmailMembers(ids.tenant, ids.ana, true);
 	});
 	afterAll(async () => {
@@ -137,8 +135,8 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 
 	it('holds them to the backlog, and never an admin, whatever the rows say', async () => {
 		const pat = await join();
-		await sql!`update membership set role = 'maintainer' where user_id = ${pat}`;
-		await sql!`update tenant_member set role = 'admin' where user_id = ${pat}`;
+		await sql!`update project_membership set role = 'maintainer' where account_id = ${pat}`;
+		await sql!`update tenant_membership set role = 'admin' where account_id = ${pat}`;
 		expect(await may(pat, 'edit', ids.web)).toBe(true);
 		for (const a of ['edit-files', 'accept', 'merge', 'hide', 'manage-members'] as const)
 			expect(await may(pat, a, ids.web), a).toBe(false);
@@ -191,7 +189,7 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 		expect(await P.acceptByEmail(tokenIn('invite'), 'Mallory')).toMatchObject({ ok: false });
 		const [i] = await sql!`select email, accepted_at from invitation`;
 		expect(i).toMatchObject({ email: null, accepted_at: expect.any(Date) });
-		const logs = await sql!`select target, data_json from audit_log`;
+		const logs = await sql!`select target, data_json from audit_entry`;
 		expect(JSON.stringify(logs)).not.toContain('pat@x.test');
 	});
 
@@ -224,7 +222,7 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 	it('brings the same person back for a second team, whatever the capitals', async () => {
 		const pat = await join();
 		const [t] =
-			await sql!`insert into tenant (slug, name, status) values ('two', 'Two', 'active') returning id`;
+			await sql!`insert into tenant (slug, name, status) values ('two', 'Two', 'active') returning tenant_id as id`;
 		await P.setEmailMembers(String(t.id), ids.ana, true);
 		await P.inviteByEmail(
 			{ id: String(t.id), name: 'Two', emailMembers: true },
@@ -234,20 +232,27 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 			O
 		);
 		expect(await P.acceptByEmail(tokenIn('invite'), '')).toEqual({ ok: true, userId: pat });
-		await sql!`delete from tenant where id = ${t.id}`;
+		// A team that is gone needs no admin, so its members can be removed.
+		await sql!`update tenant set status = 'deleted' where tenant_id = ${t.id}`;
+		await wipeEmailPeople();
+		await sql!`delete from tenant_setting where tenant_id = ${t.id}`;
+		await sql!`delete from audit_entry where tenant_id = ${t.id}`;
+		await sql!`delete from tenant where tenant_id = ${t.id}`;
 	});
 
 	it('lets someone with a GitHub account take it, without touching their GitHub roles', async () => {
 		const [u] =
-			await sql!`insert into app_user (github_id, github_login) values (7, 'gil') returning id`;
+			await sql!`insert into account (github_id, github_login) values (7, 'gil') returning account_id as id`;
 		const gil = { id: String(u.id), githubId: '7', loginEmail: null };
 		await invite();
 		const i = (await M.invitationByToken(tokenIn('invite')))!;
 		// Without the link, an invitation to an address isn't theirs to take.
 		expect(await M.acceptInvitation(gil, i.id)).toMatchObject({ ok: false });
 		expect(await M.acceptInvitation(gil, i.id, true)).toMatchObject({ ok: true });
-		expect(await sql!`select 1 from membership where user_id = ${u.id}`).toHaveLength(0);
-		await sql!`delete from app_user where id = ${u.id}`;
+		expect(await sql!`select 1 from project_membership where account_id = ${u.id}`).toHaveLength(0);
+		await sql!`delete from tenant_membership where account_id = ${u.id}`;
+		await sql!`delete from audit_entry where actor_account_id = ${u.id}`;
+		await sql!`delete from account where account_id = ${u.id}`;
 	});
 
 	it('limits invitations, and takes back one that can’t be delivered', async () => {
@@ -281,7 +286,7 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 		});
 
 		it('sends nothing to an address nobody has, or that only a GitHub account gave', async () => {
-			await sql!`insert into user_email (user_id, email, confirmed_at) values (${ids.ana}, 'ana@x.test', now())`;
+			await sql!`insert into account_email (account_id, email, confirmed_at) values (${ids.ana}, 'ana@x.test', now())`;
 			await ask('nobody@x.test');
 			await ask('ana@x.test');
 			expect(sent).toHaveLength(0);
@@ -291,9 +296,9 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 			const pat = await join();
 			await ask();
 			const t = tokenIn('signin/email');
-			await sql!`update app_user set disabled_at = now() where id = ${pat}`;
+			await sql!`update account set disabled_at = now() where account_id = ${pat}`;
 			expect(await P.useSignIn(t)).toBeNull();
-			await sql!`update app_user set disabled_at = null where id = ${pat}`;
+			await sql!`update account set disabled_at = null where account_id = ${pat}`;
 			await sql!`update sign_in_link set expires_at = now() - interval '1 second'`;
 			expect(await P.useSignIn(t)).toBeNull();
 		});

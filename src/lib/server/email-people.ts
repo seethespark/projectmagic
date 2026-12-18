@@ -23,16 +23,9 @@ const INVITES_A_DAY = 10;
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
-/** Whether people can sign in by email here: email is on, and migration 021 has run. */
+/** Whether people can sign in by email here: email is on. */
 export async function emailPeopleOn(): Promise<boolean> {
-	return emailOn() && (await migrated());
-}
-
-async function migrated(): Promise<boolean> {
-	const [r] = await db()<
-		{ there: boolean }[]
-	>`select to_regclass('sign_in_link') is not null as there`;
-	return !!r?.there;
+	return emailOn();
 }
 
 /** Lets a team have such members, or stops it; stopping shuts out the ones it has at once. */
@@ -43,8 +36,8 @@ export async function setEmailMembers(
 ): Promise<void> {
 	await db().begin(async (tx) => {
 		await tx`insert into tenant_setting (tenant_id, email_members) values (${tenantId}, ${on})
-			on conflict (tenant_id) do update set email_members = excluded.email_members`;
-		await tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+			on conflict (tenant_id) do update set email_members = excluded.email_members, deleted_at = null`;
+		await tx`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 			values (${tenantId}, ${actorId}, 'tenant.email_members', ${`tenant:${tenantId}`}, ${tx.json({ on })})`;
 	});
 }
@@ -68,20 +61,20 @@ export async function inviteByEmail(
 			problem: problem('team.email_member_role')
 		};
 	const [already] = await db()`
-		select 1 from tenant_member m join app_user u on u.id = m.user_id
-		where m.tenant_id = ${team.id} and lower(u.login_email) = ${email.toLowerCase()}`;
+		select 1 from tenant_membership m join account u on u.account_id = m.account_id and u.deleted_at is null
+		where m.tenant_id = ${team.id} and m.deleted_at is null and lower(u.login_email) = ${email.toLowerCase()}`;
 	if (already) return { ok: false, problem: problem('team.already_member_address') };
 
 	const token = randomToken(32);
 	const [plan, usage] = await Promise.all([planOf(team.id), usageOf(team.id)]);
 	const made = await db().begin(async (tx) => {
 		// One at a time for the team, so that two can't both pass the limits.
-		await tx`select 1 from tenant where id = ${team.id} for update`;
+		await tx`select 1 from tenant where tenant_id = ${team.id} for update`;
 		const [n] = await tx<{ waiting: number; today: number }[]>`
 			select count(*) filter (where accepted_at is null and revoked_at is null and expires_at > now()
 					and lower(email) is distinct from ${email.toLowerCase()})::int as waiting,
 				count(*) filter (where by_email and created_at > now() - interval '1 day')::int as today
-			from invitation where tenant_id = ${team.id}`;
+			from invitation where tenant_id = ${team.id} and deleted_at is null`;
 		if (!hasRoom(usage.members + n.waiting, plan.limits.members))
 			return {
 				ok: false,
@@ -93,13 +86,14 @@ export async function inviteByEmail(
 				problem: problem('invitation.daily_limit', { count: INVITES_A_DAY })
 			} as const;
 		await tx`update invitation set revoked_at = now(), email = null
-			where tenant_id = ${team.id} and lower(email) = ${email.toLowerCase()} and accepted_at is null and revoked_at is null`;
+			where tenant_id = ${team.id} and lower(email) = ${email.toLowerCase()} and accepted_at is null and revoked_at is null
+				and deleted_at is null`;
 		const [i] = await tx<{ id: string }[]>`
-			insert into invitation (tenant_id, email, by_email, role, project_roles_json, token_hash, invited_by, expires_at)
+			insert into invitation (tenant_id, email, by_email, role, project_roles_json, token_hash, invited_by_account_id, expires_at)
 			values (${team.id}, ${email}, true, 'member', ${tx.json(projectRoles)}, ${hash(token)}, ${actorId},
-				now() + ${`${INVITATION_DAYS} days`}::interval) returning id`;
+				now() + ${`${INVITATION_DAYS} days`}::interval) returning invitation_id as id`;
 		// The log outlives the invitation, so it doesn't hold the address.
-		await tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+		await tx`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 			values (${team.id}, ${actorId}, 'invitation.sent', ${`invitation:${i.id}`}, ${tx.json({ byEmail: true, role: 'member', projectRoles })})`;
 		return { ok: true, id: String(i.id) } as const;
 	});
@@ -107,7 +101,7 @@ export async function inviteByEmail(
 	try {
 		await sendEmail(email, inviteEmail(team.name, `${origin}/invite/${token}`, origin));
 	} catch (e) {
-		await db()`update invitation set revoked_at = now(), email = null where id = ${made.id}`;
+		await db()`update invitation set revoked_at = now(), email = null where invitation_id = ${made.id}`;
 		if (e instanceof EmailRefused && e.address)
 			return { ok: false, problem: problem('invitation.address_refused') };
 		await failed('email', { tenantId: team.id, trigger: 'invitation' }, e);
@@ -118,7 +112,8 @@ export async function inviteByEmail(
 
 /** Whether an emailed invitation is to someone who has signed in by email before. */
 export async function knownByEmail(email: string): Promise<boolean> {
-	const [u] = await db()`select 1 from app_user where lower(login_email) = ${email.toLowerCase()}`;
+	const [u] =
+		await db()`select 1 from account where lower(login_email) = ${email.toLowerCase()} and deleted_at is null`;
 	return !!u;
 }
 
@@ -140,7 +135,8 @@ export async function acceptByEmail(
 	try {
 		return await db().begin(async (tx) => {
 			let [u] = await tx<{ id: string; disabled_at: Date | null }[]>`
-				select id, disabled_at from app_user where lower(login_email) = ${email.toLowerCase()}`;
+				select account_id as id, disabled_at from account
+				where lower(login_email) = ${email.toLowerCase()} and deleted_at is null`;
 			if (u?.disabled_at) throw new Refused(problem('account.disabled'));
 			if (!u) {
 				// Invisible and direction-changing characters could make a name read as another's.
@@ -148,8 +144,9 @@ export async function acceptByEmail(
 				if (called.length < 2 || called.length > 80)
 					throw new Refused(problem('account.name_length', { min: 2, max: 80 }));
 				[u] = await tx<{ id: string; disabled_at: null }[]>`
-					insert into app_user (login_email, name, platform_role) values (${email}, ${called}, 'none')
-					on conflict (lower(login_email)) do nothing returning id, disabled_at`;
+					insert into account (login_email, name, platform_role) values (${email}, ${called}, 'none')
+					on conflict (lower(login_email)) where deleted_at is null do nothing
+					returning account_id as id, disabled_at`;
 				// Accepted in another tab at the same moment.
 				if (!u) throw new Refused(problem('invitation.just_accepted'));
 			}
@@ -182,15 +179,16 @@ export async function sendSignIn(email: string, next: string, origin: string): P
 	const token = randomToken(32);
 	const to = await db().begin(async (tx) => {
 		const [u] = await tx<{ id: string; login_email: string }[]>`
-			select id, login_email from app_user
-			where lower(login_email) = ${email.toLowerCase()} and disabled_at is null for update`;
+			select account_id as id, login_email from account
+			where lower(login_email) = ${email.toLowerCase()} and disabled_at is null and deleted_at is null
+			for update`;
 		if (!u) return null;
 		const [n] = await tx<{ hour: number; minute: number }[]>`
 			select count(*)::int as hour,
 				count(*) filter (where created_at > now() - interval '1 minute')::int as minute
-			from sign_in_link where user_id = ${u.id} and created_at > now() - interval '1 hour'`;
+			from sign_in_link where account_id = ${u.id} and created_at > now() - interval '1 hour'`;
 		if (n.minute || n.hour >= LINKS_AN_HOUR) return null;
-		await tx`insert into sign_in_link (token_hash, user_id, next, expires_at)
+		await tx`insert into sign_in_link (token_hash, account_id, next, expires_at)
 			values (${hash(token)}, ${u.id}, ${next}, now() + ${`${SIGN_IN_MINUTES} minutes`}::interval)`;
 		return u.login_email;
 	});
@@ -201,7 +199,7 @@ export async function sendSignIn(email: string, next: string, origin: string): P
 export async function readSignIn(token: string): Promise<{ name: string } | null> {
 	if (!(await emailPeopleOn())) return null;
 	const [r] = await db()<{ name: string }[]>`
-		select u.name from sign_in_link l join app_user u on u.id = l.user_id
+		select u.name from sign_in_link l join account u on u.account_id = l.account_id and u.deleted_at is null
 		where l.token_hash = ${hash(token)} and l.used_at is null and l.expires_at > now()
 			and u.disabled_at is null`;
 	return r ?? null;
@@ -212,18 +210,18 @@ export async function useSignIn(
 	token: string
 ): Promise<{ userId: string; next: string | null } | null> {
 	if (!(await emailPeopleOn())) return null;
-	const [r] = await db()<{ user_id: string; next: string | null }[]>`
-		update sign_in_link l set used_at = now() from app_user u
+	const [r] = await db()<{ account_id: string; next: string | null }[]>`
+		update sign_in_link l set used_at = now() from account u
 		where l.token_hash = ${hash(token)} and l.used_at is null and l.expires_at > now()
-			and u.id = l.user_id and u.disabled_at is null
-		returning l.user_id, l.next`;
-	return r ? { userId: String(r.user_id), next: r.next } : null;
+			and u.account_id = l.account_id and u.disabled_at is null and u.deleted_at is null
+		returning l.account_id, l.next`;
+	return r ? { userId: String(r.account_id), next: r.next } : null;
 }
 
 /** For the cron: spent links go, and so do the addresses of invitations nobody accepted. */
 export async function tidyEmailPeople(): Promise<void> {
 	// Whether or not email is still on: what is kept must go either way.
-	if (!(await migrated())) return;
 	await db()`delete from sign_in_link where created_at < now() - interval '1 day'`;
-	await db()`update invitation set email = null where email is not null and expires_at < now()`;
+	await db()`update invitation set email = null where email is not null and expires_at < now()
+		and deleted_at is null`;
 }

@@ -1,5 +1,5 @@
 // The sync's delivery fetches (PM9, spec §16.6): production deployments, merged PRs and CI runs on
-// main, each stored once in `event` and read incrementally, newest first, until a page holds
+// main, each stored once in `cache.delivery_event` and read incrementally, newest first, until a page holds
 // nothing new. Failures here never fail the sync; the Delivery view shows what it has.
 import { prFacts } from '#lib/core/delivery.ts';
 import { ciSummary, deploymentUrl, type PrEvidence } from '#lib/core/evidence.ts';
@@ -38,7 +38,7 @@ export async function saveEvents(sql: Sql, projectId: string, rows: Row[]): Prom
 			sha: r.sha,
 			data: sql.json(JSON.parse(JSON.stringify(r.data)))
 		}));
-		await sql`insert into event ${sql(chunk)}
+		await sql`insert into cache.delivery_event ${sql(chunk)}
 			on conflict (project_id, kind, key) do update
 			set at = excluded.at, sha = excluded.sha, data = excluded.data`;
 	}
@@ -47,7 +47,7 @@ export async function saveEvents(sql: Sql, projectId: string, rows: Row[]): Prom
 async function known(sql: Sql, projectId: string, kind: string, keys: string[]) {
 	if (!keys.length) return new Map<string, Record<string, unknown>>();
 	const rows = await sql<{ key: string; data: Record<string, unknown> }[]>`
-		select key, data from event
+		select key, data from cache.delivery_event
 		where project_id = ${projectId} and kind = ${kind} and key in ${sql(keys)}`;
 	return new Map(rows.map((r) => [r.key, r.data]));
 }
@@ -303,7 +303,7 @@ async function syncPrs(
 			backfilled++;
 			const evidence = await prEvidence(gh, base, p, config);
 			if (!evidence) continue;
-			await sql`update event set data = data || ${sql.json(JSON.parse(JSON.stringify({ evidence })))}
+			await sql`update cache.delivery_event set data = data || ${sql.json(JSON.parse(JSON.stringify({ evidence })))}
 				where project_id = ${projectId} and kind = 'pr' and key = ${String(p.number)}`;
 		}
 		const rows: Row[] = [];
@@ -351,14 +351,14 @@ export async function refreshApprovals(
 	if (!awaiting.length) return;
 	const ids = new Set(awaiting.map((i) => i.toLowerCase()));
 	const rows = await sql<{ key: string; backlog: string[] | null }[]>`
-		select key, data->'backlog' as backlog from event
+		select key, data->'backlog' as backlog from cache.delivery_event
 		where project_id = ${projectId} and kind = 'pr' and data->'evidence'->'approvals' = '[]'::jsonb
 		and at > now() - ${`${EVIDENCE_DAYS} days`}::interval order by at desc`;
 	const wanted = rows.filter((r) => r.backlog?.some((b) => ids.has(b.toLowerCase())));
 	for (const r of wanted.slice(0, EVIDENCE_PER_SYNC)) {
 		const approvals = await approvalsOf(gh, base, Number(r.key));
 		if (approvals.length)
-			await sql`update event set data = jsonb_set(data, '{evidence,approvals}', ${sql.json(approvals)})
+			await sql`update cache.delivery_event set data = jsonb_set(data, '{evidence,approvals}', ${sql.json(approvals)})
 				where project_id = ${projectId} and kind = 'pr' and key = ${r.key}`;
 	}
 }
@@ -465,8 +465,6 @@ export async function syncDelivery(
 		try {
 			await run();
 		} catch (e) {
-			// Before the migration the table isn't there; that is not worth a log line each sync.
-			if ((e as { code?: string })?.code === '42P01') return;
 			report(
 				'delivery',
 				{ projectId: project.id },

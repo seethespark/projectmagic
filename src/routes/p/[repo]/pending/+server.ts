@@ -1,4 +1,5 @@
 // Save now and Discard for batch edits (PM25).
+import { isUuid } from '#lib/core/ids.ts';
 import { discard } from '#lib/server/batch.ts';
 import { safeBack } from '#lib/server/edit-actions.ts';
 import { edits } from '#lib/server/edits.ts';
@@ -12,9 +13,11 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 	let note: string;
 	try {
 		if (form.get('do') === 'discard') {
-			note = (await discard(locals.project!.id, Number(form.get('id'))))
-				? 'Discarded.'
-				: 'That edit is being saved right now, so it can’t be discarded. Reload in a moment.';
+			const id = form.get('id');
+			note =
+				isUuid(id) && (await discard(locals.project!.id, id))
+					? 'Discarded.'
+					: 'That edit is being saved right now, so it can’t be discarded. Reload in a moment.';
 		} else {
 			const r = await edits.savePending(locals.project!, locals.user!);
 			note =

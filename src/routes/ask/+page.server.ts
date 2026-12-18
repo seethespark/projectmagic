@@ -17,7 +17,8 @@ export const load: PageServerLoad = async ({ locals }) => ({
 
 async function optedOut(userId: string): Promise<boolean> {
 	const [r] = await db()<{ ai_opt_out: boolean }[]>`
-		select ai_opt_out from user_pref where user_id = ${userId}`.catch(() => []);
+		select ai_opt_out from account
+		where account_id = ${userId} and deleted_at is null`;
 	return !!r?.ai_opt_out;
 }
 

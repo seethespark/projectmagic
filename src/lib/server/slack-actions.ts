@@ -5,6 +5,7 @@
 // Their rights are checked again now, not when the message was sent.
 import { SLACK_SIGNING_SECRET, TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { can } from '#lib/core/access.ts';
+import { parseId } from '#lib/core/ids.ts';
 import { quoteAgentMentions } from '#lib/core/assignee.ts';
 import { writtenName } from '#lib/core/by-email.ts';
 import { statusChange } from '#lib/core/edit-form.ts';
@@ -45,29 +46,34 @@ export function fromSlack(
 
 /** The Project Magic person a Slack account is linked to, in a workspace a team still connects. */
 export async function linkedPerson(team: string, slackUser: string): Promise<string | null> {
-	const [r] = await db()<{ user_id: string }[]>`
-		select l.user_id from slack_link l join app_user u on u.id = l.user_id
-		where l.slack_team_id = ${team} and l.slack_user_id = ${slackUser} and u.disabled_at is null
-			and exists (select 1 from slack_install i where i.slack_team_id = l.slack_team_id)`;
-	return r ? String(r.user_id) : null;
+	const [r] = await db()<{ account_id: string }[]>`
+		select l.account_id from slack_link l join account u on u.account_id = l.account_id and u.deleted_at is null
+		where l.deleted_at is null and l.slack_team_id = ${team} and l.slack_user_id = ${slackUser}
+			and u.disabled_at is null
+			and exists (select 1 from slack_installation i
+				where i.slack_team_id = l.slack_team_id and i.deleted_at is null)`;
+	return r ? String(r.account_id) : null;
 }
 
 /** A workspace's bot token, from any team that connected it, for opening the Send back form. */
 async function botToken(team: string): Promise<string | null> {
 	const [r] = await db()<{ bot_token_enc: string }[]>`
-		select bot_token_enc from slack_install where slack_team_id = ${team} limit 1`;
+		select bot_token_enc from slack_installation
+		where slack_team_id = ${team} and deleted_at is null limit 1`;
 	return r ? decrypt(r.bot_token_enc, TOKEN_ENCRYPTION_KEY) : null;
 }
 
 type Act = { user: SessionUser; project: ProjectRow; ok: true } | { ok: false; text: string };
 
-/** The person and the project, if they may still do this there. */
+/** The person and the project, if they may still do this there. The project is named as a button or
+ * a form carries it: its formatted id. */
 export async function mayAct(
 	userId: string,
 	projectId: string,
 	action: 'accept' | 'edit'
 ): Promise<Act> {
-	const [user, project] = await Promise.all([userById(userId), projectById(projectId)]);
+	const id = parseId('project', projectId);
+	const [user, project] = await Promise.all([userById(userId), id ? projectById(id) : null]);
 	if (!user || !project) return { ok: false, text: 'That project is no longer in Project Magic.' };
 	const tenant = (await tenantsOf(userId)).find((t) => t.id === project.tenantId) ?? null;
 	const memberships = await membershipsOf(userId);
@@ -212,6 +218,7 @@ export async function reply(responseUrl: string, text: string): Promise<void> {
 /** The origin for links: the one the team's admin used when connecting the workspace. */
 export async function originFor(team: string): Promise<string> {
 	const [r] = await db()<{ origin: string }[]>`
-		select origin from slack_install where slack_team_id = ${team} order by installed_at limit 1`;
+		select origin from slack_installation
+		where slack_team_id = ${team} and deleted_at is null order by installed_at limit 1`;
 	return r?.origin ?? 'https://projectmagic.work';
 }

@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { createHmac } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import postgres from 'postgres';
+import { formatId } from '../../lib/core/ids.ts';
 
 // Signed in against the configured database, so it runs where .env is set up, and is skipped
 // elsewhere. It guards PM13's bug: moving between projects in the browser kept the first one's page.
@@ -8,7 +10,14 @@ test.skip(!existsSync('.env'), 'needs .env and a synced database');
 
 test('moving from one project to another shows the other project', async ({ page, context }) => {
 	process.loadEnvFile('.env');
-	const v = `1:${Math.floor(Date.now() / 1000)}`;
+	// The longest-standing platform admin, such as `make seed`'s ada-demo.
+	const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+	const [admin] = await sql<{ account_id: string }[]>`
+		select account_id from account where platform_role = 'admin' and deleted_at is null
+		order by created_at limit 1`;
+	await sql.end();
+	test.skip(!admin, 'needs a platform admin');
+	const v = `${formatId('account', admin.account_id)}:${Math.floor(Date.now() / 1000)}`;
 	const value = `${v}.${createHmac('sha256', process.env.SESSION_SECRET!).update(v).digest('base64url')}`;
 	await context.addCookies([
 		{ name: 'pm_session', value, domain: 'localhost', path: '/', httpOnly: true }

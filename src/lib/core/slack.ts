@@ -14,7 +14,7 @@ const BUTTONS = 10;
 /** What a button carries: the project and the item, as `<project id>:<item id>`. */
 export const buttonValue = (project: string, item: string) => `${project}:${item}`;
 export function readButton(value: string): { project: string; item: string } | null {
-	const m = value.match(/^(\d+):([A-Za-z0-9.-]+)$/);
+	const m = value.match(/^(prj_[0-7][0-9A-HJKMNP-TV-Z]{25}):([A-Za-z0-9.-]+)$/);
 	return m ? { project: m[1], item: m[2] } : null;
 }
 

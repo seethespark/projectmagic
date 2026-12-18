@@ -209,7 +209,7 @@ export async function syncProject(
 	const { owner, repo } = project;
 	const cached = async (oid: string, kind: string) =>
 		(
-			await sql`select 1 from blob_parse where oid = ${oid} and kind = ${kind}
+			await sql`select 1 from cache.blob_parse where oid = ${oid} and kind = ${kind}
 				and parser_version >= ${PARSER_VERSION}`
 		).length > 0;
 	let parsed = 0;
@@ -220,10 +220,10 @@ export async function syncProject(
 		main: string
 	) => {
 		const json = parseBlob(kind, text, repo, main);
-		await sql`insert into blob_parse (oid, kind, parsed_json, parser_version)
+		await sql`insert into cache.blob_parse (oid, kind, parsed_json, parser_version)
 			values (${oid}, ${kind}, ${sql.json(JSON.parse(JSON.stringify(json)))}, ${PARSER_VERSION})
 			on conflict (oid, kind) do update
-			set parsed_json = excluded.parsed_json, parser_version = greatest(blob_parse.parser_version, excluded.parser_version)`;
+			set parsed_json = excluded.parsed_json, parser_version = greatest(cache.blob_parse.parser_version, excluded.parser_version)`;
 		parsed++;
 	};
 
@@ -243,7 +243,7 @@ export async function syncProject(
 		let next: Config;
 		if (configOid) {
 			const [row] = await sql<{ parsed_json: { config: Config } }[]>`
-				select parsed_json from blob_parse where oid = ${configOid} and kind = 'config'
+				select parsed_json from cache.blob_parse where oid = ${configOid} and kind = 'config'
 				and parser_version >= ${PARSER_VERSION}`;
 			// A config cached before a key existed lacks it: the defaults fill in (PM28).
 			if (row) next = { ...defaults({ name: repo, defaultBranch }), ...row.parsed_json.config };
@@ -290,8 +290,8 @@ export async function syncProject(
 
 	// 3. The branches and their files, replacing the last sync's.
 	await sql.begin(async (tx) => {
-		await tx`delete from ref where project_id = ${project.id}`;
-		await tx`delete from ref_file where project_id = ${project.id}`;
+		await tx`delete from cache.branch where project_id = ${project.id}`;
+		await tx`delete from cache.branch_file where project_id = ${project.id}`;
 		const refs = branches.map((b) => ({
 			project_id: project.id,
 			name: b.name,
@@ -305,13 +305,13 @@ export async function syncProject(
 		const files = branches.flatMap((b) =>
 			Object.entries(b.files).map(([path, oid]) => ({
 				project_id: project.id,
-				ref_name: b.name,
+				branch_name: b.name,
 				path,
 				oid
 			}))
 		);
-		if (refs.length) await tx`insert into ref ${tx(refs)}`;
-		if (files.length) await tx`insert into ref_file ${tx(files)}`;
+		if (refs.length) await tx`insert into cache.branch ${tx(refs)}`;
+		if (files.length) await tx`insert into cache.branch_file ${tx(files)}`;
 	});
 
 	// 4. Done detection: main's commits to the backlog since the cursor (§7.3).
@@ -336,14 +336,14 @@ export async function syncProject(
 	);
 	if (cfg.accept === 'internal' && oids.length)
 		for (const r of await sql<{ parsed_json: StoredBacklog }[]>`
-			select parsed_json from blob_parse where kind = 'backlog' and oid in ${sql(oids)}`)
+			select parsed_json from cache.blob_parse where kind = 'backlog' and oid in ${sql(oids)}`)
 			for (const i of r.parsed_json.items)
 				if (i.meta?.status === 'built' && normaliseChange(i.meta.change) === 'reviewed')
 					awaiting.push(i.id);
 	await syncDelivery(gh, sql, project, cfg, awaiting);
 
 	await sql`update project set config_json = ${sql.json(JSON.parse(JSON.stringify(cfg)))},
-		last_sync_at = now(), last_error = null where id = ${project.id}`;
+		last_sync_at = now(), last_error = null where project_id = ${project.id}`;
 
 	return {
 		branches: branches.length,
@@ -373,7 +373,7 @@ async function syncHistory(
 			last_commit_oid: string | null;
 			present_json: Record<string, { title: string; text: string }>;
 		}[]
-	>`select last_commit_oid, present_json from history_cursor where project_id = ${project.id}`;
+	>`select last_commit_oid, present_json from cache.history_cursor where project_id = ${project.id}`;
 
 	// main's commits, newest first, until the cursor. GitHub has no first-parent filter, so the
 	// first-parent line is rebuilt from the parents: commits from merged branches are not main's
@@ -483,7 +483,7 @@ async function syncHistory(
 	}
 
 	await sql.begin(async (tx) => {
-		if (!found) await tx`delete from done_item where project_id = ${project.id}`;
+		if (!found) await tx`delete from cache.done_item where project_id = ${project.id}`;
 		const done = [...state.done.values()].map((d) => ({
 			project_id: project.id,
 			item_id: d.id,
@@ -494,24 +494,25 @@ async function syncHistory(
 			pr_number: prOf.get(d.removedOid) ?? null
 		}));
 		if (done.length)
-			await tx`insert into done_item ${tx(done)}
+			await tx`insert into cache.done_item ${tx(done)}
 				on conflict (project_id, item_id) do update set title = excluded.title,
 					last_body = excluded.last_body, removed_oid = excluded.removed_oid,
 					removed_at = excluded.removed_at, pr_number = excluded.pr_number`;
 		// An item that came back is no longer done.
 		const present = [...state.present.keys()];
 		if (present.length)
-			await tx`delete from done_item where project_id = ${project.id} and item_id in ${tx(present)}`;
-		await tx`insert into history_cursor (project_id, last_commit_oid, present_json)
+			await tx`delete from cache.done_item where project_id = ${project.id} and item_id in ${tx(present)}`;
+		await tx`insert into cache.history_cursor (project_id, last_commit_oid, present_json)
 			values (${project.id}, ${state.lastOid}, ${tx.json(Object.fromEntries(state.present))})
 			on conflict (project_id) do update set last_commit_oid = excluded.last_commit_oid,
 				present_json = excluded.present_json`;
 	});
 	// Every status change, for cycle time and the founder queue's ages (PM9). The rows are keyed, so
-	// walking again from the start writes the same ones. Outside the transaction above: before the
-	// migration the table is missing, which must not undo the cursor.
+	// walking again from the start writes the same ones. Outside the transaction above, so a failure
+	// here must not undo the cursor.
 	try {
-		if (!found) await sql`delete from event where project_id = ${project.id} and kind = 'status'`;
+		if (!found)
+			await sql`delete from cache.delivery_event where project_id = ${project.id} and kind = 'status'`;
 		await saveEvents(
 			sql,
 			project.id,
@@ -524,8 +525,7 @@ async function syncHistory(
 			}))
 		);
 	} catch (e) {
-		if ((e as { code?: string })?.code !== '42P01')
-			report('delivery', { projectId: project.id }, e, { step: 'status changes' });
+		report('delivery', { projectId: project.id }, e, { step: 'status changes' });
 	}
 	return { newCommits: line.length, done: state.done.size };
 }
@@ -564,15 +564,22 @@ export async function syncInstallations(
 			await asApp.rest<AppInstallation[]>(installs);
 		for (const inst of list.body) {
 			listed.push(inst.id);
-			const [row] = await sql<{ tenant_id: string | null; status: string | null }[]>`
-				insert into installation (id, account_login, account_type, account_id, repository_selection, suspended_at)
+			const [row] = await sql<
+				{ installation_id: string; tenant_id: string | null; status: string | null }[]
+			>`
+				insert into installation (github_installation_id, github_account_login, github_account_type,
+					github_account_id, repository_selection, suspended_at)
 				values (${inst.id}, ${inst.account?.login ?? ''}, ${inst.account?.type ?? null}, ${inst.account?.id ?? null},
 					${inst.repository_selection ?? null}, ${inst.suspended_at})
-				on conflict (id) do update set account_login = excluded.account_login,
-					account_type = excluded.account_type, account_id = excluded.account_id,
+				on conflict (github_installation_id) where deleted_at is null
+				do update set github_account_login = excluded.github_account_login,
+					github_account_type = excluded.github_account_type,
+					github_account_id = excluded.github_account_id,
 					repository_selection = excluded.repository_selection,
 					suspended_at = excluded.suspended_at, removed_at = null
-				returning tenant_id, (select status from tenant where id = installation.tenant_id) as status`;
+				returning installation_id, tenant_id,
+					(select status from tenant where tenant_id = installation.tenant_id
+						and deleted_at is null) as status`;
 			const tenantId = row.tenant_id;
 			const status = row.status;
 			// Unclaimed, or its tenant is suspended or gone: nothing is synced, and nothing is marked
@@ -580,7 +587,8 @@ export async function syncInstallations(
 			if (!tenantId || status !== 'active') {
 				if (tenantId)
 					for (const p of await sql<{ github_repo_id: string }[]>`
-						select github_repo_id from project where installation_id = ${inst.id}`)
+						select github_repo_id from project
+						where installation_id = ${row.installation_id} and deleted_at is null`)
 						seen.push(Number(p.github_repo_id));
 				continue;
 			}
@@ -591,15 +599,15 @@ export async function syncInstallations(
 				const page: { body: { repositories: InstalledRepo[] }; next: string | null } =
 					await gh.rest<{ repositories: InstalledRepo[] }>(url);
 				for (const r of page.body.repositories) {
-					const [row] = await sql<{ initialised_at: Date | null }[]>`
+					const [saved] = await sql<{ initialised_at: Date | null }[]>`
 						insert into project (github_repo_id, owner, repo, installation_id, tenant_id)
-						values (${r.id}, ${r.owner.login}, ${r.name}, ${inst.id}, ${tenantId})
-						on conflict (github_repo_id) do update set owner = excluded.owner, repo = excluded.repo,
+						values (${r.id}, ${r.owner.login}, ${r.name}, ${row.installation_id}, ${tenantId})
+						on conflict (github_repo_id) where deleted_at is null do update set owner = excluded.owner, repo = excluded.repo,
 							installation_id = excluded.installation_id, tenant_id = excluded.tenant_id
 						returning initialised_at`;
 					seen.push(r.id);
 					// A repository not set up yet is, unless it is archived (nobody is working in it).
-					if (initialise && row && !row.initialised_at && !r.archived) {
+					if (initialise && saved && !saved.initialised_at && !r.archived) {
 						try {
 							const state = await initialise(gh, {
 								owner: r.owner.login,
@@ -607,7 +615,7 @@ export async function syncInstallations(
 								defaultBranch: r.default_branch
 							});
 							if (state === 'done')
-								await sql`update project set initialised_at = now() where github_repo_id = ${r.id}`;
+								await sql`update project set initialised_at = now() where github_repo_id = ${r.id} and deleted_at is null`;
 						} catch (e) {
 							report('set up repository', { tenantId }, e, { repo: `${r.owner.login}/${r.name}` });
 						}
@@ -620,17 +628,17 @@ export async function syncInstallations(
 	}
 	// An installation GitHub no longer lists was uninstalled: marked, as projects are below.
 	if (listed.length)
-		await sql`update installation set removed_at = coalesce(removed_at, now()) where id <> all(${listed})`;
-	// Repositories no longer in any installation are marked, not deleted (migration 007), and
+		await sql`update installation set removed_at = coalesce(removed_at, now())
+			where github_installation_id <> all(${listed}) and deleted_at is null`;
+	// Repositories no longer in any installation are marked, not deleted, and
 	// unmarked if they come back. Only after a complete listing: an error above stops before this,
 	// and an empty one is more likely a fault than every repository removed.
 	if (seen.length)
 		await sql`update project set uninstalled_at = case
 				when github_repo_id = any(${seen}) then null
-				else coalesce(uninstalled_at, now()) end`.catch((e: { code?: string }) => {
-			if (e?.code !== '42703') throw e;
-		});
+				else coalesce(uninstalled_at, now()) end
+			where deleted_at is null`;
 	// A tenant over its plan's project limit keeps the pinned and the oldest; the rest stop syncing (§7.2).
-	for (const t of touchedTenants) await applyProjectLimit(sql, String(t));
+	for (const t of touchedTenants) await applyProjectLimit(sql, t);
 	return seen.length;
 }
