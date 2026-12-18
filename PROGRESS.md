@@ -104,3 +104,10 @@ Sizes are rough: S is about half a day of agent work, M is a day or two.
 - **2026-10-14** The tool merges each edit's PR straight away, so main stays current (`auto_merge`,
   default on). CI and the review skip the `projectmagic` branch, and CI skips pushes to main that
   change only `backlog.md` (`spec.md` §10.2, §10.4).
+- **2026-12-18** (PM86, for Nick to confirm) Project Magic departs from the standard's default stack
+  (`standards.md` §2): it stays a SvelteKit-only app, with no Go API behind it, because it has no other
+  client and no engine to share between browser and server, so the BFF split would add a service and buy
+  nothing. It runs SvelteKit 3, not 2. Postgres stays on 17 until Neon offers 18 for the project, then moves.
+- **2026-12-18** (PM86) `standards.md` is pinned at v0.1.0, the latest release. Refresh it with
+  `make standards` when a later version is released.
+

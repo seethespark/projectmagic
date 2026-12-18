@@ -7,7 +7,7 @@ Magic can read its own backlog.
 ## After v0.1
 
 ### PM86 The standard's repo files, Makefile targets and gitleaks
-**Status:** todo · **Size:** S · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `chore/pm86-standard-files` · **Change:** routine
 
 Standards §2 and §3 *Security*. Project Magic has `README.md`, `spec.md`, `PROGRESS.md`, the backlog files,
 `.projectmagic.yml` and `PR-REVIEW.md`. It is missing:
@@ -27,6 +27,12 @@ PM100's journeys also use) and `standards`.
 **Decisions to record in `PROGRESS.md`,** for Nick to confirm on the PR: Project Magic stays SvelteKit-only,
 with no Go API behind it, because it has no other clients and no engine to share. It runs SvelteKit 3, not 2.
 Postgres moves from 17 to 18 when Neon offers it for the project.
+
+**Built:** all of the above. `make seed` makes the team `acme-demo` with four people and the `orchard` and
+`lantern` projects from the parser's fixtures, stored as a sync stores them, and refuses a database that isn't
+on this machine. The pre-commit hook uses gitleaks or its Docker image. The stack decision is in
+`PROGRESS.md`, for Nick to confirm. `standards.md` is v0.1.0, the latest release.
+
 
 ### PM87 Write intent.md
 **Status:** todo · **Size:** S · **Type:** chore · **Epic:** EP4 · **For:** person.nickwhiteley

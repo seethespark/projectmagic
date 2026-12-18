@@ -3,7 +3,8 @@
 // with no Origin (PM43), and SvelteKit's own check, which can't make exceptions, refused every one. This
 // is the same rule as SvelteKit's `is_csrf_forbidden`, with that exception.
 
-/** Routes that check a signature over the whole request, which stands in for the origin. */
+/** Routes that check a signature over the whole request, which stands in for the origin. Each must be a
+ * machine route that checks it: routes.test.ts says so. */
 export const SIGNED_FORM_ROUTES = new Set(['/api/slack/interact']);
 
 const FORM_TYPES = [

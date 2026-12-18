@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from './config.ts';
 import { parseBacklog } from './backlog.ts';
@@ -68,5 +69,12 @@ describe('scaffold', () => {
 	it('writes a backlog with no items for the parser to trip on', () => {
 		const [b] = scaffold('x', 'main', []);
 		expect(parseBacklog(b.content).items).toEqual([]);
+	});
+});
+
+describe('this repository’s own AGENTS.md (PM86)', () => {
+	it('carries the agent section Project Magic writes into every repository', () => {
+		expect(readFileSync('AGENTS.md', 'utf8')).toContain(agentSection('PM'));
+		expect(readFileSync('CLAUDE.md', 'utf8')).toBe('@AGENTS.md\n');
 	});
 });

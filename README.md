@@ -265,7 +265,13 @@ make dev        # the dev server
 make test       # unit tests, type check and lint
 make test-e2e   # Playwright
 make build      # a production build
+make seed       # a demo team, people and projects in a local database
+make generate   # regenerate the golden parses, the routes snapshot and SvelteKit's types
 ```
+
+`make install` (which the others run first) turns on a pre-commit hook that checks for secrets with
+gitleaks, installed or through Docker. Agents' rules are in `AGENTS.md`, after the shared
+[See The Spark standards](standards.md).
 
 On GitHub, `.github/workflows/ci.yml` runs all of these on every pull request,
 the database tests included, and `pr-review.yml` reviews every pull request with
