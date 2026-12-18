@@ -9,7 +9,16 @@ export type Position =
 	| { before: string }
 	| { after: string }
 	/** First or last in a section, by its index; for an empty section, after its intro. */
-	| { section: number; at: 'start' | 'end' };
+	| { section: number; at: 'start' | 'end' }
+	/** Last in the `## Triage` section, made at the end of the file if there is none (PM69). */
+	| { triage: true };
+
+/** The section new items wait in until a person places them (PM69), and what it says. */
+export const TRIAGE = 'Triage';
+const TRIAGE_INTRO =
+	'_Raised from Slack. A person places each item, or removes it, before an agent takes it._';
+const isTriage = (s: { titleText: string; file?: string | null }) =>
+	!s.file && s.titleText.trim().toLowerCase() === TRIAGE.toLowerCase();
 
 export interface NewItem {
 	id: string;
@@ -168,6 +177,7 @@ function insertionPoint(
 ): { at: number; after: boolean } {
 	if ('before' in to) return { at: find(b, to.before).start, after: false };
 	if ('after' in to) return { at: find(b, to.after).end, after: true };
+	if ('triage' in to) throw new SpliceError('Only a new item goes to triage.');
 	// A backlog with no `##` sections (a new repository's) takes its items after the preamble.
 	if (!b.sections.length && to.section === 0) {
 		const items = b.items.filter((i) => i.id !== exclude);
@@ -225,6 +235,23 @@ export function splice(text: string, op: Op, parsed?: Backlog): string {
 		case 'add': {
 			if (b.items.some((i) => i.id === op.item.id))
 				throw new SpliceError(`${op.item.id} is already in use`);
+			if ('triage' in op.to) {
+				const has = b.sections.find(isTriage);
+				if (has)
+					return insert(
+						text,
+						insertionPoint(b, text, { section: has.index, at: 'end' }),
+						itemBlock(op.item)
+					);
+				const made = `${text.replace(/\s*$/, '')}\n\n## ${TRIAGE}\n\n${TRIAGE_INTRO}\n`;
+				const b2 = parseBacklog(made);
+				const s = b2.sections.find(isTriage)!;
+				return insert(
+					made,
+					insertionPoint(b2, made, { section: s.index, at: 'end' }),
+					itemBlock(op.item)
+				);
+			}
 			return insert(text, insertionPoint(b, text, op.to), itemBlock(op.item));
 		}
 		case 'move': {

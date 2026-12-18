@@ -33,6 +33,11 @@ vi.mock('$app/env/private', () => ({
 let status = 'built';
 vi.mock('./project-state.ts', () => ({
 	loadProjectState: async () => ({
+		hasBacklog: true,
+		bugsFile: 'bugs.md',
+		bugPrefix: 'BUG',
+		newIdPrefix: 'WE',
+		usedIds: ['WE1', 'BUG1'],
 		items: [
 			{
 				id: 'WE1',
@@ -47,14 +52,20 @@ vi.mock('./project-state.ts', () => ({
 		]
 	})
 }));
-type Call = { user: string; op: Record<string, unknown> };
+type Call = { user: string; op: Record<string, unknown>; file?: string | null };
 let made: Call[] = [];
 let outcome: () => unknown = () => ({ kind: 'merged' });
 vi.mock('./edits.ts', () => ({
 	edits: {
 		batching: async () => false,
-		edit: async (user: { label: string }, _p: unknown, op: Record<string, unknown>) => {
-			made.push({ user: user.label, op });
+		edit: async (
+			user: { label: string },
+			_p: unknown,
+			op: Record<string, unknown>,
+			_base: unknown,
+			file?: string | null
+		) => {
+			made.push({ user: user.label, op, file });
 			return outcome();
 		},
 		commentOnPrs: async () => 0
@@ -72,6 +83,7 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 	let POST: typeof import('../../routes/api/slack/interact/+server.ts').POST;
 	const ids: Record<string, string> = {};
 	let replies: { to: string; text: string }[] = [];
+	let slack: { method: string; params: Record<string, string> }[] = [];
 	const press = async (payload: Record<string, unknown>, headers?: Record<string, string>) => {
 		const body = new URLSearchParams({ payload: JSON.stringify(payload) }).toString();
 		const res = await POST({
@@ -128,7 +140,17 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 		replies = [];
 		status = 'built';
 		outcome = () => ({ kind: 'merged' });
+		slack = [];
 		vi.stubGlobal('fetch', async (to: string, init: RequestInit) => {
+			if (to.startsWith('https://slack.com/api/')) {
+				const params = Object.fromEntries(new URLSearchParams(String(init.body)));
+				slack.push({ method: to.slice(22), params });
+				return Response.json({
+					ok: true,
+					channel: { id: 'D1' },
+					permalink: 'https://acme.slack.com/archives/C1/p9'
+				});
+			}
 			replies.push({ to, text: JSON.parse(String(init.body)).text });
 			return new Response('ok');
 		});
@@ -247,5 +269,109 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 	it('posts replies only to Slack', async () => {
 		await A.reply('https://evil.test/x', 'hi');
 		expect(replies).toEqual([]);
+	});
+
+	describe('raising an item (PM69)', () => {
+		const shortcut = (who: string, extra: Record<string, unknown> = {}) => ({
+			type: 'shortcut',
+			callback_id: 'raise',
+			team: { id: 'T1' },
+			user: { id: who },
+			trigger_id: 'trig',
+			...extra
+		});
+		const viewOf = () => JSON.parse(slack.find((c) => c.method === 'views.open')!.params.view);
+		const submit = (values: Record<string, unknown>, meta = '{}') =>
+			press({
+				type: 'view_submission',
+				team: { id: 'T1' },
+				user: { id: 'U-BO' },
+				view: { callback_id: 'raise', private_metadata: meta, state: { values } }
+			});
+		const pick = (v: string) => ({ value: { selected_option: { value: v } } });
+		const typed = (v: string) => ({ value: { value: v } });
+
+		it('offers the projects they may edit, and starts from a message', async () => {
+			await sql!`update slack_install set bot_token_enc = ${(await import('./crypto.ts')).encrypt('xoxb', Buffer.alloc(32, 7).toString('base64'))}`;
+			await press(
+				shortcut('U-BO', {
+					type: 'message_action',
+					callback_id: 'raise_message',
+					channel: { id: 'C1' },
+					message: { text: 'The export is broken', ts: '1.2' }
+				})
+			);
+			const view = viewOf();
+			expect(view.callback_id).toBe('raise');
+			expect(view.blocks[0].element.options).toEqual([
+				{ text: { type: 'plain_text', text: 'web' }, value: ids.web }
+			]);
+			expect(view.blocks[3].element.initial_value).toBe('The export is broken');
+			expect(JSON.parse(view.private_metadata)).toEqual({
+				link: 'https://acme.slack.com/archives/C1/p9'
+			});
+		});
+
+		it('says why there is nothing to raise for someone who may only look or isn’t linked', async () => {
+			await press(shortcut('U-CY'));
+			expect(viewOf().blocks[0].text.text).toContain('can’t add items');
+			slack = [];
+			await press(shortcut('U-NOBODY'));
+			expect(viewOf().blocks[0].text.text).toContain('Link your Slack account');
+		});
+
+		it('commits a feature to Triage and a bug to the bugs file, and links to it', async () => {
+			await submit(
+				{
+					project: pick(ids.web),
+					type: pick('feature'),
+					title: typed('Export to CSV'),
+					detail: typed('Customers ask.')
+				},
+				JSON.stringify({ link: 'https://acme.slack.com/archives/C1/p9' })
+			);
+			expect(made[0]).toMatchObject({
+				user: 'bo',
+				file: null,
+				op: { op: 'add', to: { triage: true }, item: { id: 'WE2', title: 'Export to CSV' } }
+			});
+			expect((made[0].op.item as { body: string }).body).toBe(
+				'Raised by @bo in Slack, from [this message](https://acme.slack.com/archives/C1/p9), for triage.\n\n> Customers ask.'
+			);
+			const said = slack.find((c) => c.method === 'chat.postMessage')!.params.text;
+			expect(said).toBe(`Raised WE2. ${O}/p/web/i/WE2`);
+			made = [];
+			await submit({ project: pick(ids.web), type: pick('bug'), title: typed('Crash') });
+			expect(made[0]).toMatchObject({ file: 'bugs.md', op: { item: { id: 'BUG2' } } });
+		});
+
+		it('asks for a title, and refuses a project they can’t edit', async () => {
+			const res = await submit({
+				project: pick(ids.web),
+				type: pick('feature'),
+				title: typed(' ')
+			});
+			expect(await res.json()).toEqual({
+				response_action: 'errors',
+				errors: { title: 'Give it a title.' }
+			});
+			await sql!`update membership set role = 'viewer' where user_id = ${ids.bo}`;
+			await submit({ project: pick(ids.web), type: pick('feature'), title: typed('T') });
+			await sql!`update membership set role = 'editor' where user_id = ${ids.bo}`;
+			expect(made).toEqual([]);
+			expect(slack.find((c) => c.method === 'chat.postMessage')!.params.text).toBe(
+				'You can’t change web’s backlog now.'
+			);
+		});
+
+		it('drops a link that isn’t Slack’s', async () => {
+			await submit(
+				{ project: pick(ids.web), type: pick('feature'), title: typed('T') },
+				JSON.stringify({ link: 'https://evil.test/x' })
+			);
+			expect((made[0].op.item as { body: string }).body).toBe(
+				'Raised by @bo in Slack, for triage.'
+			);
+		});
 	});
 });

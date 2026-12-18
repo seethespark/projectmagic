@@ -414,7 +414,7 @@ Two limits: their comments aren't posted on an item's pull requests, and where m
 request that began with one of their edits waits for a person, because GitHub won't let the App approve its own.
 
 ### PM69 Raise an item from Slack
-**Status:** todo · **Size:** M · **Type:** feature · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **For:** person · **Branch:** `feat/pm69-slack-raise` · **Change:** customer
 
 Raised by Nick on 2026-12-16. Follows PM43, whose Slack app it needs, and PM70. Product managers, business
 analysts and support raise bugs, chores and ideas, and many of them have no GitHub account. From
@@ -428,6 +428,10 @@ commits the item to `backlog.md`, or `bugs.md` for a bug, and replies with a lin
 
 The commit is made as the person when they have a GitHub account, and by the GitHub App when they
 don't (PM70).
+
+**Built:** two Slack shortcuts (global, and a message's menu) open the form; a bug goes to the bugs file and
+anything else to a `## Triage` section, `For: person`, with the detail quoted. Needs both shortcuts added in
+the Slack app's *Interactivity & Shortcuts* (see the pull request). Not tried against real Slack.
 
 ### PM46 In Review gets the Accept button
 **Status:** done · **Size:** S · **For:** agent
@@ -952,7 +956,7 @@ cache with the caller's permissions. Writes keep going through git, so the files
 whether to allow them is PM38's question.
 
 ### PM43 A Slack app: digest to each person, and Accept from Slack
-**Status:** built · **Waiting:** Nick's check · **Size:** M–L · **Type:** feature · **For:** agent.claude.opus · **Branch:** `feat/pm43-buttons` · **Change:** customer
+**Status:** built · **Waiting:** Nick's check · **Size:** M–L · **Type:** feature · **For:** person · **Branch:** `feat/pm43-buttons` · **Change:** customer
 
 Follows PM39's webhook digest. A Slack app installed per tenant by OAuth, with its bot token
 stored encrypted, sends each person a direct message with what waits on them. Each built item
