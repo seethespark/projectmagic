@@ -1612,7 +1612,7 @@ press's `response_url`, which must be on `hooks.slack.com`, seen only by the per
 
 - **Accept** makes the same edit as the Board's: the item to done, recorded as an acceptance.
 - **Send back** opens a form (`views.open`, with the workspace's bot token) asking what is wrong, at most
-  4,000 characters, and adds it as the person's comment, as on the item page: the item goes back to todo,
+  3,000 characters (Slack's limit), of an item still built or in review, and adds it as the person's comment, as on the item page: the item goes back to todo,
   and the comment is posted on its open pull requests, agent mentions quoted.
 - The edit is the person's own: with their GitHub sign-in, held in their batch when they batch, or by the
   GitHub App for someone with no GitHub account, under §11.2a's limits. An expired sign-in is answered

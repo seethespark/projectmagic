@@ -97,6 +97,31 @@ describe('Accept and Send back (PM43)', () => {
 		expect(m.blocks.length).toBeLessThanOrEqual(50);
 	});
 
+	it('leaves room for every project, and keeps a long title inside a section', () => {
+		const many = Array.from({ length: 20 }, (_, n) => ({
+			...project([built(`P${n}`)]),
+			name: `p${n}`,
+			accept: '7'
+		}));
+		const m = slackDigest(many, [], S, true)!;
+		expect(m.blocks.length).toBeLessThanOrEqual(50);
+		expect(text(m)).toContain('P19');
+		const long = slackDigest(
+			[
+				{
+					...project([built('WE1')]),
+					accept: '7',
+					items: [{ ...built('WE1'), title: 'x'.repeat(5000) }]
+				}
+			],
+			[],
+			S,
+			true
+		)!;
+		for (const b of long.blocks)
+			expect(((b as { text?: { text: string } }).text?.text ?? '').length).toBeLessThan(3000);
+	});
+
 	it('reads only a well-formed button', () => {
 		expect(readButton(buttonValue('7', 'WE1'))).toEqual({ project: '7', item: 'WE1' });
 		expect(readButton('7:WE1 x')).toBeNull();

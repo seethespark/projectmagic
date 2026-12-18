@@ -140,11 +140,13 @@ export async function sendBackFromSlack(
 	if (!b) return 'That button is broken. Open the item in Project Magic instead.';
 	const why = text.replace(/\r\n/g, '\n').trim();
 	if (!why) return 'Say what is wrong, then send it back.';
-	if (why.length > 4000) return 'Keep it under 4000 characters.';
+	if (why.length > 3000) return 'Keep it under 3000 characters.';
 	const may = await mayAct(userId, b.project, 'edit');
 	if (!may.ok) return may.text;
 	const it = await itemNow(may.user, may.project, b.item);
 	if (!it) return `${b.item} is no longer in ${may.project.name}’s backlog.`;
+	if (it.status !== 'built' && it.status !== 'in review')
+		return `${it.id} is ${it.status} now, so there is nothing to send back. Comment on it in Project Magic instead: ${origin}/p/${may.project.param}/i/${encodeURIComponent(it.id)}`;
 	const user = may.user;
 	const op: Op = {
 		op: 'comment',

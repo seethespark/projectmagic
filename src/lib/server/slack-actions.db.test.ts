@@ -207,6 +207,14 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 		expect(replies[0].text).toBe('Sent back WE1.');
 	});
 
+	it('sends back only an item still waiting to be checked', async () => {
+		status = 'todo';
+		expect(await A.sendBackFromSlack(ids.bo, `${ids.web}:WE1`, 'Wrong.', O)).toBe(
+			`WE1 is todo now, so there is nothing to send back. Comment on it in Project Magic instead: ${O}/p/web/i/WE1`
+		);
+		expect(made).toEqual([]);
+	});
+
 	it('asks for words before sending back', async () => {
 		const res = await press({
 			type: 'view_submission',

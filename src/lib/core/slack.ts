@@ -29,6 +29,9 @@ const label = (s: string) => esc(s).replace(/\|/g, '¦');
 const link = (url: string, text: string) =>
 	`<${url.replace(/[<>|]/g, encodeURIComponent)}|${label(text)}>`;
 
+/** Titles and reasons come from repositories and can be any length: one line stays well inside a section. */
+const short = (s: string, most = 300) => (s.length > most ? `${s.slice(0, most - 1)}…` : s);
+
 const about = (i: DigestItem) => {
 	const age = i.days === null ? '' : i.days === 0 ? ', today' : `, ${i.days}d`;
 	return `${KIND[i.kind]}${age}`;
@@ -74,7 +77,7 @@ export function sendBackView(id: string, meta: string) {
 					type: 'plain_text_input',
 					action_id: 'text',
 					multiline: true,
-					max_length: 4000
+					max_length: 3000
 				}
 			}
 		]
@@ -109,9 +112,11 @@ export function slackDigest(
 		let lines = [`*${link(p.url, p.name)}*`];
 		let shown = 0;
 		for (const i of p.items.slice(0, MOST)) {
-			const why = i.waiting && i.kind !== 'reply' ? ` — ${esc(i.waiting)}` : '';
-			const line = `• ${link(i.url, i.id)} ${esc(i.title)} (${about(i)})${why}`;
-			if (p.accept && i.kind === 'built' && left > 0) {
+			const why = i.waiting && i.kind !== 'reply' ? ` — ${esc(short(i.waiting))}` : '';
+			const line = `• ${link(i.url, i.id)} ${esc(short(i.title))} (${about(i)})${why}`;
+			// Buttons only while there is room for them and a section for each project still to come.
+			const room = blocks.length + 4 + (some.length - some.indexOf(p)) <= 48;
+			if (p.accept && i.kind === 'built' && left > 0 && room) {
 				// A built item they may accept stands on its own, with its two buttons.
 				left--;
 				if (lines.length) blocks.push(section(lines.join('\n')));
