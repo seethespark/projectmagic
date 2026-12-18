@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { say } from '#lib/text.ts';
 	import { ago } from '#lib/format.ts';
 
 	let { data, form } = $props();
@@ -7,7 +8,8 @@
 <svelte:head><title>Users · Admin · Project Magic</title></svelte:head>
 
 {#if form?.done}<p class="flash" role="status">{form.done}</p>{/if}
-{#if form?.reason}<p class="flash error" role="alert">{form.reason}</p>{/if}
+{#if form?.problem}<p class="flash error" role="alert">{say(form.problem)}</p>
+{:else if form?.reason}<p class="flash error" role="alert">{form.reason}</p>{/if}
 
 <form method="GET" role="search" class="form">
 	<input

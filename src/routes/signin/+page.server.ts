@@ -1,5 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { emailPeopleOn, requestSignIn } from '#lib/server/email-people.ts';
+import { say } from '#lib/text.ts';
 import { emailProblem } from '#lib/core/email.ts';
 import { localPath } from '#lib/server/edit-actions.ts';
 import { getSignup } from '#lib/server/platform.ts';
@@ -26,8 +27,8 @@ export const actions: Actions = {
 	 * address, so it doesn't say who has an account. */
 	email: async ({ request, url }) => {
 		const email = String((await request.formData()).get('email') ?? '').trim();
-		const problem = emailProblem(email);
-		if (problem) return fail(400, { reason: problem, email });
+		const bad = emailProblem(email);
+		if (bad) return fail(400, { reason: say(bad), email });
 		const next = url.searchParams.get('next');
 		await requestSignIn(email, (next && localPath(next)) ?? '/', url.origin);
 		return { sent: email };

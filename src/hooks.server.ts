@@ -24,14 +24,15 @@ import { userClient } from '#lib/server/user-token.ts';
 import { waitUntil } from '@vercel/functions';
 import { sessionUser } from '#lib/server/users.ts';
 import { error, redirect } from '@sveltejs/kit';
-import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
+import { sequence, type Handle, type HandleServerError } from '@sveltejs/kit/hooks';
+import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { errorText } from '#lib/core/ops.ts';
 import { crossSiteForm } from '#lib/core/csrf.ts';
 import { failed, recordError } from '#lib/server/ops.ts';
 // Registers the alerts' check after a recorded failure (PM55).
 import '#lib/server/alerts.ts';
 
-export const handle: Handle = async ({ event, resolve }) => {
+const app: Handle = async ({ event, resolve }) => {
 	event.locals.user = null;
 	event.locals.memberships = [];
 	event.locals.tenant = null;
@@ -151,6 +152,15 @@ export const handle: Handle = async ({ event, resolve }) => {
 /** An unexpected error (PM48): recorded with a reference the person can quote, which the error
  * page shows. Errors the app means (`error(403, …)`) and SvelteKit's own, such as a 404, are not
  * faults, and keep their status and message. */
+/** The reader's locale (PM92): a cookie, then the browser's language, then en-GB, set for the request
+ * and written into `<html lang>`. No locale in URLs, so the request is never rewritten. */
+const i18n: Handle = ({ event, resolve }) =>
+	paraglideMiddleware(event.request, ({ locale }) =>
+		resolve(event, { transformPageChunk: ({ html }) => html.replace('%paraglide.lang%', locale) })
+	);
+
+export const handle = sequence(i18n, app);
+
 export const handleError: HandleServerError = async (caught) => {
 	if (caught.kind !== 'unknown') return;
 	const { error, event } = caught;

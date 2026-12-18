@@ -8,11 +8,12 @@ import { db } from './db.ts';
 import type { GitHubAccess } from './installations.ts';
 import { planOf, usageOf } from './plans.ts';
 import { hasRoom } from '#lib/core/plans.ts';
+import { problem, type Problem } from '#lib/core/problem.ts';
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export const INVITATION_DAYS = 14;
-const LAST_ADMIN = 'A team needs at least one active admin. Make someone else an admin first.';
+const LAST_ADMIN = problem('team.last_admin');
 
 const isTrigger = (e: unknown) => (e as { code?: string })?.code === '23514';
 
@@ -73,7 +74,7 @@ async function otherAdmin(tenantId: string, userId: string, tx = db()): Promise<
 	return r.n > 0;
 }
 
-export type Result = { ok: true } | { ok: false; reason: string };
+export type Result = { ok: true } | { ok: false; problem: Problem };
 
 export async function setMemberRole(
 	tenantId: string,
@@ -83,14 +84,14 @@ export async function setMemberRole(
 ): Promise<Result> {
 	const [m] = await db()<{ role: TenantRole }[]>`
 		select role from tenant_member where tenant_id = ${tenantId} and user_id = ${userId}`;
-	if (!m) return { ok: false, reason: 'They are not a member.' };
+	if (!m) return { ok: false, problem: problem('team.not_member') };
 	if (m.role === role) return { ok: true };
 	const [who] = await db()<{ by_email: boolean }[]>`
 		select github_id is null as by_email from app_user where id = ${userId}`;
 	if (role === 'admin' && who?.by_email)
-		return { ok: false, reason: 'A team admin needs a GitHub account.' };
+		return { ok: false, problem: problem('team.admin_needs_github') };
 	if (m.role === 'admin' && !(await otherAdmin(tenantId, userId)))
-		return { ok: false, reason: LAST_ADMIN };
+		return { ok: false, problem: LAST_ADMIN };
 	try {
 		await db().begin(async (tx) => {
 			await tx`update tenant_member set role = ${role} where tenant_id = ${tenantId} and user_id = ${userId}`;
@@ -98,7 +99,7 @@ export async function setMemberRole(
 				values (${tenantId}, ${actorId}, 'member.role', ${`user:${userId}`}, ${tx.json({ before: m.role, after: role })})`;
 		});
 	} catch (e) {
-		if (isTrigger(e)) return { ok: false, reason: LAST_ADMIN };
+		if (isTrigger(e)) return { ok: false, problem: LAST_ADMIN };
 		throw e;
 	}
 	return { ok: true };
@@ -141,9 +142,9 @@ export async function removeMember(
 ): Promise<Result> {
 	const [m] = await db()<{ role: TenantRole }[]>`
 		select role from tenant_member where tenant_id = ${tenantId} and user_id = ${userId}`;
-	if (!m) return { ok: false, reason: 'They are not a member.' };
+	if (!m) return { ok: false, problem: problem('team.not_member') };
 	if (m.role === 'admin' && !(await otherAdmin(tenantId, userId)))
-		return { ok: false, reason: LAST_ADMIN };
+		return { ok: false, problem: LAST_ADMIN };
 	const left = actorId === userId;
 	try {
 		await db().begin(async (tx) => {
@@ -152,7 +153,7 @@ export async function removeMember(
 				values (${tenantId}, ${actorId}, ${left ? 'member.left' : 'member.removed'}, ${`user:${userId}`}, null)`;
 		});
 	} catch (e) {
-		if (isTrigger(e)) return { ok: false, reason: LAST_ADMIN };
+		if (isTrigger(e)) return { ok: false, problem: LAST_ADMIN };
 		throw e;
 	}
 	return { ok: true };
@@ -219,7 +220,7 @@ export async function invitationsFor(who: {
 	return rows.map(toInvitation);
 }
 
-export type InviteResult = { ok: true; token: string } | { ok: false; reason: string };
+export type InviteResult = { ok: true; token: string } | { ok: false; problem: Problem };
 
 /** Invites a GitHub login, already checked against GitHub (`ghUser`). Held against the numeric id.
  * Another open invitation for the same person is replaced. */
@@ -233,7 +234,8 @@ export async function createInvitation(
 	const [already] = await db()`
 		select 1 from tenant_member m join app_user u on u.id = m.user_id
 		where m.tenant_id = ${tenantId} and u.github_id = ${ghUser.id}`;
-	if (already) return { ok: false, reason: `${ghUser.login} is already a member.` };
+	if (already)
+		return { ok: false, problem: problem('team.already_member', { login: ghUser.login }) };
 	// At the member limit there are no new invitations; waiting ones count, so a tenant can't invite its way past it.
 	const [plan, usage] = await Promise.all([planOf(tenantId), usageOf(tenantId)]);
 	const [{ waiting }] = await db()<{ waiting: number }[]>`
@@ -242,7 +244,7 @@ export async function createInvitation(
 	if (!hasRoom(usage.members + waiting, plan.limits.members))
 		return {
 			ok: false,
-			reason: `Your plan allows ${plan.limits.members} members, and they are taken or promised.`
+			problem: problem('plan.member_limit', { limit: plan.limits.members ?? 0 })
 		};
 	const token = randomToken(32);
 	await db().begin(async (tx) => {
@@ -291,7 +293,7 @@ export async function acceptInvitation(
 	user: { id: string; githubId: string | null; loginEmail?: string | null },
 	invitationId: string,
 	held = false
-): Promise<{ ok: true; tenantId: string } | { ok: false; reason: string }> {
+): Promise<{ ok: true; tenantId: string } | { ok: false; problem: Problem }> {
 	return db().begin((tx) => acceptIn(tx as never, user, invitationId, held));
 }
 
@@ -301,7 +303,7 @@ export async function acceptIn(
 	user: { id: string; githubId: string | null; loginEmail?: string | null },
 	invitationId: string,
 	held = false
-): Promise<{ ok: true; tenantId: string } | { ok: false; reason: string }> {
+): Promise<{ ok: true; tenantId: string } | { ok: false; problem: Problem }> {
 	const [i] = await tx<
 		{
 			id: string;
@@ -318,7 +320,7 @@ export async function acceptIn(
 			(to_jsonb(s)->>'email_members')::boolean as email_members, s.access
 		from invitation i join tenant t on t.id = i.tenant_id left join tenant_setting s on s.tenant_id = t.id
 		where i.id = ${invitationId} and t.status <> 'deleted' and ${tx.unsafe(OPEN)} for update of i`;
-	if (!i) return { ok: false, reason: 'That invitation has expired or was withdrawn.' } as const;
+	if (!i) return { ok: false, problem: problem('invitation.gone') } as const;
 	const [members] = await tx<
 		{ n: number }[]
 	>`select count(*)::int as n from tenant_member where tenant_id = ${i.tenant_id}`;
@@ -326,19 +328,19 @@ export async function acceptIn(
 		await tx`select 1 from tenant_member where tenant_id = ${i.tenant_id} and user_id = ${user.id}`;
 	const limit = (await planOf(String(i.tenant_id))).limits.members;
 	if (!already && !hasRoom(members.n, limit))
-		return { ok: false, reason: 'This team is full. Ask its admins to make room.' } as const;
+		return { ok: false, problem: problem('team.full') } as const;
 	if (i.github_id !== null) {
 		if (String(i.github_id) !== user.githubId)
-			return { ok: false, reason: 'That invitation is for a different GitHub account.' } as const;
+			return { ok: false, problem: problem('invitation.other_github_account') } as const;
 	} else if (
 		!held &&
 		(!i.email || !user.loginEmail || i.email.toLowerCase() !== user.loginEmail.toLowerCase())
 	)
-		return { ok: false, reason: 'That invitation is for a different address.' } as const;
+		return { ok: false, problem: problem('invitation.other_address') } as const;
 	if (!user.githubId && !i.email_members)
 		return {
 			ok: false,
-			reason: 'This team no longer takes people without a GitHub account. Ask its admins.'
+			problem: problem('team.no_email_members')
 		} as const;
 	await tx`insert into tenant_member (tenant_id, user_id, role, source, invited_by)
 		values (${i.tenant_id}, ${user.id}, ${i.role}, 'invited', ${i.invited_by})
@@ -424,8 +426,8 @@ export async function setJoinByGithub(
 
 /** A person deleting their own account (§8.4): their roles and tokens go, and their edit-log rows
  * stay without them. Refused while they are the last admin of a tenant or of the service. */
-export async function deleteAccount(userId: string, problem: string | null): Promise<Result> {
-	if (problem) return { ok: false, reason: problem };
+export async function deleteAccount(userId: string, why: Problem | null): Promise<Result> {
+	if (why) return { ok: false, problem: why };
 	try {
 		await db().begin(async (tx) => {
 			const tenants = await tx<
@@ -435,7 +437,7 @@ export async function deleteAccount(userId: string, problem: string | null): Pro
 			await tx`delete from app_user where id = ${userId}`;
 		});
 	} catch (e) {
-		if (isTrigger(e)) return { ok: false, reason: LAST_ADMIN };
+		if (isTrigger(e)) return { ok: false, problem: LAST_ADMIN };
 		throw e;
 	}
 	return { ok: true };

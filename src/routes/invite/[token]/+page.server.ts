@@ -1,5 +1,6 @@
 import { SESSION_SECRET } from '$app/env/private';
 import { acceptByEmail, knownByEmail } from '#lib/server/email-people.ts';
+import { problem } from '#lib/core/problem.ts';
 import { acceptInvitation, invitationByToken } from '#lib/server/members.ts';
 import { setSession } from '#lib/server/session.ts';
 import { fail, redirect } from '@sveltejs/kit';
@@ -35,15 +36,15 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 export const actions: Actions = {
 	default: async ({ params, locals, request, cookies }) => {
 		const i = await invitationByToken(params.token);
-		if (!i) return fail(404, { reason: 'That invitation has expired or was withdrawn.' });
+		if (!i) return fail(404, { problem: problem('invitation.gone') });
 		if (locals.user) {
 			const r = await acceptInvitation(locals.user, i.id, !!i.email && !!locals.user.githubId);
-			if (!r.ok) return fail(400, { reason: r.reason });
+			if (!r.ok) return fail(400, { problem: r.problem });
 		} else {
 			if (!i.email) redirect(303, '/signin');
 			const name = String((await request.formData()).get('name') ?? '');
 			const r = await acceptByEmail(params.token, name);
-			if (!r.ok) return fail(400, { reason: r.reason, name });
+			if (!r.ok) return fail(400, { problem: r.problem, name });
 			setSession(cookies, r.userId, SESSION_SECRET);
 		}
 		redirect(303, '/');

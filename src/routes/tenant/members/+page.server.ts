@@ -13,6 +13,8 @@ import { emailPeopleOn, inviteByEmail, setEmailMembers } from '#lib/server/email
 import { allProjects } from '#lib/server/projects.ts';
 import { userClient } from '#lib/server/user-token.ts';
 import { fail } from '@sveltejs/kit';
+import { problem } from '#lib/core/problem.ts';
+import { m } from '#lib/text.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const PROJECT_ROLES = ['viewer', 'editor', 'maintainer'];
@@ -37,9 +39,9 @@ export const actions: Actions = {
 	role: async ({ locals, request }) => {
 		const f = await request.formData();
 		const r = role(f.get('role'));
-		if (!r) return fail(400, { reason: 'Choose a role.' });
+		if (!r) return fail(400, { problem: problem('form.choose_role') });
 		const res = await setMemberRole(locals.tenant!.id, locals.user!.id, String(f.get('user')), r);
-		return res.ok ? { done: 'Role changed.' } : fail(400, { reason: res.reason });
+		return res.ok ? { done: m.members_done_role() } : fail(400, { problem: res.problem });
 	},
 	remove: async ({ locals, request }) => {
 		const res = await removeMember(
@@ -47,7 +49,7 @@ export const actions: Actions = {
 			locals.user!.id,
 			String((await request.formData()).get('user'))
 		);
-		return res.ok ? { done: 'Removed.' } : fail(400, { reason: res.reason });
+		return res.ok ? { done: m.members_done_removed() } : fail(400, { problem: res.problem });
 	},
 	invite: async ({ locals, request, url }) => {
 		const f = await request.formData();
@@ -56,16 +58,17 @@ export const actions: Actions = {
 			.replace(/^@/, '');
 		const r = role(f.get('role')) ?? 'member';
 		const found = await lookupGithubUser(userClient(locals.user!.id), login).catch(() => null);
-		if (!found) return fail(400, { reason: `GitHub has no user called ${login || '(nothing)'}.` });
+		if (!found)
+			return fail(400, { problem: problem('github.no_such_user', { login: login || '-' }) });
 		const projectRoles: Record<string, ProjectRole> = {};
 		if (locals.tenant!.access === 'managed')
 			for (const [k, v] of f.entries())
 				if (k.startsWith('pr_') && PROJECT_ROLES.includes(String(v)))
 					projectRoles[k.slice(3)] = String(v) as ProjectRole;
 		const res = await createInvitation(locals.tenant!.id, locals.user!.id, found, r, projectRoles);
-		if (!res.ok) return fail(400, { reason: res.reason });
+		if (!res.ok) return fail(400, { problem: res.problem });
 		return {
-			done: `Invited ${found.login}. They will see it when they next sign in, or you can send them this link:`,
+			done: m.members_done_invited({ login: found.login }),
 			link: `${url.origin}/invite/${res.token}`
 		};
 	},
@@ -78,16 +81,16 @@ export const actions: Actions = {
 			if (k.startsWith('role_') && (v === 'viewer' || v === 'editor')) roles[k.slice(5)] = v;
 		const res = await inviteByEmail(locals.tenant!, locals.user!.id, email, roles, url.origin);
 		return res.ok
-			? { done: `Invited ${email}. The link to accept it has been emailed to them.` }
-			: fail(400, { reason: res.reason });
+			? { done: m.members_done_emailed({ email }) }
+			: fail(400, { problem: res.problem });
 	},
 	emailMembers: async ({ locals, request }) => {
-		if (!(await emailPeopleOn())) return fail(400, { reason: 'Email isn’t set up here.' });
+		if (!(await emailPeopleOn())) return fail(400, { problem: problem('email.off') });
 		const on = (await request.formData()).get('on') === 'on';
 		await setEmailMembers(locals.tenant!.id, locals.user!.id, on);
 		// The page is drawn again in this request, which read the team before it changed.
 		locals.tenant!.emailMembers = on;
-		return { done: 'Saved.' };
+		return { done: m.members_done_saved() };
 	},
 	revoke: async ({ locals, request }) => {
 		const ok = await revokeInvitation(
@@ -96,16 +99,14 @@ export const actions: Actions = {
 			String((await request.formData()).get('id'))
 		);
 		return ok
-			? { done: 'Invitation withdrawn.' }
-			: fail(404, { reason: 'No such open invitation.' });
+			? { done: m.members_done_withdrawn() }
+			: fail(404, { problem: problem('invitation.not_open') });
 	},
 	github: async ({ locals, request }) => {
 		const on = (await request.formData()).get('on') === 'on';
 		await setJoinByGithub(locals.tenant!.id, locals.user!.id, on);
 		return {
-			done: on
-				? 'People with GitHub access to your organisations can now join.'
-				: 'Joining by GitHub access is off.'
+			done: on ? m.members_done_github_on() : m.members_done_github_off()
 		};
 	}
 };

@@ -1,11 +1,20 @@
 import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-vercel';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { paraglideVitePlugin } from '@inlang/paraglide-js';
 
 export default defineConfig({
 	// When this build was made, shown beside its commit in the admin area (PM56).
 	define: { __BUILT_AT__: JSON.stringify(new Date().toISOString()) },
 	plugins: [
+		// Compiles messages/ into typed functions (PM92). The middleware is in hooks.server.ts.
+		paraglideVitePlugin({
+			project: './project.inlang',
+			outdir: './src/lib/paraglide',
+			emitReadme: false,
+			// The locale comes from a cookie, then the browser's language, then en-GB.
+			strategy: ['cookie', 'preferredLanguage', 'baseLocale']
+		}),
 		sveltekit({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
@@ -31,7 +40,7 @@ export default defineConfig({
 				test: {
 					name: 'server',
 					environment: 'node',
-					include: ['src/**/*.{test,spec}.{js,ts}'],
+					include: ['src/**/*.{test,spec}.{js,ts}', 'eslint-rules/*.test.js'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}
 			}

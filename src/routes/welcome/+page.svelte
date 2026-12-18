@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { say } from '#lib/text.ts';
 	import { untrack } from 'svelte';
 	import { slugify } from '#lib/core/tenants.ts';
 
@@ -42,7 +43,7 @@
 	{#if data.invitations.length}
 		<section class="panel">
 			<h2>You have been invited</h2>
-			{#if form?.accept}<p class="flash error" role="alert">{form.accept}</p>{/if}
+			{#if form?.accept}<p class="flash error" role="alert">{say(form.accept)}</p>{/if}
 			{#each data.invitations as i (i.id)}
 				<form method="POST" action="?/accept" class="row">
 					<input type="hidden" name="invitation" value={i.id} />

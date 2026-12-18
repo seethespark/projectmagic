@@ -3,6 +3,7 @@
 // address, so they work on any device and stop working when the address changes. Opening one changes
 // nothing, because mail scanners open links: the page has a button.
 import { createHash } from 'node:crypto';
+import { say } from '#lib/text.ts';
 import { SESSION_SECRET } from '$app/env/private';
 import { confirmEmail, emailProblem } from '#lib/core/email.ts';
 import { sign, unsign } from './crypto.ts';
@@ -126,8 +127,8 @@ export async function setEmail(
 	if (!emailOn() || !(await emailSetting(user.id)))
 		return { ok: false, reason: 'Email isn’t set up here.' };
 	const email = raw.trim();
-	const problem = emailProblem(email);
-	if (problem) return { ok: false, reason: problem };
+	const bad = emailProblem(email);
+	if (bad) return { ok: false, reason: say(bad) };
 	const [had] = await db()<{ email: string | null; confirmed: boolean }[]>`
 		select email, confirmed_at is not null as confirmed from user_email where user_id = ${user.id}`;
 	if (had?.confirmed && had.email?.toLowerCase() === email.toLowerCase())

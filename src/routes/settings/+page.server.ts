@@ -1,4 +1,5 @@
 import { removeMember, deleteAccount } from '#lib/server/members.ts';
+import { problem } from '#lib/core/problem.ts';
 import { emailSetting, removeEmail, setEmail, setEmailDigest } from '#lib/server/email.ts';
 import { clearSession } from '#lib/server/session.ts';
 import { lastAdminProblem } from '#lib/server/users.ts';
@@ -20,7 +21,7 @@ export const actions: Actions = {
 	leave: async ({ locals, request }) => {
 		const id = String((await request.formData()).get('tenant'));
 		const res = await removeMember(id, locals.user!.id, locals.user!.id);
-		return res.ok ? { done: 'You left the team.' } : fail(400, { reason: res.reason });
+		return res.ok ? { done: 'You left the team.' } : fail(400, { problem: res.problem });
 	},
 	// Their own address, for the daily email (PM44).
 	email: async ({ locals, request, url }) => {
@@ -55,9 +56,9 @@ export const actions: Actions = {
 	delete: async ({ locals, request, cookies }) => {
 		const typed = String((await request.formData()).get('login') ?? '').trim();
 		if (typed.toLowerCase() !== locals.user!.label.toLowerCase())
-			return fail(400, { reason: `Type ${locals.user!.label} exactly to confirm.` });
+			return fail(400, { problem: problem('form.type_to_confirm', { text: locals.user!.label }) });
 		const res = await deleteAccount(locals.user!.id, await lastAdminProblem(locals.user!.id));
-		if (!res.ok) return fail(400, { reason: res.reason });
+		if (!res.ok) return fail(400, { problem: res.problem });
 		clearSession(cookies);
 		redirect(303, '/signin');
 	}
