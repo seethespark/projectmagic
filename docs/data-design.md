@@ -115,9 +115,15 @@ The new name is given where it changes. Old names are on the left.
 
 - One trigger function, `set_updated_at()`, sets `updated_at = now()` before every update. `make generate`
   checks that every entity, extension and closing record has it. Code stops writing `updated_at`.
-- `deleted_at` is null for a live row. Every read of an entity says `deleted_at is null`. Unique
-  constraints that a re-created row must pass become partial unique indexes with the same condition:
-  `tenant.slug`, a membership's pair, `slack_link`'s pair.
+- `deleted_at` is null for a live row. Every read of an entity says `deleted_at is null`.
+- **Every unique key on a table that is logically deleted is unique among undeleted rows only**: a partial
+  unique index `where deleted_at is null`, so a deleted row never blocks making the same thing again. That
+  covers `tenant.slug`; both memberships' pairs; `slack_link`'s pair and `slack_user_id`;
+  `project.github_repo_id`, since a purged team's repository can be connected again;
+  `installation.github_installation_id`, for the same App installed again; `tier_quota`'s pair;
+  `feature_flag.key`; and each override's pair. A test fails if a unique constraint or index on such a table
+  has no `deleted_at is null` condition. Records and caches are never logically deleted, so their keys stay
+  plainly unique: `error_group.fingerprint`, `webhook_delivery`'s `delivery_id`, a token's hash.
 - Foreign keys stop cascading deletes (`on delete restrict`), because nothing is deleted any more. A test
   fails if any foreign key to an entity cascades.
 - Each of today's hard deletes becomes one of these:
