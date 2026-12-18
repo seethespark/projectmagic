@@ -8,6 +8,15 @@ import type { Notice } from './email.ts';
 const MOST = 20;
 /** Slack refuses a section over 3,000 characters; a project's list is cut before that. */
 const SECTION = 2900;
+/** Built items given Accept and Send back, at most, so the message stays inside 50 blocks. */
+const BUTTONS = 10;
+
+/** What a button carries: the project and the item, as `<project id>:<item id>`. */
+export const buttonValue = (project: string, item: string) => `${project}:${item}`;
+export function readButton(value: string): { project: string; item: string } | null {
+	const m = value.match(/^(\d+):([A-Za-z0-9.-]+)$/);
+	return m ? { project: m[1], item: m[2] } : null;
+}
 
 export interface SlackMessage {
 	text: string;
@@ -20,18 +29,68 @@ const label = (s: string) => esc(s).replace(/\|/g, '¦');
 const link = (url: string, text: string) =>
 	`<${url.replace(/[<>|]/g, encodeURIComponent)}|${label(text)}>`;
 
+/** Titles and reasons come from repositories and can be any length: one line stays well inside a section. */
+const short = (s: string, most = 300) => (s.length > most ? `${s.slice(0, most - 1)}…` : s);
+
 const about = (i: DigestItem) => {
 	const age = i.days === null ? '' : i.days === 0 ? ', today' : `, ${i.days}d`;
 	return `${KIND[i.kind]}${age}`;
 };
 
 const section = (text: string) => ({ type: 'section', text: { type: 'mrkdwn', text } });
+const button = (action: string, text: string, value: string, label: string, style?: string) => ({
+	type: 'button',
+	action_id: action,
+	text: { type: 'plain_text', text },
+	value,
+	accessibility_label: label,
+	...(style ? { style } : {})
+});
+const actions = (value: string, id: string) => ({
+	type: 'actions',
+	elements: [
+		button('accept', 'Accept', value, `Accept ${id}`, 'primary'),
+		button('send_back', 'Send back', value, `Send ${id} back, saying what is wrong`)
+	]
+});
+
+/** The form Send back opens: what is wrong, for the agent. `meta` comes back with the answer. */
+export function sendBackView(id: string, meta: string) {
+	return {
+		type: 'modal',
+		callback_id: 'send_back',
+		private_metadata: meta,
+		title: { type: 'plain_text', text: 'Send back' },
+		submit: { type: 'plain_text', text: 'Send back' },
+		close: { type: 'plain_text', text: 'Cancel' },
+		blocks: [
+			section(`Send *${esc(id)}* back to the agent working on it.`),
+			{
+				type: 'input',
+				block_id: 'why',
+				label: { type: 'plain_text', text: 'What is wrong?' },
+				hint: {
+					type: 'plain_text',
+					text: 'It is added to the item as your comment, and the item goes back to todo.'
+				},
+				element: {
+					type: 'plain_text_input',
+					action_id: 'text',
+					multiline: true,
+					max_length: 3000
+				}
+			}
+		]
+	};
+}
 
 /** The daily message, or null when nothing waits and nothing needs them: an empty one isn't sent. */
 export function slackDigest(
 	projects: DigestProject[],
 	notices: Notice[],
-	settings: string
+	settings: string,
+	/** Whether to offer Accept and Send back (PM43): only when Slack can tell us they were pressed. */
+	buttons = false
 ): SlackMessage | null {
 	const some = projects.filter((p) => p.items.length);
 	if (!some.length && !notices.length) return null;
@@ -48,19 +107,31 @@ export function slackDigest(
 		for (const n of notices) blocks.push(section(`${link(n.url, n.title)}\n${esc(n.text)}`));
 	}
 	if (waiting) blocks.push(section(`*${waiting}*`));
+	let left = buttons ? BUTTONS : 0;
 	for (const p of some) {
-		const lines = [`*${link(p.url, p.name)}*`];
+		let lines = [`*${link(p.url, p.name)}*`];
 		let shown = 0;
 		for (const i of p.items.slice(0, MOST)) {
-			const why = i.waiting && i.kind !== 'reply' ? ` — ${esc(i.waiting)}` : '';
-			const line = `• ${link(i.url, i.id)} ${esc(i.title)} (${about(i)})${why}`;
+			const why = i.waiting && i.kind !== 'reply' ? ` — ${esc(short(i.waiting))}` : '';
+			const line = `• ${link(i.url, i.id)} ${esc(short(i.title))} (${about(i)})${why}`;
+			// Buttons only while there is room for them and a section for each project still to come.
+			const room = blocks.length + 4 + (some.length - some.indexOf(p)) <= 48;
+			if (p.accept && i.kind === 'built' && left > 0 && room) {
+				// A built item they may accept stands on its own, with its two buttons.
+				left--;
+				if (lines.length) blocks.push(section(lines.join('\n')));
+				lines = [];
+				blocks.push(section(line), actions(buttonValue(p.accept, i.id), i.id));
+				shown++;
+				continue;
+			}
 			if ([...lines, line].join('\n').length > SECTION - 40) break;
 			lines.push(line);
 			shown++;
 		}
 		const more = p.items.length - shown;
 		if (more > 0) lines.push(`• ${link(p.url, `and ${more} more`)}`);
-		blocks.push(section(lines.join('\n')));
+		if (lines.length) blocks.push(section(lines.join('\n')));
 	}
 	blocks.push({
 		type: 'context',

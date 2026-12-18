@@ -641,7 +641,9 @@ set up. `scripts/sync.ts` (§12) never sets up repositories.
   teams they are in that connected that workspace, from the bot of the first of them, to their direct
   messages with the app. Slack refusing with `invalid_auth`, `account_inactive`, `token_revoked`,
   `not_authed` or `team_access_not_granted` disconnects every team from that workspace, audited as
-  `tenant.slack_app.removed` by Slack; any other refusal is kept as the team's `last_error`. It answers `{ok: true, result:
+  `tenant.slack_app.removed` by Slack; any other refusal is kept as the team's `last_error`. While
+  `SLACK_SIGNING_SECRET` is set, up to ten built items it lists, in projects where `can()` lets the person
+  accept, carry **Accept** and **Send back** (§11.2b). It answers `{ok: true, result:
   {"<owner>/<repo>": "ran" | "queued" | "deferred"}, digests: {sent, failed}}`. Each later step
   catches its own failure, so one doesn't stop the rest.
 - **A Refresh button** on every project page (`POST /p/{repo}/sync`) syncs now. It and the
@@ -1596,6 +1598,40 @@ Off until a tenant admin turns on *Members → People without a GitHub account*
   15 minutes; one a minute and five an hour are sent. Opening it changes nothing until its button is pressed.
 - They can't create a tenant or connect GitHub, and aren't offered for @mentions.
 
+### 11.2b Accept and Send back from Slack (PM43)
+
+Slack posts each press to `POST /api/slack/interact` (a `machine` route). Only a request whose
+`X-Slack-Signature` is `v0=` and the HMAC-SHA256, with the signing secret, of `v0:<timestamp>:<body>`, and
+whose timestamp is within five minutes, is read; anything else is 401. The press is the Project Magic person
+linked to that Slack user in that workspace, while a team still connects it; nobody else's press does
+anything but say to link an account. A button carries only `<project id>:<item id>`, and everything else is
+read and checked again when it is pressed: `can()` for `accept` or `edit` in that project now, and the item as
+it is now, which must still be built or in review to be accepted. Slack wants an answer within three
+seconds, so the answer is empty and the edit is made after it (`waitUntil`); how it went is posted to the
+press's `response_url`, which must be on `hooks.slack.com`, seen only by the person.
+
+- **Accept** makes the same edit as the Board's: the item to done, recorded as an acceptance.
+- **Send back** opens a form (`views.open`, with the workspace's bot token) asking what is wrong, at most
+  3,000 characters (Slack's limit), of an item still built or in review, and adds it as the person's comment, as on the item page: the item goes back to todo,
+  and the comment is posted on its open pull requests, agent mentions quoted.
+- The edit is the person's own: with their GitHub sign-in, held in their batch when they batch, or by the
+  GitHub App for someone with no GitHub account, under §11.2a's limits. An expired sign-in is answered
+  with a link to sign in again.
+
+**Threats (STRIDE).**
+- *Spoofing:* a forged press fails the signature. A person is who Slack's sign-in said, never a name or an
+  address, and a Slack account links to one person.
+- *Tampering:* a button's value names a project and an item, and nothing it carries is trusted beyond that.
+  Rights and the item are read when it is pressed.
+- *Repudiation:* edits are commits made as the person, and the App's say for whom (§11.2a). Connecting and
+  disconnecting a workspace are audited.
+- *Information disclosure:* the message and the replies go only to the person, in their direct messages. A
+  message lists only projects `can()` lets them view when it is sent.
+- *Denial of service:* old requests are refused, so a captured one can't be replayed after five minutes; one
+  replayed within them repeats an idempotent edit. The work happens after the answer.
+- *Elevation of privilege:* the press can do no more than the person could on the Board, checked by the same
+  `can()`, and the App writes only within §11.2a's limits.
+
 ### 11.3 GitHub and transport
 
 - **App permissions**: contents read and write, pull requests read and write, metadata read,
@@ -1656,6 +1692,7 @@ and install it on the chosen repositories (*Only select repositories*).
 | `VERCEL_ENV` | set by Vercel: `production`, `preview` or `development` |
 | `POSTMARK_SERVER_TOKEN` | the Postmark server that sends email (PM44); unset, email is off |
 | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | the Slack app (PM43); either unset, it is off |
+| `SLACK_SIGNING_SECRET` | checks a button press came from Slack (PM43); unset, there are no buttons |
 | `EMAIL_FROM` | the sender; default `Project Magic <notifications@projectmagic.work>` |
 | `CRON_SECRET` | set by Vercel; the daily cron route checks it |
 | `TEST_DATABASE_URL` | tests only: the Postgres the tenancy tests run against (§12) |
