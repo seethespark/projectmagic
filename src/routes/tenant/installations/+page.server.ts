@@ -1,3 +1,4 @@
+import { formatId, parseId } from '#lib/core/ids.ts';
 import { emailPrompt } from '#lib/server/email.ts';
 import { slackDigest } from '#lib/server/digest.ts';
 import { firstRead } from '#lib/first-read.ts';
@@ -37,15 +38,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			last_sync_at: Date | null;
 			last_error: string | null;
 		}[]
-	>`select id, owner, repo, over_limit, pinned, last_sync_at, last_error from project
-		where tenant_id = ${t.id} and uninstalled_at is null order by over_limit, lower(owner), lower(repo)`;
+	>`select project_id as id, owner, repo, over_limit, pinned, last_sync_at, last_error from project
+		where tenant_id = ${t.id} and uninstalled_at is null and deleted_at is null order by over_limit, lower(owner), lower(repo)`;
 	// An address given on Welcome a moment ago still needs its link opened (PM82).
 	const email = t.support ? null : await emailPrompt(locals.user!.id);
 	const installations = await tenantInstallations(t.id);
 	return {
 		projectLimit: (await planOf(t.id)).limits.projects,
 		repos: repos.map((r) => ({
-			id: String(r.id),
+			id: formatId('project', r.id),
 			name: `${r.owner}/${r.repo}`,
 			over: r.over_limit,
 			pinned: r.pinned,
@@ -74,9 +75,10 @@ export const actions: Actions = {
 	/** Choose which repositories stay synced when there are more than the plan allows (§7.2). */
 	pin: async ({ locals, request }) => {
 		const f = await request.formData();
-		const id = String(f.get('project'));
+		const id = parseId('project', f.get('project'));
+		if (!id) return fail(400, { reason: 'Choose a project.' });
 		await database()`update project set pinned = ${f.get('pinned') === '1'}
-			where id = ${id} and tenant_id = ${locals.tenant!.id}`;
+			where project_id = ${id} and tenant_id = ${locals.tenant!.id} and deleted_at is null`;
 		await applyProjectLimit(database(), locals.tenant!.id);
 		return { done: 'Saved.' };
 	},

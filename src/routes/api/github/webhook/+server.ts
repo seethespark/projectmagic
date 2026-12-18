@@ -46,7 +46,8 @@ export const POST: RequestHandler = async ({ request }) => {
 		insert into webhook_delivery (delivery_id, project_id, event) values (${delivery}, ${project?.id ?? null}, ${event})
 		on conflict (delivery_id) do nothing returning delivery_id`;
 	if (!fresh) return json({ ok: true, duplicate: true });
-	/** What came of it (PM52); before migration 016 the columns aren't there. */
+	/** What came of it (PM52). Best effort: the work has started by then, and failing the delivery
+	 * would have GitHub send it again. */
 	const outcome = (o: string, detail: string | null = null) =>
 		db()`update webhook_delivery set outcome = ${o}, detail = ${detail}, ms = ${Date.now() - t0}
 			where delivery_id = ${delivery}`.catch(() => {});
@@ -74,12 +75,12 @@ export const POST: RequestHandler = async ({ request }) => {
 	// A repository over the tenant's plan is not synced (specs/tenants.md §7.2).
 	if (PROJECT_EVENTS.has(event) && project && !project.overLimit) {
 		const [tenant] = await db()<{ status: string }[]>`
-			select status from tenant where id = ${project.tenantId}`;
+			select status from tenant where tenant_id = ${project.tenantId} and deleted_at is null`;
 		if (tenant?.status !== 'active') {
 			await outcome('ignored', 'tenant is not active');
 			return json({ ok: true, ignored: 'tenant is not active' });
 		}
-		await db()`update project set last_webhook_at = now() where id = ${project.id}`;
+		await db()`update project set last_webhook_at = now() where project_id = ${project.id}`;
 		syncInBackground(project.id, 'webhook');
 		// A batch of pending edits that is due is saved on any webhook for the project (PM25).
 		waitUntil(edits.savePendingIfDue(project));

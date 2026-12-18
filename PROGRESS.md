@@ -117,6 +117,12 @@ Sizes are rough: S is about half a day of agent work, M is a day or two.
 - **2026-12-18** (Nick) The repository stays agnostic to who hosts it: code, specs and designs need
   Postgres 18 and assume no provider's features, as the provider may change again. Existing mentions of
   Neon are left as they are.
+- **2026-12-18** (PM91) Each database test file gets its own database (`pm_test_<name>`), not its own
+  schema as `standards.md` §3 *Testing* says, because the caches live in a real `cache` schema
+  (decision 1 of PM88) and a test must make the schema exactly as production has it.
+- **2026-12-18** (PM91) PM89's logical deletes are built in the same pull request as PM91's baseline:
+  the baseline's foreign keys no longer cascade, so every hard delete that leaned on a cascade has to
+  change with it, and neither half is green alone.
 - **2026-12-18** (PM86) `standards.md` is pinned at v0.1.0, the latest release. Refresh it with
   `make standards` when a later version is released.
 

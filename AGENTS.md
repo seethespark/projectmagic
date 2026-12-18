@@ -27,7 +27,8 @@ make seed       # a demo team, people and projects in a local database
 make standards  # refresh standards.md (pin with V=v0.1.0)
 ```
 
-The database tests run when `TEST_DATABASE_URL` names a Postgres they may wipe; each uses its own schema.
+The database tests run when `TEST_DATABASE_URL` names a Postgres 18 server they may wipe, as a role that can create
+databases; each test file makes its own database (`src/lib/server/test-database.ts`).
 
 ## Rules for this repo
 

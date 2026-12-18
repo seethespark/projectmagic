@@ -1,3 +1,4 @@
+import { formatId, parseId } from '#lib/core/ids.ts';
 import { QUOTAS, QUOTA_LABEL } from '#lib/core/plans.ts';
 import {
 	cancelSubscription,
@@ -26,9 +27,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					currency: string;
 				}[]
 			>`
-			select t.id, t.name, t.position, bp.interval, bp.amount_minor, bp.currency
-			from tier t join billing_price bp on bp.tier_id = t.id and bp.provider = ${p.name} and bp.active
-			where t.enabled order by t.position, bp.interval`
+			select t.tier_id as id, t.name, t.position, bp.interval, bp.amount_minor, bp.currency
+			from tier t join billing_price bp on bp.tier_id = t.tier_id and bp.provider = ${p.name}
+				and bp.active and bp.deleted_at is null
+			where t.enabled and t.deleted_at is null order by t.position, bp.interval`
 		: [];
 	const sell = new Map<
 		string,
@@ -39,7 +41,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		}
 	>();
 	for (const r of tiers) {
-		const e = sell.get(String(r.id)) ?? { id: String(r.id), name: r.name, prices: [] };
+		const e = sell.get(String(r.id)) ?? {
+			id: formatId('tier', String(r.id)),
+			name: r.name,
+			prices: []
+		};
 		e.prices.push({ interval: r.interval, amountMinor: r.amount_minor, currency: r.currency });
 		sell.set(String(r.id), e);
 	}
@@ -72,12 +78,9 @@ export const actions: Actions = {
 		const interval = String(f.get('interval')) as Interval;
 		if (!['month', 'year'].includes(interval))
 			return fail(400, { reason: 'Choose monthly or yearly.' });
-		const r = await startCheckout(
-			locals.tenant!.id,
-			locals.user!.id,
-			String(f.get('tier')),
-			interval
-		);
+		const tier = parseId('tier', f.get('tier'));
+		if (!tier) return fail(400, { reason: 'That plan is not on sale.' });
+		const r = await startCheckout(locals.tenant!.id, locals.user!.id, tier, interval);
 		if (!r.ok) return fail(400, { reason: r.reason });
 		redirect(303, r.url);
 	},

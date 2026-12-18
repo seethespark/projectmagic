@@ -45,7 +45,7 @@ export interface InstallationRow {
 export async function newSetupState(userId: string, tenantId: string): Promise<string> {
 	const token = randomToken(32);
 	await db()`
-		insert into setup_state (token_hash, user_id, tenant_id, expires_at)
+		insert into setup_state (token_hash, account_id, tenant_id, expires_at)
 		values (${hash(token)}, ${userId}, ${tenantId}, now() + ${STATE_TTL}::interval)`;
 	await db()`delete from setup_state where expires_at < now() - interval '1 day'`;
 	return token;
@@ -58,7 +58,7 @@ export async function consumeSetupState(
 ): Promise<{ tenantId: string } | null> {
 	const [r] = await db()<{ tenant_id: string }[]>`
 		update setup_state set used_at = now()
-		where token_hash = ${hash(token)} and used_at is null and expires_at > now() and user_id = ${userId}
+		where token_hash = ${hash(token)} and used_at is null and expires_at > now() and account_id = ${userId}
 		returning tenant_id`;
 	return r ? { tenantId: String(r.tenant_id) } : null;
 }
@@ -68,15 +68,16 @@ export type ClaimResult =
 
 /** The installation is recorded when GitHub announces it, but the redirect can arrive first. */
 async function ensureRecorded(id: number, gh: GitHubAccess): Promise<boolean> {
-	const [have] = await db()`select 1 from installation where id = ${id}`;
+	const [have] =
+		await db()`select 1 from installation where github_installation_id = ${id} and deleted_at is null`;
 	if (have) return true;
 	const info = await gh.fetchInstallation(id);
 	if (!info) return false;
 	await db()`
-		insert into installation (id, account_login, account_type, account_id, repository_selection, suspended_at)
+		insert into installation (github_installation_id, github_account_login, github_account_type, github_account_id, repository_selection, suspended_at)
 		values (${info.id}, ${info.account?.login ?? ''}, ${info.account?.type ?? null}, ${info.account?.id ?? null},
 			${info.repository_selection ?? null}, ${info.suspended_at})
-		on conflict (id) do nothing`;
+		on conflict (github_installation_id) where deleted_at is null do nothing`;
 	return true;
 }
 
@@ -117,6 +118,7 @@ export async function claimInstallation(
 
 	const [inst] = await db()<
 		{
+			installation_id: string;
 			account_type: string | null;
 			account_login: string;
 			account_id: string | null;
@@ -124,8 +126,9 @@ export async function claimInstallation(
 			tenant_id: string | null;
 			removed_at: Date | null;
 		}[]
-	>`select account_type, account_login, account_id, sender_github_id, tenant_id, removed_at
-		from installation where id = ${installationId}`;
+	>`select installation_id, github_account_type as account_type, github_account_login as account_login,
+			github_account_id as account_id, sender_github_id, tenant_id, removed_at
+		from installation where github_installation_id = ${installationId} and deleted_at is null`;
 	if (inst.removed_at)
 		return { ok: false, reason: 'That installation has been removed from GitHub.' };
 	if (inst.tenant_id && String(inst.tenant_id) !== tenantId)
@@ -148,9 +151,9 @@ export async function claimInstallation(
 
 	// One statement, so two people claiming at once can't both win.
 	const [won] = await db()<{ id: string }[]>`
-		update installation set tenant_id = ${tenantId}, claimed_by = ${user.id}, claimed_at = coalesce(claimed_at, now())
-		where id = ${installationId} and (tenant_id is null or tenant_id = ${tenantId})
-		returning id`;
+		update installation set tenant_id = ${tenantId}, claimed_by_account_id = ${user.id}, claimed_at = coalesce(claimed_at, now())
+		where installation_id = ${inst.installation_id} and deleted_at is null and (tenant_id is null or tenant_id = ${tenantId})
+		returning installation_id as id`;
 	if (!won)
 		return {
 			ok: false,
@@ -175,8 +178,10 @@ export async function claimable(
 			account_id: string | null;
 			sender_github_id: string | null;
 		}[]
-	>`select id, account_type, account_login, account_id, sender_github_id from installation
-		where tenant_id is null and removed_at is null and id in ${db()(visible)} order by lower(account_login)`;
+	>`select github_installation_id as id, github_account_type as account_type, github_account_login as account_login,
+			github_account_id as account_id, sender_github_id from installation
+		where tenant_id is null and removed_at is null and deleted_at is null and github_installation_id in ${db()(visible)}
+		order by lower(github_account_login)`;
 	const out = [];
 	for (const r of rows)
 		if ((await controls(user, r, gh)) === true)
@@ -210,23 +215,26 @@ const toRow = (r: {
 	projects: r.projects
 });
 
-const SELECT = `i.id, i.account_login, i.account_type, i.repository_selection, i.created_at, i.claimed_at,
+/** `id` is GitHub's number for the installation, which is what links to GitHub and the forms carry. */
+const SELECT = `i.github_installation_id as id, i.github_account_login as account_login,
+	i.github_account_type as account_type, i.repository_selection, i.created_at, i.claimed_at,
 	i.suspended_at, i.removed_at, i.tenant_id, t.name as tenant_name,
-	(select count(*)::int from project p where p.installation_id = i.id and p.uninstalled_at is null) as projects`;
+	(select count(*)::int from project p where p.installation_id = i.installation_id
+		and p.uninstalled_at is null and p.deleted_at is null) as projects`;
 
 /** A tenant's connected installations (the platform sees every tenant's through `allInstallations`). */
 export async function tenantInstallations(tenantId: string): Promise<InstallationRow[]> {
 	const rows = await db()<Parameters<typeof toRow>[0][]>`
-		select ${db().unsafe(SELECT)} from installation i left join tenant t on t.id = i.tenant_id
-		where i.tenant_id = ${tenantId} and i.removed_at is null order by lower(i.account_login)`;
+		select ${db().unsafe(SELECT)} from installation i left join tenant t on t.tenant_id = i.tenant_id and t.deleted_at is null
+		where i.tenant_id = ${tenantId} and i.removed_at is null and i.deleted_at is null order by lower(i.github_account_login)`;
 	return rows.map(toRow);
 }
 
 /** Every installation, for platform admins: claimed ones with their tenant, then unclaimed. */
 export async function allInstallations(): Promise<InstallationRow[]> {
 	const rows = await db()<Parameters<typeof toRow>[0][]>`
-		select ${db().unsafe(SELECT)} from installation i left join tenant t on t.id = i.tenant_id
-		where i.removed_at is null order by (i.tenant_id is null) desc, i.created_at`;
+		select ${db().unsafe(SELECT)} from installation i left join tenant t on t.tenant_id = i.tenant_id and t.deleted_at is null
+		where i.removed_at is null and i.deleted_at is null order by (i.tenant_id is null) desc, i.created_at`;
 	return rows.map(toRow);
 }
 
@@ -234,11 +242,13 @@ export async function allInstallations(): Promise<InstallationRow[]> {
  * and pending edits stay with the projects, so reconnecting brings them back (§3.2). */
 export async function disconnect(tenantId: string, installationId: number): Promise<boolean> {
 	return db().begin(async (tx) => {
-		const [r] = await tx`
-			update installation set tenant_id = null, claimed_by = null, claimed_at = null
-			where id = ${installationId} and tenant_id = ${tenantId} returning id`;
+		const [r] = await tx<{ installation_id: string }[]>`
+			update installation set tenant_id = null, claimed_by_account_id = null, claimed_at = null
+			where github_installation_id = ${installationId} and tenant_id = ${tenantId} and deleted_at is null
+			returning installation_id`;
 		if (!r) return false;
-		await tx`update project set uninstalled_at = coalesce(uninstalled_at, now()) where installation_id = ${installationId}`;
+		await tx`update project set uninstalled_at = coalesce(uninstalled_at, now())
+			where installation_id = ${r.installation_id} and deleted_at is null`;
 		return true;
 	});
 }
@@ -255,16 +265,23 @@ export async function recordInstallationEvent(p: InstallationEvent): Promise<voi
 	const i = p.installation;
 	if (!i?.id) return;
 	if (p.action === 'deleted') {
-		await db()`update installation set removed_at = coalesce(removed_at, now()) where id = ${i.id}`;
-		await db()`update project set uninstalled_at = coalesce(uninstalled_at, now()) where installation_id = ${i.id}`;
+		await db().begin(async (tx) => {
+			const [r] = await tx<{ installation_id: string }[]>`
+				update installation set removed_at = coalesce(removed_at, now())
+				where github_installation_id = ${i.id} and deleted_at is null returning installation_id`;
+			if (r)
+				await tx`update project set uninstalled_at = coalesce(uninstalled_at, now())
+					where installation_id = ${r.installation_id} and deleted_at is null`;
+		});
 		return;
 	}
 	await db()`
-		insert into installation (id, account_login, account_type, account_id, sender_github_id, repository_selection, suspended_at)
+		insert into installation (github_installation_id, github_account_login, github_account_type, github_account_id, sender_github_id, repository_selection, suspended_at)
 		values (${i.id}, ${i.account?.login ?? ''}, ${i.account?.type ?? null}, ${i.account?.id ?? null},
 			${p.action === 'created' ? (p.sender?.id ?? null) : null}, ${i.repository_selection ?? null}, ${i.suspended_at ?? null})
-		on conflict (id) do update set account_login = excluded.account_login, account_type = excluded.account_type,
-			account_id = excluded.account_id, repository_selection = excluded.repository_selection,
+		on conflict (github_installation_id) where deleted_at is null do update set
+			github_account_login = excluded.github_account_login, github_account_type = excluded.github_account_type,
+			github_account_id = excluded.github_account_id, repository_selection = excluded.repository_selection,
 			suspended_at = ${p.action === 'suspend' ? db()`now()` : p.action === 'unsuspend' ? null : db()`installation.suspended_at`},
 			sender_github_id = coalesce(installation.sender_github_id, excluded.sender_github_id), removed_at = null`;
 }

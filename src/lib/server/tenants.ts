@@ -45,13 +45,13 @@ const toTenant = (r: Row): TenantInfo => ({
  * not theirs any more. */
 export async function tenantsOf(userId: string): Promise<TenantInfo[]> {
 	const rows = await db()<Row[]>`
-		select t.id, t.slug, t.name, t.status, m.role, s.access, s.default_project_role, s.join_by_github, m.github_synced_at,
-			(to_jsonb(s)->>'email_members')::boolean as email_members
-		from tenant_member m join tenant t on t.id = m.tenant_id
-		left join tenant_setting s on s.tenant_id = t.id
-		left join user_pref p on p.user_id = m.user_id
-		where m.user_id = ${userId} and t.status <> 'deleted'
-		order by (t.id = p.current_tenant_id) desc, lower(t.name)`;
+		select t.tenant_id as id, t.slug, t.name, t.status, m.role, s.access, s.default_project_role, s.join_by_github, m.github_synced_at,
+			s.email_members
+		from tenant_membership m join tenant t on t.tenant_id = m.tenant_id and t.deleted_at is null
+		left join tenant_setting s on s.tenant_id = t.tenant_id and s.deleted_at is null
+		left join account a on a.account_id = m.account_id
+		where m.account_id = ${userId} and m.deleted_at is null and t.status <> 'deleted'
+		order by (t.tenant_id = a.current_tenant_id) desc, lower(t.name)`;
 	return rows.map(toTenant);
 }
 
@@ -61,12 +61,10 @@ export const currentTenant = (tenants: TenantInfo[]): TenantInfo | null => tenan
 /** Remember the tenant a person is working in. False if they aren't a member of it. */
 export async function switchTenant(userId: string, tenantId: string): Promise<boolean> {
 	const [m] = await db()`
-		select 1 from tenant_member m join tenant t on t.id = m.tenant_id
-		where m.user_id = ${userId} and m.tenant_id = ${tenantId} and t.status <> 'deleted'`;
+		select 1 from tenant_membership m join tenant t on t.tenant_id = m.tenant_id and t.deleted_at is null
+		where m.account_id = ${userId} and m.tenant_id = ${tenantId} and m.deleted_at is null and t.status <> 'deleted'`;
 	if (!m) return false;
-	await db()`
-		insert into user_pref (user_id, current_tenant_id) values (${userId}, ${tenantId})
-		on conflict (user_id) do update set current_tenant_id = excluded.current_tenant_id`;
+	await db()`update account set current_tenant_id = ${tenantId} where account_id = ${userId} and deleted_at is null`;
 	return true;
 }
 
@@ -86,7 +84,7 @@ export async function audit(
 	data: unknown = null
 ): Promise<void> {
 	await db()`
-		insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+		insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 		values (${tenantId}, ${actorUserId}, ${action}, ${target}, ${data === null ? null : db().json(data as never)})`;
 }
 
@@ -103,17 +101,16 @@ export async function createTenant(
 	try {
 		return await db().begin(async (tx) => {
 			const [t] = await tx<{ id: string }[]>`
-				insert into tenant (slug, name, status, created_by, tier_id)
+				insert into tenant (slug, name, status, created_by_account_id, tier_id)
 				values (${slug}, ${name.trim()}, ${status}, ${userId},
-					(select (value_json #>> '{}')::bigint from platform_setting where key = 'default_tier'))
-				returning id`;
+					(select (value_json #>> '{}')::uuid from platform_setting where key = 'default_tier'))
+				returning tenant_id as id`;
 			await tx`insert into tenant_setting (tenant_id) values (${t.id})`;
-			await tx`insert into tenant_member (tenant_id, user_id, role, source) values (${t.id}, ${userId}, 'admin', 'signup')`;
-			await tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+			await tx`insert into tenant_membership (tenant_id, account_id, role, source) values (${t.id}, ${userId}, 'admin', 'signup')`;
+			await tx`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 				values (${t.id}, ${userId}, 'tenant.created', ${`tenant:${t.id}`}, ${tx.json({ slug, status })})`;
 			// Where they work next.
-			await tx`insert into user_pref (user_id, current_tenant_id) values (${userId}, ${t.id})
-				on conflict (user_id) do update set current_tenant_id = excluded.current_tenant_id`;
+			await tx`update account set current_tenant_id = ${t.id} where account_id = ${userId}`;
 			return {
 				ok: true,
 				tenant: {
@@ -143,7 +140,7 @@ export type TenantSettings = {
 
 export async function tenantSettings(tenantId: string): Promise<TenantSettings> {
 	const [r] = await db()<{ ai_enabled: boolean; batch_edits_default: boolean }[]>`
-		select ai_enabled, batch_edits_default from tenant_setting where tenant_id = ${tenantId}`;
+		select ai_enabled, batch_edits_default from tenant_setting where tenant_id = ${tenantId} and deleted_at is null`;
 	return { aiEnabled: r?.ai_enabled ?? true, batchEditsDefault: r?.batch_edits_default ?? true };
 }
 
@@ -155,12 +152,12 @@ export async function saveTenantSettings(
 ): Promise<void> {
 	const before = await tenantSettings(tenantId);
 	await db().begin(async (tx) => {
-		await tx`update tenant set name = ${name.trim()} where id = ${tenantId}`;
+		await tx`update tenant set name = ${name.trim()} where tenant_id = ${tenantId} and deleted_at is null`;
 		await tx`insert into tenant_setting (tenant_id, ai_enabled, batch_edits_default)
 			values (${tenantId}, ${s.aiEnabled}, ${s.batchEditsDefault})
 			on conflict (tenant_id) do update set ai_enabled = excluded.ai_enabled,
-				batch_edits_default = excluded.batch_edits_default`;
-		await tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+				batch_edits_default = excluded.batch_edits_default, deleted_at = null`;
+		await tx`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 			values (${tenantId}, ${actorId}, 'tenant.settings', ${`tenant:${tenantId}`},
 				${tx.json({ before, after: s, name: name.trim() })})`;
 	});
@@ -172,9 +169,9 @@ export async function tenantUsage(tenantId: string) {
 		{ members: number; projects: number; installations: number; tokens: number }[]
 	>`
 		select
-			(select count(*)::int from tenant_member where tenant_id = ${tenantId}) as members,
-			(select count(*)::int from project where tenant_id = ${tenantId} and uninstalled_at is null) as projects,
-			(select count(*)::int from installation where tenant_id = ${tenantId} and removed_at is null) as installations,
+			(select count(*)::int from tenant_membership where tenant_id = ${tenantId} and deleted_at is null) as members,
+			(select count(*)::int from project where tenant_id = ${tenantId} and uninstalled_at is null and deleted_at is null) as projects,
+			(select count(*)::int from installation where tenant_id = ${tenantId} and removed_at is null and deleted_at is null) as installations,
 			coalesce((select tokens from inference_usage where scope = ${`tenant:${tenantId}`} and day = current_date), 0)::int as tokens`;
 	return r;
 }
@@ -183,11 +180,11 @@ export async function tenantUsage(tenantId: string) {
  * of it (§6.3). */
 export async function supportTenant(userId: string): Promise<TenantInfo | null> {
 	const [r] = await db()<(Row & { until: Date })[]>`
-		select t.id, t.slug, t.name, t.status, null as role, s.access, s.default_project_role, s.join_by_github,
+		select t.tenant_id as id, t.slug, t.name, t.status, null as role, s.access, s.default_project_role, s.join_by_github,
 			null as github_synced_at, ss.expires_at as until
-		from support_session ss join tenant t on t.id = ss.tenant_id
-		left join tenant_setting s on s.tenant_id = t.id
-		where ss.user_id = ${userId} and ss.ended_at is null and ss.expires_at > now() and t.status <> 'deleted'
+		from support_session ss join tenant t on t.tenant_id = ss.tenant_id and t.deleted_at is null
+		left join tenant_setting s on s.tenant_id = t.tenant_id and s.deleted_at is null
+		where ss.account_id = ${userId} and ss.deleted_at is null and ss.ended_at is null and ss.expires_at > now() and t.status <> 'deleted'
 		order by ss.started_at desc limit 1`;
 	return r ? { ...toTenant(r), support: true, until: r.until.toISOString() } : null;
 }

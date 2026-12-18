@@ -1,19 +1,10 @@
 // The Slack app (PM43) against a real Postgres, with Slack answered here: adding it to a workspace,
 // a person linking their account, and the daily message. Skipped unless TEST_DATABASE_URL names a
 // database this test may wipe, as in ops.db.test.ts.
-import { readdirSync, readFileSync } from 'node:fs';
-import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { freshSchema, testSql } from './test-database.ts';
 
-const url = process.env.TEST_DATABASE_URL;
-const sql = url
-	? postgres(url, {
-			prepare: false,
-			max: 4,
-			onnotice: () => {},
-			connection: { search_path: 'slack_test' }
-		})
-	: null;
+const sql = testSql('slack');
 vi.mock('./db.ts', () => ({ db: () => sql }));
 vi.mock('@vercel/functions', () => ({ waitUntil: () => {} }));
 vi.mock('$app/env/private', () => ({
@@ -64,27 +55,26 @@ describe.skipIf(!sql)('the Slack app', () => {
 	const posted = () => calls.filter((c) => c.method === 'chat.postMessage');
 
 	beforeAll(async () => {
-		await sql!.unsafe('drop schema if exists slack_test cascade; create schema slack_test');
-		for (const f of readdirSync('migrations').sort())
-			await sql!.unsafe(readFileSync(`migrations/${f}`, 'utf8'));
+		await freshSchema('slack', sql!);
 		for (const [n, login] of ['ana', 'bo', 'cy', 'di'].entries()) {
-			const [u] = await sql!`insert into app_user (github_id, github_login)
-				values (${n + 1}, ${login}) returning id`;
+			const [u] = await sql!`insert into account (github_id, github_login)
+				values (${n + 1}, ${login}) returning account_id as id`;
 			ids[login] = String(u.id);
 		}
 		for (const [n, slug] of ['acme', 'beta'].entries()) {
 			const [t] = await sql!`insert into tenant (slug, name, status)
-				values (${slug}, ${slug}, 'active') returning id`;
+				values (${slug}, ${slug}, 'active') returning tenant_id as id`;
 			ids[slug] = String(t.id);
-			await sql!`insert into installation (id, tenant_id, account_login)
-				values (${90 + n}, ${t.id}, ${slug})`;
+			const [inst] =
+				await sql!`insert into installation (github_installation_id, tenant_id, github_account_login)
+				values (${90 + n}, ${t.id}, ${slug}) returning installation_id as id`;
 			const [p] =
 				await sql!`insert into project (github_repo_id, owner, repo, installation_id, tenant_id)
-				values (${n + 10}, ${slug}, 'web', ${90 + n}, ${t.id}) returning id`;
+				values (${n + 10}, ${slug}, 'web', ${inst.id}, ${t.id}) returning project_id as id`;
 			ids[`${slug}web`] = String(p.id);
 		}
 		// Ana runs acme, Bo is in it, Cy runs beta, and Di is in neither.
-		await sql!`insert into tenant_member (tenant_id, user_id, role) values
+		await sql!`insert into tenant_membership (tenant_id, account_id, role) values
 			(${ids.acme}, ${ids.ana}, 'admin'), (${ids.acme}, ${ids.bo}, 'member'),
 			(${ids.beta}, ${ids.cy}, 'admin')`;
 		S = await import('./slack.ts');
@@ -119,8 +109,8 @@ describe.skipIf(!sql)('the Slack app', () => {
 			return Response.json('error' in a ? { ok: false, ...a } : { ok: true, ...a });
 		});
 		await sql!`delete from slack_link`;
-		await sql!`delete from slack_install`;
-		await sql!`delete from audit_log`;
+		await sql!`delete from slack_installation`;
+		await sql!`delete from audit_entry`;
 	});
 	afterAll(async () => {
 		vi.unstubAllGlobals();
@@ -135,10 +125,10 @@ describe.skipIf(!sql)('the Slack app', () => {
 			client_secret: 'csecret',
 			redirect_uri: `${O}/slack/installed`
 		});
-		const [row] = await sql!`select * from slack_install`;
+		const [row] = await sql!`select * from slack_installation`;
 		expect(row).toMatchObject({ slack_team_id: 'T1', slack_team_name: 'Acme Slack', origin: O });
 		expect(row.bot_token_enc).not.toContain('xoxb');
-		const [a] = await sql!`select action from audit_log`;
+		const [a] = await sql!`select action from audit_entry`;
 		expect(a.action).toBe('tenant.slack_app.added');
 		expect(await S.slackApp(ids.acme)).toEqual({
 			workspace: 'Acme Slack',
@@ -157,10 +147,11 @@ describe.skipIf(!sql)('the Slack app', () => {
 		const old = S.installUrl(ids.acme, ids.ana, O, Date.now() - 20 * 60_000);
 		expect(await S.finishInstall(ids.ana, back(old), O)).toMatchObject({ ok: false });
 		const forged = back(u);
-		forged.set('state', forged.get('state')!.replace(ids.acme, ids.beta));
+		const state = forged.get('state')!;
+		forged.set('state', `${state[0] === 'A' ? 'B' : 'A'}${state.slice(1)}`);
 		expect(await S.finishInstall(ids.ana, forged, O)).toMatchObject({ ok: false });
 		expect(calls).toEqual([]);
-		expect(await sql!`select 1 from slack_install`).toHaveLength(0);
+		expect(await sql!`select 1 from slack_installation`).toHaveLength(0);
 	});
 
 	it('links a person only to a workspace one of their teams added', async () => {
@@ -182,7 +173,7 @@ describe.skipIf(!sql)('the Slack app', () => {
 		await install('ana');
 		await link('ana', 'U-ANA');
 		await link('bo', 'U-BO');
-		await sql!`insert into membership (user_id, project_id, role) values (${ids.bo}, ${ids.acmeweb}, 'viewer')`;
+		await sql!`insert into project_membership (account_id, project_id, role) values (${ids.bo}, ${ids.acmeweb}, 'viewer')`;
 		expect(await S.sendSlackDigests()).toEqual({ sent: 2, failed: 0, left: 0 });
 		const to = posted().map((c) => c.params.channel);
 		expect(to.sort()).toEqual(['D-U-ANA', 'D-U-BO']);
@@ -190,24 +181,24 @@ describe.skipIf(!sql)('the Slack app', () => {
 		expect(JSON.stringify(posted()[0].params.blocks)).toContain(`|W${ids.acmeweb}>`);
 		calls = [];
 		expect(await S.sendSlackDigests()).toEqual({ sent: 0, failed: 0, left: 0 });
-		await sql!`delete from membership where user_id = ${ids.bo}`;
+		await sql!`delete from project_membership where account_id = ${ids.bo}`;
 	});
 
 	it('leaves out teams that didn’t add that workspace, and people who left', async () => {
 		await install('ana');
 		await install('cy', ids.beta);
 		await link('cy', 'U-CY');
-		await sql!`insert into tenant_member (tenant_id, user_id, role) values (${ids.acme}, ${ids.cy}, 'member')`;
-		await sql!`update slack_install set slack_team_id = 'T2' where tenant_id = ${ids.acme}`;
+		await sql!`insert into tenant_membership (tenant_id, account_id, role) values (${ids.acme}, ${ids.cy}, 'member')`;
+		await sql!`update slack_installation set slack_team_id = 'T2' where tenant_id = ${ids.acme}`;
 		await S.sendSlackDigests();
 		const sent = JSON.stringify(posted().map((c) => c.params.blocks));
 		expect(sent).toContain(`|W${ids.betaweb}>`);
 		expect(sent).not.toContain(`|W${ids.acmeweb}>`);
-		await sql!`delete from tenant_member where tenant_id = ${ids.acme} and user_id = ${ids.cy}`;
+		await sql!`delete from tenant_membership where tenant_id = ${ids.acme} and account_id = ${ids.cy}`;
 		// Di joins beta, links, and leaves: nothing more goes to Di.
-		await sql!`insert into tenant_member (tenant_id, user_id, role) values (${ids.beta}, ${ids.di}, 'member')`;
+		await sql!`insert into tenant_membership (tenant_id, account_id, role) values (${ids.beta}, ${ids.di}, 'member')`;
 		await link('di', 'U-DI');
-		await sql!`delete from tenant_member where tenant_id = ${ids.beta} and user_id = ${ids.di}`;
+		await sql!`delete from tenant_membership where tenant_id = ${ids.beta} and account_id = ${ids.di}`;
 		calls = [];
 		await S.sendSlackDigests();
 		expect(posted().map((c) => c.params.channel)).not.toContain('D-U-DI');
@@ -232,9 +223,9 @@ describe.skipIf(!sql)('the Slack app', () => {
 		expect(l.digest_sent_on).toBeNull();
 		slack['chat.postMessage'] = () => ({ error: 'token_revoked' });
 		await S.sendSlackDigests();
-		expect(await sql!`select 1 from slack_install`).toHaveLength(0);
+		expect(await sql!`select 1 from slack_installation where deleted_at is null`).toHaveLength(0);
 		const [a] =
-			await sql!`select data_json from audit_log where action = 'tenant.slack_app.removed'`;
+			await sql!`select data_json from audit_entry where action = 'tenant.slack_app.removed'`;
 		expect(a.data_json).toMatchObject({ by: 'Slack' });
 	});
 

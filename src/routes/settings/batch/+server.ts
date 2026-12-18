@@ -6,7 +6,7 @@ import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ locals, request }) => {
 	const form = await request.formData();
-	await db()`insert into user_pref (user_id, batch_edits) values (${locals.user!.id}, ${form.get('on') === '1'})
-		on conflict (user_id) do update set batch_edits = excluded.batch_edits`;
+	await db()`update account set batch_edits = ${form.get('on') === '1'}
+		where account_id = ${locals.user!.id} and deleted_at is null`;
 	return done(request, safeBack(form.get('back'), '/'));
 };

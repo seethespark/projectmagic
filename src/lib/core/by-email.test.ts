@@ -114,16 +114,16 @@ describe('what needs permission to accept (PM70)', () => {
 	});
 
 	it('turns down one edit in a batch and applies the rest', () => {
-		const edit = (id: number, item: string, v: string) => ({
+		const edit = (id: string, item: string, v: string) => ({
 			id,
 			base: null,
 			op: { op: 'edit' as const, id: item, change: { meta: [{ key: 'Status', value: v }] } }
 		});
-		const r = applyBatch(B, [edit(1, 'AA2', 'done'), edit(2, 'AA1', 'blocked')], (_, a, b) =>
+		const r = applyBatch(B, [edit('e1', 'AA2', 'done'), edit('e2', 'AA1', 'blocked')], (_, a, b) =>
 			needsAccept(a, b)
 		);
-		expect(r.applied).toEqual([2]);
-		expect(r.conflicts).toMatchObject([{ id: 1 }]);
+		expect(r.applied).toEqual(['e2']);
+		expect(r.conflicts).toMatchObject([{ id: 'e1' }]);
 		expect(r.text).toContain('**Status:** built');
 	});
 });

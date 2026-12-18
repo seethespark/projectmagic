@@ -440,7 +440,7 @@ its declarations (§13). **`PARSER_VERSION` is 2.** Bump it when a parser's outp
 the current version or newer is used, so a build a version behind still reads what a newer one
 cached instead of fighting it; an older one is redone.
 
-The sync then replaces the project's `ref` and `ref_file` rows in one transaction, runs done
+The sync then replaces the project's `cache.branch` and `cache.branch_file` rows in one transaction, runs done
 detection (§7.3) and the delivery fetches (§16.6), and stores the config, `last_sync_at = now()` and
 `last_error = null`. A sync that throws stores the error message in `last_error`.
 
@@ -479,7 +479,7 @@ tool never edits either file to reconcile them. For the comparison, `blocked` co
 a blocked item with a branch reads as both.
 
 **Drift (PM40) is shown the same way**, from the merged PRs and status changes the delivery sync
-keeps (§16.6), so nothing shows before migration 004. A merged PR shipped an item when its
+keeps (§16.6). A merged PR shipped an item when its
 branch's name names it (§5.3), or its `Backlog:` does and cites five items or fewer: a PR citing
 more is bookkeeping, such as a backlog tidy. Project Magic's own edits PRs never count. Three notices, as warning tags on the List's
 rows ("stalled 2 days", "PR #7 merged, not moved", "done, no merge") and lines on the Board's cards,
@@ -530,7 +530,7 @@ it (`associatedPullRequests(first: 1)` on the commit, batched by 25). An id that
 no longer done, and its `done_item` row is deleted.
 
 **An item deleted with Project Magic's Remove is deleted, not done.** Its removal looks the
-same in the history, so `edit_log` tells it apart: when the last successful edit Project Magic made
+same in the history, so `edit_attempt` tells it apart: when the last successful edit Project Magic made
 to the id was a `remove` made no later than ten minutes after the removal's commit date (an edit
 made before it reached main qualifies, allowing for clocks), and from the same PR where both are
 known, the item is *deleted*. Deleted items are left off the Done list's shipped items, the Board's
@@ -546,9 +546,8 @@ main's history (a force push), the walk starts again from the first commit, dele
 cached forever.
 
 The walk also records **every status change** per item (PM9): an arrival (`from` null), a status
-change, or a removal (`to` null), stored as `event` rows of kind `status` keyed `<id>@<sha>` (§16.6).
-A cursor saved before PM9 doesn't know statuses, so its first step records no changes; migration 004
-deletes every cursor so the walk starts again and fills them in.
+change, or a removal (`to` null), stored as `cache.delivery_event` rows of kind `status` keyed `<id>@<sha>` (§16.6).
+A walk starts from an empty cursor and fills them in.
 
 `PROGRESS.md` tasks are done when their status cell says so. **Unpruned done items** (still on main
 with `Status: done`) are listed on the Done tab above the shipped ones, as "Done, still in the
@@ -588,8 +587,7 @@ naming no branch (GitHub creates the default) and the rest naming it; a failed P
 `projectmagic` branch already in use** (creating it fails), or any other failure, defers the work to
 the next sync; a failed file commit after creating the branch deletes it (a failure to open the PR
 does not, §21). An error thrown during set-up is logged and defers too. When nothing is needed, or
-the work is done, `initialised_at` is set. Projects that existed when migration 013 ran are marked as
-set up. `scripts/sync.ts` (§12) never sets up repositories.
+the work is done, `initialised_at` is set. `scripts/sync.ts` (§12) never sets up repositories.
 
 ### 7.4 Freshness
 
@@ -628,7 +626,7 @@ set up. `scripts/sync.ts` (§12) never sets up repositories.
   replies, then the founder queue, §16, oldest first, with its age and reason, each linked), sent
   only when something waits, then `digest_sent_on` set to today; and send the **daily email** (PM44,
   §17.9) to each person, not disabled, with a confirmed address, `digest` on and
-  `user_email.digest_sent_on` before today. It has the same content, across every team they are in, for the
+  `account_email.digest_sent_on` before today. It has the same content, across every team they are in, for the
   projects `can()` lets them view at that moment, up to 20 items a project. Each is claimed before it is
   sent and given back if it fails; a run stops after 60 s, or after three failures in a row that aren't
   an address's fault, and whoever is left is first the next day. A project that can't be read is left out
@@ -685,131 +683,141 @@ A sync is a few GraphQL calls and a few parses, so it fits comfortably in a func
 ## 8. Data model
 
 Applied by `scripts/migrate.ts` (`make migrate`), which runs `migrations/*.sql` in name order, each
-once and in its own transaction, recorded in `schema_migration (name primary key, applied_at)`.
+once and in its own transaction, recorded in `schema_migration (name primary key, applied_at)`. It
+refuses a database holding a migration that no longer exists: one made before PM91's baseline is
+rebuilt empty, never migrated (`docs/data-design.md` §8). Postgres 18 or later; nothing about the
+host is assumed.
 
-**Two kinds of table.** *Real data*, backed up: `app_user`, `membership`, `project`'s own columns
-(`hidden`, `pinned`, `tenant_id`, `initialised_at`), `edit_log`, `user_pref`, `pending_edit`,
-`feedback`, and the tenant tables (`tenant`, `tenant_member`, `tenant_setting`, `installation`,
-`invitation`, `setup_state`, `support_session`, `platform_setting`, `audit_log`, `tier`,
-`tier_quota`, `flag`, `tenant_quota_override`, `tenant_flag_override`, `billing_price`,
-`billing_customer`, `subscription`, `checkout`, `stub_subscription`). *Cache*, which can be truncated
-and rebuilt from GitHub: everything else (`ref`, `ref_file`, `blob_parse`, `done_item`,
-`history_cursor`, `doc_blob`, `blob_text`, `item_inference`, `event`, `webhook_delivery`, and
-`project`'s sync columns). `inference_usage` is a counter. Ids are `bigint generated always as
-identity` unless said otherwise; times are `timestamptz`.
+**Four kinds of table** (`docs/data-design.md` §2, PM88). *Entities* are what people make and change:
+a UUIDv7 key named after the table (`uuid default uuidv7()`), `created_at`, `updated_at` set by the
+trigger `set_updated_at()` and never by code, and `deleted_at`. They are deleted logically only, and
+every read leaves deleted rows out. *Extensions* hold more of one entity, keyed by its key, with the
+same timestamps. *Records* say what happened: their own uuid key, `created_at` (and `updated_at` where
+they close), never logically deleted, removed only as retention says. *Caches* are copies of git that
+the sync rebuilds, in the `cache` schema, with natural keys and `created_at` only. Times are
+`timestamptz`. `schema.db.test.ts` checks each rule against the migrated schema.
 
 ```
-app_user        id, github_id unique, github_login, name, platform_role admin|none (default none),
-                disabled_at, refresh_token_enc, refresh_token_expires_at, created_at
-                (system_role admin|member: unused since 008, kept for the version before it)
-project         id, github_repo_id unique, owner, repo, installation_id, tenant_id not null → tenant,
-                hidden, pinned, over_limit, config_json, last_sync_at, last_error,
-                sync_started_at, sync_again, last_webhook_at,
-                edit_state pending|edits-not-merged|needs-merge-by-hand, edit_detail, edit_pr,
-                uninstalled_at, initialised_at, accept_claimed_at,
-                approve_edits_at, approve_edits_by, approve_edits_tenant, approving_pr, approving_at;  unique (owner, repo)
-membership      (user_id, project_id) pk, role none|viewer|editor|maintainer, source manual|github,
-                synced_at, granted_by, granted_at
-ref             (project_id, name) pk, head_oid, committed_at, ahead, behind, active,
-                pr_json {message, prs[]}
-ref_file        (project_id, ref_name, path) pk, oid
-blob_parse      (oid, kind backlog|progress|config|epics) pk, parsed_json, parser_version
-done_item       (project_id, item_id) pk, title, last_body, removed_oid, removed_at, pr_number
-history_cursor  project_id pk, last_commit_oid, present_json {id: {title, text, status}}
-doc_blob        oid pk, text
-blob_text       oid pk, text, fetched_at                       -- backlog texts for replaying batches
-edit_log        id, project_id, user_id null, item_id, op, base_oid, commit_oid, pr_number, at, error, rule null
-                index (project_id, at desc)
-edit_commit     project_id, oid, at;  primary key (project_id, oid)
-webhook_delivery delivery_id pk, project_id null, event, received_at
-item_inference  (project_id, item_id) pk, source, status, waiting, model, created_at
-inference_usage (scope, day) pk, tokens                        -- scope 'tenant:<id>' or 'ask:<user id>'
-user_pref       user_id pk, ai_opt_out (false), batch_edits (true), current_tenant_id null
-event           (project_id, kind deploy|pr|run|status, key) pk, at, sha, data jsonb
-                index (project_id, kind, at desc)
-pending_edit    id bigserial, project_id, user_id, file null, item_id, op jsonb, base null,
-                created_at, claimed_at, conflict;  index (project_id, created_at)
-feedback        id, user_id, tenant_id null, score 1–5 null, comment (''), page (''), created_at;
-                check (score is not null or comment <> '')
-tenant          id, slug unique ^[a-z0-9-]{3,40}$, name, status pending|active|suspended|deleted,
-                status_reason, tier_id, tier_override_id, created_by, created_at, deleted_at
-tenant_member   (tenant_id, user_id) pk, role admin|member, source signup|invited|github,
-                joined_at, invited_by, github_synced_at, last_seen_at
-tenant_setting  tenant_id pk, join_by_github (true), access github|managed (github),
-                default_project_role none|viewer|editor (none), ai_enabled (true),
-                batch_edits_default (true)
-installation    id = GitHub's id, tenant_id null, account_login, account_type User|Organization,
-                account_id, sender_github_id, repository_selection all|selected, created_at,
-                claimed_by, claimed_at, suspended_at, removed_at
-invitation      id, tenant_id, github_id, github_login, role admin|member, project_roles_json
-                {project id: role}, token_hash unique, invited_by, created_at, expires_at,
-                accepted_at, revoked_at
-setup_state     token_hash pk, user_id, tenant_id, expires_at, used_at
-support_session id, tenant_id, user_id, reason, started_at, expires_at, ended_at
-platform_setting key pk, value_json, updated_by, updated_at      -- keys: signup, default_tier
-audit_log       id, tenant_id null, actor_user_id, action, target, data_json, at
-tier            id, name, position, enabled, created_at
-tier_quota      (tier_id, quota) pk, value null = unlimited
-flag            key pk, label, enabled, min_tier_id null = every tier
-tenant_quota_override (tenant_id, quota) pk, value null, reason, expires_at, set_by, set_at
-tenant_flag_override  (tenant_id, flag) pk, on_, reason, expires_at, set_by, set_at
-billing_price   id, tier_id, interval month|year, provider, amount_minor, currency (GBP), active;
-                unique (tier_id, interval, provider)
-billing_customer (tenant_id, provider) pk, provider_ref
-subscription    id, tenant_id, tier_id, price_id, provider, provider_ref,
-                status incomplete|active|past_due|cancelled, current_period_end,
-                cancel_at_period_end, created_at
-checkout        id, tenant_id, subscription_id, status open|complete|abandoned, created_by, created_at
-stub_subscription ref pk, status, period_end, cancel_at_period_end, interval
+-- Entities: each also has created_at, updated_at and deleted_at
+account          account_id, github_id, github_login, name, login_email,
+                 platform_role admin|none (none), disabled_at, refresh_token_enc,
+                 refresh_token_expires_at, refresh_error, refresh_error_at,
+                 ai_opt_out (false), batch_edits (true), current_tenant_id null;
+                 check: deleted, or github_id and github_login, or login_email and name
+tenant           tenant_id, slug ^[a-z0-9-]{3,40}$, name, status pending|active|suspended|deleted
+                 (active), status_reason, created_by_account_id, tier_id, tier_override_id
+installation     installation_id, github_installation_id (GitHub's number), tenant_id null,
+                 github_account_login, github_account_type User|Organization, github_account_id,
+                 sender_github_id, repository_selection all|selected, claimed_by_account_id,
+                 claimed_at, suspended_at, removed_at, token_error, token_error_at
+project          project_id, tenant_id, installation_id, github_repo_id, owner, repo, hidden,
+                 pinned, over_limit, config_json, last_sync_at, last_error, sync_started_at,
+                 sync_again, last_webhook_at, failing_since, fail_count,
+                 edit_state pending|edits-not-merged|needs-merge-by-hand, edit_detail, edit_pr,
+                 uninstalled_at, initialised_at, accept_claimed_at, approve_edits_at,
+                 approve_edits_by_account_id, approve_edits_tenant_id, approving_pr, approving_at
+tenant_membership tenant_membership_id, tenant_id, account_id, role admin|member,
+                 source signup|invited|github, joined_at, invited_by_account_id,
+                 github_synced_at, last_seen_at
+project_membership project_membership_id, account_id, project_id,
+                 role none|viewer|editor|maintainer, source manual|github, may_accept,
+                 granted_by_account_id, granted_at, synced_at
+invitation       invitation_id, tenant_id, github_id, github_login, email, by_email, role admin|member,
+                 project_roles_json {project id: role}, token_hash unique, invited_by_account_id,
+                 expires_at, accepted_at, revoked_at;  check (github_id is not null or by_email)
+support_session  support_session_id, tenant_id, account_id, reason, started_at, expires_at, ended_at
+slack_link       slack_link_id, account_id, slack_team_id, slack_user_id, digest, digest_sent_on,
+                 linked_at
+tier             tier_id, name, position, enabled
+tier_quota       tier_quota_id, tier_id, quota, value null = unlimited
+feature_flag     feature_flag_id, key, label, enabled, min_tier_id null = every tier
+tenant_flag_override  tenant_flag_override_id, tenant_id, feature_flag_id, enabled, reason,
+                 expires_at, set_by_account_id, set_at
+tenant_quota_override tenant_quota_override_id, tenant_id, quota, value null, reason, expires_at,
+                 set_by_account_id, set_at
+billing_price    billing_price_id, tier_id, interval month|year, provider, amount_minor,
+                 currency (GBP), active
+subscription     subscription_id, tenant_id, tier_id, billing_price_id, provider, provider_ref,
+                 status incomplete|active|past_due|cancelled, current_period_end, cancel_at_period_end
+checkout         checkout_id, tenant_id, subscription_id, status open|complete|abandoned,
+                 created_by_account_id
+error_group      error_group_id, fingerprint unique, source server|client, route, message,
+                 first_seen, last_seen, occurrences, resolved_at, resolved_by_account_id
+pending_edit     pending_edit_id, project_id, account_id, file null, item_id, op jsonb, base null,
+                 claimed_at, conflict
+
+-- Extensions, keyed by their entity
+tenant_setting   tenant_id, join_by_github (true), access github|managed (github),
+                 default_project_role none|viewer|editor (none), ai_enabled (true),
+                 batch_edits_default (true), email_members (false), slack_webhook_enc,
+                 digest_origin, digest_sent_on, digest_last_error, digest_failed_at
+account_email    account_id, email, confirmed_at, digest, digest_sent_on, origin, confirms,
+                 confirms_from, confirm_sent_at, problem, asked_at
+billing_customer (tenant_id, provider), provider_ref
+slack_installation tenant_id, slack_team_id, slack_team_name, bot_token_enc (null once deleted),
+                 bot_user_id, origin, installed_by_account_id, installed_at, last_error, failed_at
+platform_setting key pk, value_json, updated_by_account_id    -- left to PM94; keys: signup, default_tier
+
+-- Records: created_at, and updated_at where they close
+audit_entry      audit_entry_id, tenant_id null, actor_account_id, action, target, data_json
+edit_attempt     edit_attempt_id, project_id, account_id null, item_id, op, base_oid, commit_oid,
+                 pr_number, error, rule null
+edit_commit      edit_commit_id, project_id, oid;  unique (project_id, oid)
+error_occurrence error_occurrence_id, ref unique, fingerprint → error_group, source, route, method,
+                 status, message, stack, account_id, tenant_id, project_id, version
+job_run          job_run_id, kind, trigger, project_id, tenant_id, started_at, ended_at,
+                 outcome running|ok|failed|skipped|capped|stuck|rate limited, error, detail_json, version
+cron_run         cron_run_id, started_at, ended_at, ok, steps_json, version
+operations_alert operations_alert_id, key (unique among open), title, detail, href, opened_at,
+                 notified_at, closed_at
+webhook_delivery webhook_delivery_id, delivery_id unique, project_id null, event, received_at,
+                 outcome, detail, ms
+feedback         feedback_id, account_id, tenant_id null, score 1–5 null, comment (''), page ('');
+                 check (score is not null or comment <> '')
+inference_usage  inference_usage_id, scope, day, tokens;  unique (scope, day)
+                 -- scope 'tenant:<id>' or 'ask:<account id>'
+sign_in_link     sign_in_link_id, token_hash unique, account_id, next, expires_at, used_at
+setup_state      setup_state_id, token_hash unique, account_id, tenant_id, expires_at, used_at
+
+-- Caches, in the cache schema: created_at only
+cache.branch     (project_id, name) pk, head_oid, committed_at, ahead, behind, active,
+                 pr_json {message, prs[]}
+cache.branch_file (project_id, branch_name, path) pk, oid
+cache.blob_parse (oid, kind backlog|progress|config|epics) pk, parsed_json, parser_version
+cache.blob_text  oid pk, text, fetched_at        -- documents and backlog texts for replaying batches
+cache.done_item  (project_id, item_id) pk, title, last_body, removed_oid, removed_at, pr_number
+cache.delivery_event (project_id, kind deploy|pr|run|status, key) pk, at, sha, data jsonb
+cache.history_cursor project_id pk, last_commit_oid, present_json {id: {title, text, status}}
+cache.item_inference (project_id, item_id) pk, source, status, waiting, model
+cache.github_rate_budget (scope, resource) pk, remaining, limit, reset_at
+cache.stub_subscription ref pk, status (incomplete), period_end, cancel_at_period_end, interval
 ```
 
-Foreign keys cascade from project, tenant and user rows to what hangs off them, except that
-`edit_log.user_id`, `granted_by`, `invited_by`, `created_by`, `claimed_by`, `updated_by`, `set_by`,
-`audit_log`'s ids, `installation.tenant_id`, `user_pref.current_tenant_id`, `feedback.tenant_id`,
-`flag.min_tier_id` and `subscription.price_id` are set null when the referenced row goes, so history
-stays. Four have no action, so the referenced row can't go while they point at it:
-`project.tenant_id` (the purge deletes a tenant's projects first, §17.8), `pending_edit.user_id`
-(leaving or deleting an account hands pending edits on first, §17.5), `subscription.tier_id`, and
-`tenant.tier_id` / `tier_override_id` (tiers are never deleted).
+**Unique keys on entities hold among undeleted rows only** (partial indexes `where deleted_at is
+null`), so a deleted row never blocks making the same thing again: `tenant.slug`;
+`account.github_id` and `lower(login_email)`; `installation.github_installation_id`;
+`project.github_repo_id` and `(owner, repo)`; both memberships' pairs; `slack_link`'s
+`(account_id, slack_team_id)` and `(slack_team_id, slack_user_id)`; `tier_quota (tier_id, quota)`;
+`feature_flag.key`; each override's pair; and `billing_price (tier_id, interval, provider)`.
 
-Constraints beyond the listing above: `tenant.status` defaults to `active`; `tier_quota.value`,
-`tenant_quota_override.value` and `billing_price.amount_minor` are at least 0; `stub_subscription`
-defaults to `incomplete`. Indexes beyond the primary keys and the ones listed: `webhook_delivery
-(received_at)`, `tenant_member (user_id)`, `installation (tenant_id)`, `audit_log (tenant_id, at
-desc)`, `project (tenant_id)`, `invitation (github_id)` and `(tenant_id)`, `support_session (user_id,
-expires_at)`, `subscription (tenant_id)`, `feedback (created_at desc)` and `(user_id, created_at
-desc)`. `platform_setting.default_tier` holds the tier's id as a JSON string; `signup` the mode as a
-JSON string.
+**Foreign keys never cascade** (`on delete restrict`): nothing is deleted any more. Deleting an
+account, or purging a team 30 days after it was deleted (§17.8), logically deletes what hangs off it
+and scrubs the account into a tombstone (`docs/data-design.md` §4, §7).
 
-**The last-admin triggers** (migration 010): deferred constraint triggers check at commit that each
-affected tenant that isn't deleted still has an admin who isn't disabled (on update or delete of
-`tenant_member`, and on update of `disabled_at` or delete of `app_user`), and that the service still
-has an active platform admin (on update of `platform_role` or `disabled_at`, or delete, of
-`app_user`), raising `23514`.
+**Ids outside the database** are a registered prefix and Crockford base32 (`formatId`, `parseId` in
+`src/lib/core/ids.ts`): `acc_` account, `ten_` tenant, `prj_` project, `ins_` installation, `inv_`
+invitation, `tie_` tier, `err_` error group, `chk_` checkout. Only the canonical form parses. A kind
+with no prefix that a form carries (a pending edit) is the plain uuid, checked with `isUuid`. GitHub's
+own numbers stay as they are.
 
-**Migrations**, in order: `001_initial` (the cache, users, memberships, edit log); `002_edit_state`;
-`003_inference` (`item_inference`, `inference_usage`, `user_pref`); `004_events` (`event`, and deletes
-every history cursor); `005_pending_edits` (`pending_edit`, `user_pref.batch_edits`); `006_blob_text`;
-`007_uninstalled` (`project.uninstalled_at`); `008_tenants` (tenants, members, settings,
-installations, audit log, `project.tenant_id` and `over_limit`, `membership.source` and `synced_at`,
-`app_user.platform_role`, `user_pref.current_tenant_id`, and the backfill of §17.10);
-`009_signup` (`platform_setting`, `setup_state`, `tenant.status_reason`); `010_members`
-(`invitation`, `support_session`, member sync columns, a manual role of `none`, the triggers);
-`011_tiers` (tiers, quotas, flags, overrides, billing, `project.pinned`, and the seed: a tier
-*Default* at position 1, `platform_setting.default_tier` set to it, every tenant on it, and the flag
-`ai`, "AI: inferred statuses and Ask"); `012_feedback`; `013_project_initialised`
-(`project.initialised_at`, set to now for every existing project); `014_blob_parse_epics` (widens
-`blob_parse.kind`'s check to allow `epics`, which migration 001's didn't); `015_slack_digest`
-(`tenant_setting.slack_webhook_enc`, `digest_origin` and `digest_sent_on`, PM39);
-`016_observability` (`error_group`, `app_error`, `job_run`, `cron_run`, `github_budget`,
-`ops_alert`, `project.failing_since` and `fail_count`, `webhook_delivery.outcome`, `detail` and `ms`,
-`installation.token_error`, `app_user.refresh_error`, `tenant_setting.digest_last_error` and
-`digest_failed_at`, §22); `017_acceptance`
-(`edit_log.rule` and `project.accept_claimed_at`, §10.1a); `018_approve_edits`
-(`edit_commit`, and `project.approve_edits_*` and `approving_*`, §10.2a); `019_email`
-(`user_email`, PM44); `020_email_asked` (`user_email.asked_at`, PM82); `021_email_people`
-(`app_user.login_email`, with `github_id` and `github_login` now nullable; `tenant_setting.email_members`,
-`invitation.email` and `by_email`, `sign_in_link`; PM70); `022_may_accept` (`membership.may_accept`, PM70); `023_slack_app` (`slack_install`, `slack_link`, PM43).
+**The last-admin triggers**: deferred constraint triggers check at commit that each affected tenant
+that isn't deleted still has an admin whose membership and account are live and not disabled (on any
+change to `tenant_membership`, and on `disabled_at` or `deleted_at` of `account`), and that the service
+still has an active platform admin, raising `23514`.
+
+**Migrations:** `001_schema` is the baseline (PM91), with the starting data: a tier *Default* at
+position 1, `platform_setting.default_tier` set to it, and the flag `ai`, "AI: inferred statuses and
+Ask". Migrations after it are forward-only.
 
 ## 9. The views
 
@@ -1062,7 +1070,7 @@ An id that isn't on main shows, in order: a **shipped** item ("<id> · shipped",
 backlog <age> in <commit> · PR #n. Its last text on main:" and its last body, heading removed); a
 **deleted** item ("<id> · deleted", "Deleted from the backlog <age> by @<login> in <commit>. It was
 never shipped. Its last text on main:"); for an id added through Project Magic in the last minute
-(a successful `add` in `edit_log`) that the cache still lacks, "Adding <id>. It shows here as soon as
+(a successful `add` in `edit_attempt`) that the cache still lacks, "Adding <id>. It shows here as soon as
 GitHub has it.", refreshing every two seconds (PM17); otherwise 404 ("No item <id>").
 
 **Search** (`/search?q=`) covers ids, titles and bodies of items on main across every project the
@@ -1238,9 +1246,9 @@ overview card links to it: "Accept n items together".
 **Automatically**, with `accept_auto: true`: after a sync, the covered items whose newest merged PR passed
 CI, written as the App because no person is acting. Not while an edits PR is open, not twice in a day for
 one item (so one sent back isn't taken again at once), and not within an hour of a failure. One run at a
-time (`project.accept_claimed_at`). It needs migration 017.
+time (`project.accept_claimed_at`).
 
-**The record**: each acceptance, by button or rule, is an `edit_log` row with `op` `accept`, the person
+**The record**: each acceptance, by button or rule, is an `edit_attempt` row with `op` `accept`, the person
 (null when automatic) and the `rule`. The item page says who or which rule accepted it. Delivery's *Time
 to restore* names the rule behind a production bug when its fix, or the text of an item the fix names,
 names an item a rule had accepted before that; so does the bug's own page.
@@ -1338,7 +1346,7 @@ is in `spikes/0.4-branch-protection/RESULT.md`.
    file isn't on the branch, and commits without a `sha`.
 4. On a 409 or 422, which means the file changed underneath, go back to step 1's read and retry, up
    to three tries in all. Splices are by id, so a concurrent change to a different item is harmless.
-5. Open the PR if there is none. Write `edit_log` (one row per edit: project, user, item, op, base
+5. Open the PR if there is none. Write `edit_attempt` (one row per edit: project, user, item, op, base
    oid, commit, PR; a failed, refused or blocked edit is logged with its `error` and no commit). The
    `op` is the item operation (`add`, `edit`, `move`, `remove`; a status change and Mark done are
    `edit`), `plan` (item: the task number), `doc` (item: the path; also a new epic's declaration),
@@ -1348,7 +1356,7 @@ is in `spikes/0.4-branch-protection/RESULT.md`.
 6. With `auto_merge`, merge the PR and delete the branch. While the PR stays open, rewrite its body
    to list every edit it holds, oldest first: "Edits made in Project Magic, on the `projectmagic`
    branch. Each line is one edit." then `- <message> (<login>, <YYYY-MM-DD HH:MM>)` (UTC; `unknown`
-   for no login) per successful `edit_log` row of that PR (`Backlog: <op> <item>`, `Plan: set
+   for no login) per successful `edit_attempt` row of that PR (`Backlog: <op> <item>`, `Plan: set
    <task>`, `Doc: edit <path>`, `Backlog: batch (<item>)`).
 7. Sync until the cache holds the merge commit as main's head (or, while the PR is pending, the
    branch's commit as `projectmagic`'s head), for up to ten seconds, trying every half second: a
@@ -1438,8 +1446,7 @@ Every edit is a commit, a PR and a squash merge, which takes seconds and puts on
 per click. For a run of small changes, such as setting several statuses or tidying the order, a
 project can use **batch edits**. They are on by default: a project opts out with
 `batch_edits: false`, and each person can turn them off for themselves (the *Batch edits* switch
-on `/settings`, `POST /settings/batch`, stored in `user_pref.batch_edits`, default on; PM76). Until migration
-005 has run, edits are saved at once as before.
+on `/settings`, `POST /settings/batch`, stored in `account.batch_edits`, default on; PM76).
 
 - **What is held.** An item edit (add, edit, status, move, remove) by a person whose edits are
   batched is stored in `pending_edit` as the operation itself (JSON), with the item's file (null for
@@ -1451,8 +1458,8 @@ on `/settings`, `POST /settings/batch`, stored in `user_pref.batch_edits`, defau
   pending edits, so their edit never carries someone else's unsaved edit to main.
 - **What the views show.** The state is built from main's backlog (and `bugs.md`) with the pending
   edits, other than conflicted ones, replayed on top in order, so an edit shows immediately, for
-  everyone on the project. The blob text comes by oid from memory (up to 50 kept), else `blob_text`
-  (migration 006, a cache), else GitHub. A replay continues from the last one when the earlier edits
+  everyone on the project. The blob text comes by oid from memory (up to 50 kept), else `cache.blob_text`,
+  else GitHub. A replay continues from the last one when the earlier edits
   are the same. An edit that no longer applies is left out of the view and reported when the batch is
   saved.
 - **The batch bar**, above the tabs for editors, only while there are unsaved edits (PM76): "<n>
@@ -1494,7 +1501,7 @@ on `/settings`, `POST /settings/batch`, stored in `user_pref.batch_edits`, defau
 - *Tampering:* an edit replaces one item's exact range (`splice.ts`), against the base it was made on. A
   conflict is refused, never merged blindly (§10.3). The App approves only edits to the backlog files, and a
   change to any other file waits for a person (§10.2a, `approve.ts`).
-- *Repudiation:* every edit is recorded in `edit_log` with its person, and the commit names them.
+- *Repudiation:* every edit is recorded in `edit_attempt` with its person, and the commit names them.
 - *Information disclosure:* an edit reads and writes only the project's own backlog files and documents.
 - *Denial of service:* a person's batched edits (§10.5) go in one commit, claimed once, so saving twice
   doesn't commit twice.
@@ -1516,7 +1523,7 @@ on `/settings`, `POST /settings/batch`, stored in `user_pref.batch_edits`, defau
   redirects to `next`, or to `/welcome?full=<names>` when tenants at their member limit kept them
   out and they belong to none.
 - **Who may sign in.** While sign-up is `open` or `approval`, any GitHub account can sign in and gets
-  an `app_user` row; while it is `closed` (the default), only an account that already has a row, an
+  an `account` row; while it is `closed` (the default), only an account that already has a row, an
   invitation, or GitHub access to a tenant that admits by it (§17.5). The first platform admin comes
   from `BOOTSTRAP_ADMIN_GITHUB_LOGIN`, on first sign-in, while none exists (serialised with a table
   lock so only one is made). A refused sign-in goes to `/signin?error=not-invited` ("That GitHub
@@ -1553,7 +1560,7 @@ on `/settings`, `POST /settings/batch`, stored in `user_pref.batch_edits`, defau
   `SameSite=Lax` cookie for 30 days, and the person is read again on every request, so disabling them takes
   effect at once.
 - *Tampering:* the cookie's signature is compared in constant time (`crypto.ts`).
-- *Repudiation:* sign-ins update `last_seen_at`. Tenant changes are in `audit_log`.
+- *Repudiation:* sign-ins update `last_seen_at`. Tenant changes are in `audit_entry`.
 - *Information disclosure:* GitHub refresh tokens and Slack tokens are encrypted with AES-256-GCM. A
   stranger's sign-in is refused without saying which teams exist (§17.8).
 - *Denial of service:* sign-in links are limited per address (§11.2a).
@@ -1618,7 +1625,7 @@ person with a project role in one team gets nothing in another (§17.4).
 
 Off until a tenant admin turns on *Members → People without a GitHub account*
 (`tenant_setting.email_members`, audited as `tenant.email_members`), and offered only while email is on
-(§17.9) and migration 021 has run. Such a person is an `app_user` with a `login_email` and a name, and no
+(§17.9). Such a person is an `account` with a `login_email` and a name, and no
 `github_id`.
 
 - **`can()` is their only limit**, as GitHub has no permission to refuse them by, so it holds them down
@@ -1628,7 +1635,7 @@ Off until a tenant admin turns on *Members → People without a GitHub account*
   documents, the plan or the epics file, and never `AGENTS.md`, `CLAUDE.md`, `.projectmagic.yml` or anything
   in `.github/` or `.claude/`, whatever the configuration calls them. Their comments on an item go in the
   backlog, but not on its pull requests.
-- **Accepting is given apart from editing**, per project, on *Access* (`membership.may_accept`, migration 022;
+- **Accepting is given apart from editing**, per project, on *Access* (`project_membership.may_accept`;
   changing the role takes it away). Without it they can't make an item `done` or `built`, set any item's
   `Change:` (a new one's included), turn what any item waits on from something specific, or one person's check,
   into anyone's check, a routine check or nothing, or change a built item's `Waiting:`, `Comment:` or `Reply:`, as a rule could then accept it
@@ -1790,7 +1797,7 @@ and install it on the chosen repositories (*Only select repositories*).
 | `SLACK_SIGNING_SECRET` | checks a button press came from Slack (PM43); unset, there are no buttons |
 | `EMAIL_FROM` | the sender; default `Project Magic <notifications@projectmagic.work>` |
 | `CRON_SECRET` | set by Vercel; the daily cron route checks it |
-| `TEST_DATABASE_URL` | tests only: the Postgres the tenancy tests run against (§12) |
+| `TEST_DATABASE_URL` | tests only: a Postgres 18 server the database tests may wipe, as a role that can create databases; each test file makes its own `pm_test_<name>` database (§12) |
 
 - **What a page may load and run** (BUG15): every page sends a Content-Security-Policy (`kit.csp` in
   `vite.config.ts`). Scripts come from this site, and the inline ones SvelteKit writes carry the
@@ -1867,8 +1874,7 @@ test/fixtures/     two made-up projects' files (Orchard, Lantern), test/golden/ 
   returns the file byte for byte, and an edit changes only that item's range.
 - **Vitest** for the core and the shell (`src/**/*.test.ts`, Node environment, every test must
   assert), including the route table, webhook signatures, the write path against a fake GitHub, the
-  settle loop and snapshot tests of states. `tenancy.test.ts` runs migration 008 on seeded data and
-  the cross-tenant isolation checks against Postgres when `TEST_DATABASE_URL` is set, and is skipped
+  settle loop and snapshot tests of states. `tenancy.test.ts` runs the cross-tenant isolation checks against Postgres when `TEST_DATABASE_URL` is set, and is skipped
   otherwise. **Playwright** (`*.e2e.ts`, against a production build on port 4173): the signed-out home
   page, the sign-in redirect for a project page, a 404, and navigation.
 - **`make`** targets: `install` (`npm ci`), `dev`, `test` (`test-unit`, `check` and `lint`),
@@ -1964,7 +1970,7 @@ Each one is also an item in this repository's `backlog.md`.
   are counted in `inference_usage` under `tenant:<id>`. It is off when no model is configured, for a
   project with `inference: false`, for a tenant whose plan lacks the `ai` flag or whose admins turned
   AI off, and a person can hide the proposals from their own views (Settings, *Hide inferred
-  statuses*, `POST /settings/ai`, `user_pref.ai_opt_out`).
+  statuses*, `POST /settings/ai`, `account.ai_opt_out`).
 - **Models** (`models.ts`): Ollama (`POST <base>/api/chat`, `stream: false`, `think: false`, `format:
   json` or `options.num_predict`, a Bearer key if given; tokens are `prompt_eval_count +
   eval_count`), OpenAI (`POST <base>/v1/chat/completions`, `response_format: json_object` or
@@ -2254,14 +2260,14 @@ the design's reasoning; this section is what was built.
 
 ### 17.2 Signing in and the current tenant
 
-After GitHub says who they are (§11.1): the `app_user` row is found or made; the person joins, as a
+After GitHub says who they are (§11.1): the `account` row is found or made; the person joins, as a
 `member`, each tenant that admits by GitHub access (`join_by_github`) and has an **organisation**
 installation their token can see (`GET /user/installations`), unless the tenant is at its member
 limit (then they are told on *Welcome*: "<tenant> is full at the moment, so you could not join it.
 Its admins have been told."); then their GitHub-derived roles are read for each active tenant with
 GitHub access. A failure in these steps doesn't stop the sign-in.
 
-**Where they land**: the tenant they used last (`user_pref.current_tenant_id`), else their first by
+**Where they land**: the tenant they used last (`account.current_tenant_id`), else their first by
 name; with none, `/welcome`. Deleted tenants aren't theirs any more. `/tenant/switch` (a member's
 tenant only) changes the current tenant. Pages that need no tenant: Welcome, sign-in, personal
 settings, invitations.
@@ -2290,7 +2296,7 @@ form, and otherwise the tenant is created whatever becomes of the email. Leaving
 **The email question** (PM82), while email is on (§17.9): someone who has neither given an address nor
 said no is asked once, on Welcome or else on the Overview ("Get this by email?", with *Send a link to
 confirm it* and *No thanks*, and for a tenant admin a link to the Slack digest), and there only once a
-project they can see has a backlog. `user_email.asked_at` remembers the no. An address given but not
+project they can see has a backlog. `account_email.asked_at` remembers the no. An address given but not
 confirmed, or refused, is said in a line on the Overview and *Installations* with a link to Settings.
 A support session shows none of this. *Installations* also offers the Slack digest once the first
 repositories are ready.
@@ -2363,8 +2369,8 @@ admins, marked *stale* after seven days, and they can uninstall one (`DELETE
   `web`) switches to the one tenant of yours that has it and redirects; if several do, it is a 404.
 - **A project in another tenant is a 404**, the same as one the person can't see.
 - **Webhooks** route by project; a delivery for a project whose tenant isn't active is acknowledged
-  and starts no sync. **Shared caches** (`blob_parse`, `doc_blob`, `blob_text`) are keyed by blob oid,
-  reached only through a project's own `ref_file` rows; no route takes an oid from the request.
+  and starts no sync. **Shared caches** (`cache.blob_parse`, `cache.blob_text`) are keyed by blob oid,
+  reached only through a project's own `cache.branch_file` rows; no route takes an oid from the request.
 
 **`can(user, action, ctx)`**, in order:
 
@@ -2386,9 +2392,9 @@ admins, marked *stale* after seven days, and they can uninstall one (`DELETE
 - **Access by GitHub** (`access: github`, the default): a member's project roles come from their own
   token's `GET /user/installations/{id}/repositories` for each of the tenant's installations, each
   repository's `permissions`: `admin` or `maintain` → maintainer, `push` → editor, `pull` or `triage`
-  → viewer, not listed → no role. Stored as `membership` rows with `source: github`; a **manual** row
+  → viewer, not listed → no role. Stored as `project_membership` rows with `source: github`; a **manual** row
   (`source: manual`, set by an admin, up or down, `none` included) is never overwritten or removed.
-  Refreshed at sign-in and, when older than an hour (`tenant_member.github_synced_at`), in the
+  Refreshed at sign-in and, when older than an hour (`tenant_membership.github_synced_at`), in the
   background on a request, claimed once so a burst reads GitHub once.
 - **Managed access** (`access: managed`): project roles are only what admins set, plus
   `default_project_role` (`none`, `viewer` or `editor`) for projects nobody set. Moving to managed
@@ -2538,8 +2544,7 @@ units, GBP); a blank price takes it off sale and moves nobody.
 ### 17.9 Screens
 
 - **Personal settings** (`/settings`, "Your settings"): "Signed in with GitHub as `@<login>`.";
-  the **daily email** (PM44, `#email`; absent while `POSTMARK_SERVER_TOKEN` is unset or before
-  migration 019, unless they have an address to remove): an address, which is sent a link to confirm it
+  the **daily email** (PM44, `#email`; absent while `POSTMARK_SERVER_TOKEN` is unset, unless they have an address to remove): an address, which is sent a link to confirm it
   and nothing else until they do; *Turn it off/on*; *Send the link again*; *Remove the address*. A
   confirmation can be sent once a minute and five times a day, and removing the address doesn't reset
   that. An address Postmark refuses (code 406) is unconfirmed, and Settings says so. Email goes
@@ -2570,7 +2575,7 @@ units, GBP); a blank price takes it off sale and moves nobody.
   *Installations* (each connected account, its repositories and whether each is synced or over the
   plan, pin, connect another, disconnect), *Plan & billing* (the tier, its limits, the subscription and
   its period, change tier, cancel), *Settings* (name, AI on or off, batch edits on by default for new
-  members; **Slack** (PM43, while the app is on and after migration 023): *Connect Slack* adds the app
+  members; **Slack** (PM43, while the app is on): *Connect Slack* adds the app
   to a workspace the admin chooses in Slack (OAuth v2, bot scopes `chat:write` and `im:write`, back to
   `/slack/installed`, admins only), keeping its bot token encrypted with `TOKEN_ENCRYPTION_KEY` and the
   admin's origin for links; it shows the workspace, how many members linked their account, and the last
@@ -2590,7 +2595,7 @@ units, GBP); a blank price takes it off sale and moves nobody.
   *unclaimed*, age; uninstall an unclaimed one), *Settings* (sign-up mode, default tier), *Feedback*
   (§19), *Audit* (every platform action and support session).
 
-Every admin action is written to `audit_log` with who, what, the target and the before and after.
+Every admin action is written to `audit_entry` with who, what, the target and the before and after.
 The actions: `tenant.created`, `tenant.migrated`, `tenant.settings`, `tenant.slack.set`,
 `tenant.slack.removed`, `tenant.slack_app.added`, `tenant.slack_app.removed`, `tenant.join_by_github`,
 `tenant.approve|suspend|restore|delete|undelete`, `member.role`, `member.left`, `member.removed`,
@@ -2620,7 +2625,7 @@ copy keeps `signup: closed`, billing off, and its tenant on a tier with no limit
   is read-only, expires within the hour, and is in the team's audit.
 - *Tampering:* tenant changes need a tenant admin. A move between states (suspend, delete) needs a platform
   admin or the slug typed.
-- *Repudiation:* every tenant change is in `audit_log` with its actor, before and after.
+- *Repudiation:* every tenant change is in `audit_entry` with its actor, before and after.
 - *Information disclosure:* each query is scoped by tenant, and `tenancy.test.ts` proves that one team never
   sees another's projects, people or audit. Platform admins see metadata, never content (§17.8).
 - *Denial of service:* plans cap members and projects (§17.6), and emailed invitations are limited per day.
@@ -2714,7 +2719,7 @@ intent:
   maintainers see a hidden project are built; nothing sets the flag.
 - **The item page's *Where* link** always points at `backlog.md`, even for an item in `bugs.md`.
 - **The tenant's "batch edits on by default for new members"** setting is stored and editable, but a
-  new member's `user_pref.batch_edits` still defaults to on whatever it says.
+  new member's `account.batch_edits` still defaults to on whatever it says.
 - **GitHub uninstalling the App** (`installation.deleted`) marks the installation removed and its
   projects uninstalled, but doesn't detach it from its tenant as *Disconnect* does.
 - **Delivery reads PR bodies more narrowly than linking does** (§16.7): a bold `**Bug:**
@@ -2739,12 +2744,12 @@ logs or a user. Everything here is metadata (ids, counts, timings, error message
 content, so platform admins see it within the rule of §17.9. Every record is also one JSON line in
 the function's log with the same id, for a log search or a log drain. The rules for what needs
 attention are pure (`src/lib/core/ops.ts`); recording is `src/lib/server/ops.ts`, which never throws
-and records nothing before migration 016 (§2, *degrade, don't fail*).
+(§2, *degrade, don't fail*).
 
 ### 22.1 What is recorded
 
 - **Errors** (PM48). The server's `handleError` records each *unknown* error (not the app's own
-  `error(…)` nor SvelteKit's 404s) in `app_error` with a short reference, the route id (never the
+  `error(…)` nor SvelteKit's 404s) in `error_occurrence` with a short reference, the route id (never the
   URL, which can name items), method, status, message, stack, user, tenant, project and build. The
   browser's uncaught errors and rejections, and a navigation's errors, are posted to
   `/api/client-error` (at most five a page load, each message once; extensions' errors and the
@@ -2787,10 +2792,10 @@ and records nothing before migration 016 (§2, *degrade, don't fail*).
   only reads with) is retried up to twice after a 5xx, a network failure or a timeout (0.5 s, then
   1.5 s), and after a 403 or 429 whose `retry-after` is at most ten seconds; never on the primary
   limit (`x-ratelimit-remaining: 0`). The rate-limit headers are kept per token
-  (`installation:<id>`, `user:<id>`, `app`) and resource in `github_budget`, written at most every
+  (`installation:<id>`, `user:<id>`, `app`) and resource in `cache.github_rate_budget`, written at most every
   30 seconds each, at once when under 20%. A token GitHub refuses for an installation (4xx) is kept
   on `installation.token_error`, and cleared by a good sync or *Check again*.
-- **People and tenants** (PM54): a refresh token GitHub refuses sets `app_user.refresh_error`
+- **People and tenants** (PM54): a refresh token GitHub refuses sets `account.refresh_error`
   (cleared by the next good refresh or a sign-in); a network error or GitHub 5xx is no longer taken
   for an expired sign-in. A digest Slack refuses sets `tenant_setting.digest_last_error` and
   `digest_failed_at`, cleared by the next one sent.
@@ -2843,7 +2848,7 @@ detail, remedy in words, a link, fixes and whether it is worth an alert:
 - **Tenant → Overview → Health** (PM54): what the tenant can put right itself, with what to do: a
   refused or suspended installation, a project not syncing, held edits, a failing digest (also on
   the Slack settings), projects paused by the plan. Not the platform's problems, and no fix buttons.
-- **A person's failed edits** (PM54), from `edit_log.error`, on *Activity* and on the item's page,
+- **A person's failed edits** (PM54), from `edit_attempt.error`, on *Activity* and on the item's page,
   until they edit the item again with success.
 - **`/api/health`** (PM56, public): 200 or 503 for an uptime check, with the problems: the database
   unreachable, migrations not applied, no cron for 26 hours. It gives the build, the database's
@@ -2852,7 +2857,7 @@ detail, remedy in words, a link, fixes and whether it is worth an alert:
 ### 22.4 Alerts (PM55)
 
 *Admin → Settings → Alerts* holds a Slack incoming webhook, encrypted like the tenants' (saving
-sends a test). The check keeps `ops_alert` rows: an alert-worthy problem not yet open opens, with one
+sends a test). The check keeps `operations_alert` rows: an alert-worthy problem not yet open opens, with one
 message; an open one no longer present closes, with one message; nothing is sent while a problem
 merely continues. It runs at the end of the cron (with a daily summary, which says all is well when
 it is, so silence isn't mistaken for health), after a failure is recorded (at most every five

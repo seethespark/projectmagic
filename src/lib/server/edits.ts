@@ -14,7 +14,7 @@ import { userById, type SessionUser } from './users.ts';
 import type { ProjectRow } from './projects.ts';
 import { ReauthRequired, userClient } from './user-token.ts';
 import { installationClient } from './github-app.ts';
-import { failed, missingSchema } from './ops.ts';
+import { failed } from './ops.ts';
 import { wantsReview } from '#lib/core/approve.ts';
 import { approveAndMerge, type MergeReply } from './approve.ts';
 import { approverFor, checkerFor, mayNow, recordCommit } from './approve-edits.ts';
@@ -39,10 +39,10 @@ async function target(project: ProjectRow, file: string | null = null) {
 	// One round trip: the config, and the files on its main branch.
 	const [row] = await db()<{ config_json: Config | null; paths: string[] }[]>`
 		select p.config_json, coalesce((
-			select array_agg(f.path) from ref_file f
-			where f.project_id = p.id and f.ref_name = coalesce(p.config_json->>'main', 'main')
+			select array_agg(f.path) from cache.branch_file f
+			where f.project_id = p.project_id and f.branch_name = coalesce(p.config_json->>'main', 'main')
 		), '{}') as paths
-		from project p where p.id = ${project.id}`;
+		from project p where p.project_id = ${project.id} and p.deleted_at is null`;
 	const config = withDefaults(row?.config_json ?? null, project.repo);
 	const files = (row?.paths ?? []).map((path) => ({ path }));
 	// Items live in the backlog and bugs files only, whatever a held edit says (PM70).
@@ -141,7 +141,7 @@ export async function editFile(
 async function targetAt(project: ProjectRow, path: string): Promise<WriteTarget> {
 	const [row] = await db()<
 		{ config_json: Config | null }[]
-	>`select config_json from project where id = ${project.id}`;
+	>`select config_json from project where project_id = ${project.id}`;
 	const config = withDefaults(row?.config_json ?? null, project.repo);
 	return {
 		owner: project.owner,
@@ -159,7 +159,7 @@ function logMessage(op: string, item: string): string {
 	return `Backlog: ${op} ${item}`;
 }
 
-/** An edit_log row: the operation, the item, and who made it when not the acting user. */
+/** An edit_attempt row: the operation, the item, and who made it when not the acting user. */
 interface LogEntry {
 	op: string;
 	item: string;
@@ -188,7 +188,7 @@ async function perform(
 	};
 	const failed = async (error: string) => {
 		for (const l of entries())
-			await db()`insert into edit_log (project_id, user_id, item_id, op, error)
+			await db()`insert into edit_attempt (project_id, account_id, item_id, op, error)
 				values (${project.id}, ${l.user ?? user?.id ?? null}, ${l.item}, ${l.op}, ${error})`;
 	};
 	// Whoever's access writes it, and each edit's author. The App's access is nobody's.
@@ -201,7 +201,7 @@ async function perform(
 		const names = new Map<string, string | null>();
 		if (user?.byEmail)
 			for (const r of await db()<{ id: string; name: string | null }[]>`
-				select id, name from app_user where id in ${db()([...new Set(people())])}`)
+				select account_id as id, name from account where account_id in ${db()([...new Set(people())])}`)
 				names.set(String(r.id), r.name);
 		result = await run(gh, {
 			...t,
@@ -224,24 +224,18 @@ async function perform(
 
 	if (result.kind === 'merged' || result.kind === 'pending') {
 		for (const l of entries()) {
-			const [row] = await db()<{ id: string }[]>`
-				insert into edit_log (project_id, user_id, item_id, op, base_oid, commit_oid, pr_number)
-				values (${project.id}, ${l.user ?? user?.id ?? null}, ${l.item}, ${l.op}, ${result.baseOid}, ${result.commit}, ${result.pr})
-				returning id`;
-			// Before migration 017 there is nowhere to say which rule, and the edit still counts.
-			if (l.rule)
-				await db()`update edit_log set rule = ${l.rule} where id = ${row.id}`.catch((e) => {
-					if (!missingSchema(e)) throw e;
-				});
+			await db()`
+				insert into edit_attempt (project_id, account_id, item_id, op, base_oid, commit_oid, pr_number, rule)
+				values (${project.id}, ${l.user ?? user?.id ?? null}, ${l.item}, ${l.op}, ${result.baseOid}, ${result.commit}, ${result.pr}, ${l.rule ?? null})`;
 		}
 		if (result.kind === 'pending') {
 			// The PR stays open: describe every edit it holds.
 			const edits = await db()<
 				{ op: string; item_id: string; login: string | null; name: string | null; at: Date }[]
 			>`
-				select e.op, e.item_id, u.github_login as login, u.name, e.at from edit_log e
-				left join app_user u on u.id = e.user_id
-				where e.project_id = ${project.id} and e.pr_number = ${result.pr} and e.error is null order by e.at`;
+				select e.op, e.item_id, u.github_login as login, u.name, e.created_at as at from edit_attempt e
+				left join account u on u.account_id = e.account_id
+				where e.project_id = ${project.id} and e.pr_number = ${result.pr} and e.error is null order by e.created_at`;
 			await gh.send('PATCH', `/repos/${project.owner}/${project.repo}/pulls/${result.pr}`, {
 				body: prBody(
 					edits.map((e) => ({
@@ -268,7 +262,7 @@ async function perform(
 					: null;
 	if (state)
 		await db()`update project set edit_state = ${state.state}, edit_detail = ${state.detail}, edit_pr = ${state.pr}
-			where id = ${project.id}`;
+			where project_id = ${project.id}`;
 	// Wait until the cache holds the commit, so the page the action redirects to shows the edit.
 	if (result.kind === 'merged' || result.kind === 'pending') {
 		const ok = await caughtUp(
@@ -288,7 +282,7 @@ export async function mergeEdits(
 ): Promise<{ ok: boolean; detail: string }> {
 	const [row] = await db()<
 		{ edit_pr: number | null }[]
-	>`select edit_pr from project where id = ${project.id}`;
+	>`select edit_pr from project where project_id = ${project.id}`;
 	if (!row?.edit_pr) return { ok: false, detail: 'There is no open edits PR.' };
 	const gh = userClient(user.id);
 	const repo = `/repos/${project.owner}/${project.repo}`;
@@ -311,7 +305,7 @@ export async function mergeEdits(
 		if (!merged) return { ok: false, detail: why };
 	}
 	await gh.send('DELETE', `${repo}/git/refs/heads/${EDIT_BRANCH}`);
-	await db()`update project set edit_state = null, edit_detail = null, edit_pr = null where id = ${project.id}`;
+	await db()`update project set edit_state = null, edit_detail = null, edit_pr = null where project_id = ${project.id}`;
 	if (merged) await caughtUp(project, (await target(project)).main, merged);
 	return { ok: true, detail: `Merged PR #${row.edit_pr}.` };
 }
@@ -324,7 +318,7 @@ export interface SaveResult {
 }
 
 interface Held {
-	id: number;
+	id: string;
 	file: string | null;
 	op: Op;
 	base: string | null;
@@ -380,21 +374,21 @@ export async function savePending(
 	const claimed = await db()<
 		{ id: string; user_id: string; file: string | null; op: Op; base: string | null }[]
 	>`update pending_edit set claimed_at = now()
-		where project_id = ${project.id} and conflict is null
+		where project_id = ${project.id} and deleted_at is null and conflict is null
 		and (claimed_at is null or claimed_at < now() - interval '3 minutes')
-		returning id, user_id, file, op, base`;
+		returning pending_edit_id as id, account_id as user_id, file, op, base`;
 	const edits: Held[] = claimed.map((r) => ({
-		id: Number(r.id),
+		id: String(r.id),
 		file: r.file,
 		op: r.op,
 		base: r.base,
 		user: String(r.user_id)
 	}));
-	edits.sort((a, b) => a.id - b.id);
+	edits.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 	const out: SaveResult = { saved: 0, conflicts: 0, detail: null };
-	const release = (ids: number[]) =>
+	const release = (ids: string[]) =>
 		ids.length
-			? db()`update pending_edit set claimed_at = null where id in ${db()(ids)}`
+			? db()`update pending_edit set claimed_at = null where pending_edit_id in ${db()(ids)}`
 			: Promise.resolve();
 	let reauth: ReauthRequired | null = null;
 
@@ -446,8 +440,8 @@ export async function savePending(
 			try {
 				if (!run.user) throw new Error('The person who made these edits is no longer a user.');
 				const t = await target(project, file);
-				let applied: number[] = [];
-				let conflicts: { id: number; detail: string }[] = [];
+				let applied: string[] = [];
+				let conflicts: { id: string; detail: string }[] = [];
 				const result = await perform(
 					run.user,
 					project,
@@ -478,9 +472,10 @@ export async function savePending(
 					}
 				);
 				if (result.kind === 'merged' || result.kind === 'pending' || result.kind === 'unchanged') {
-					if (applied.length) await db()`delete from pending_edit where id in ${db()(applied)}`;
+					if (applied.length)
+						await db()`update pending_edit set deleted_at = now() where pending_edit_id in ${db()(applied)}`;
 					for (const c of conflicts)
-						await db()`update pending_edit set conflict = ${c.detail}, claimed_at = null where id = ${c.id}`;
+						await db()`update pending_edit set conflict = ${c.detail}, claimed_at = null where pending_edit_id = ${c.id}`;
 					out.saved += applied.length;
 					out.conflicts += conflicts.length;
 				} else {
@@ -527,8 +522,8 @@ export async function accept(
 	for (const file of new Set(picks.map((p) => p.item.file))) {
 		const batch = picks
 			.filter((p) => p.item.file === file)
-			.map((p, id) => ({
-				id,
+			.map((p, n) => ({
+				id: String(n),
 				rule: p.rule,
 				base: p.item.source,
 				op: {
@@ -538,7 +533,7 @@ export async function accept(
 					accepted: true
 				}
 			}));
-		let applied: number[] = [];
+		let applied: string[] = [];
 		let conflicts = 0;
 		const done = () => batch.filter((b) => applied.includes(b.id));
 		const t = await target(project, file);
@@ -637,9 +632,9 @@ export async function commentOnPrs(
 /** An item added in the last minute, which the cache may not hold yet (PM17). */
 export async function justAdded(projectId: string, itemId: string): Promise<boolean> {
 	const [r] = await db()<{ n: number }[]>`
-		select count(*)::int as n from edit_log
+		select count(*)::int as n from edit_attempt
 		where project_id = ${projectId} and item_id = ${itemId} and op = 'add' and error is null
-		and at > now() - interval '1 minute'`;
+		and created_at > now() - interval '1 minute'`;
 	return (r?.n ?? 0) > 0;
 }
 

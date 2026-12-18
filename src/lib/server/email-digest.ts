@@ -4,7 +4,7 @@
 import { digestEmail } from '#lib/core/email.ts';
 import { db } from './db.ts';
 import { emailLink, refusedAddress } from './email.ts';
-import { failed, missingSchema } from './ops.ts';
+import { failed } from './ops.ts';
 import { DigestReads, whatWaitsOn } from './personal-digest.ts';
 import { EmailRefused, emailOn, sendEmail } from './postmark.ts';
 
@@ -18,18 +18,13 @@ export async function sendEmailDigests(
 ): Promise<{ sent: number; failed: number; left: number }> {
 	const out = { sent: 0, failed: 0, left: 0 };
 	if (!emailOn()) return out;
-	let due: { user_id: string; email: string; origin: string; last: string | null }[];
-	try {
-		due = await db()`
-			select e.user_id, e.email, e.origin, e.digest_sent_on::text as last
-			from user_email e join app_user u on u.id = e.user_id
-			where e.email is not null and e.origin is not null and e.confirmed_at is not null and e.digest
-				and u.disabled_at is null and (e.digest_sent_on is null or e.digest_sent_on < current_date)
-			order by e.digest_sent_on nulls first, e.user_id`;
-	} catch (e) {
-		if (missingSchema(e)) return out;
-		throw e;
-	}
+	const due = await db()<{ user_id: string; email: string; origin: string; last: string | null }[]>`
+		select e.account_id as user_id, e.email, e.origin, e.digest_sent_on::text as last
+		from account_email e join account u on u.account_id = e.account_id and u.deleted_at is null
+		where e.deleted_at is null and e.email is not null and e.origin is not null
+			and e.confirmed_at is not null and e.digest
+			and u.disabled_at is null and (e.digest_sent_on is null or e.digest_sent_on < current_date)
+		order by e.digest_sent_on nulls first, e.account_id`;
 
 	const reads = new DigestReads();
 
@@ -43,10 +38,10 @@ export async function sendEmailDigests(
 		const userId = String(r.user_id);
 		// Claimed first, so that two runs at once can't both send it, and given back if it fails.
 		const [mine] = await db()`
-			update user_email set digest_sent_on = current_date
-			where user_id = ${userId} and email = ${r.email} and confirmed_at is not null and digest
-				and (digest_sent_on is null or digest_sent_on < current_date)
-			returning user_id`;
+			update account_email set digest_sent_on = current_date
+			where account_id = ${userId} and email = ${r.email} and confirmed_at is not null and digest
+				and deleted_at is null and (digest_sent_on is null or digest_sent_on < current_date)
+			returning account_id`;
 		if (!mine) continue;
 		try {
 			const { projects, notices } = await whatWaitsOn(userId, {
@@ -74,7 +69,7 @@ export async function sendEmailDigests(
 				continue;
 			}
 			bad++;
-			await db()`update user_email set digest_sent_on = ${r.last}::date where user_id = ${userId}`;
+			await db()`update account_email set digest_sent_on = ${r.last}::date where account_id = ${userId}`;
 			await failed('email', { trigger: 'digest' }, e);
 		}
 	}

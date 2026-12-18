@@ -12,7 +12,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		snapshot(t.id),
 		allProjects(t.id),
 		db()<{ n: number }[]>`select count(*)::int as n from project
-			where tenant_id = ${t.id} and over_limit and (to_jsonb(project)->>'uninstalled_at') is null`
+			where tenant_id = ${t.id} and over_limit and uninstalled_at is null and deleted_at is null`
 	]);
 	const params = new Map(projects.map((p) => [`${p.owner}/${p.repo}`, p.param]));
 	return {

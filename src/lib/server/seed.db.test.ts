@@ -1,18 +1,9 @@
 // `make seed` (PM86) against a real Postgres: the projects it makes load through the same code as a
 // synced project's. Skipped unless TEST_DATABASE_URL names a database this test may wipe.
-import { readdirSync, readFileSync } from 'node:fs';
-import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { freshSchema, testSql } from './test-database.ts';
 
-const url = process.env.TEST_DATABASE_URL;
-const sql = url
-	? postgres(url, {
-			prepare: false,
-			max: 4,
-			onnotice: () => {},
-			connection: { search_path: 'seed_test' }
-		})
-	: null;
+const sql = testSql('seed');
 vi.mock('./db.ts', () => ({ db: () => sql }));
 vi.mock('$app/env/private', () => ({
 	TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
@@ -22,12 +13,9 @@ vi.mock('$app/env/private', () => ({
 
 describe.skipIf(!sql)('make seed', () => {
 	beforeAll(async () => {
-		await sql!.unsafe('drop schema if exists seed_test cascade; create schema seed_test');
-		for (const f of readdirSync('migrations').sort())
-			await sql!.unsafe(readFileSync(`migrations/${f}`, 'utf8'));
+		await freshSchema('seed', sql!);
 	});
 	afterAll(async () => {
-		await sql!.unsafe('drop schema if exists seed_test cascade');
 		await sql!.end();
 	});
 
@@ -38,7 +26,7 @@ describe.skipIf(!sql)('make seed', () => {
 		const { loadProjectState } = await import('./project-state.ts');
 		const projects = await sql!<
 			{ id: string; repo: string }[]
-		>`select id, repo from project order by repo`;
+		>`select project_id as id, repo from project order by repo`;
 		expect(projects.map((p) => p.repo)).toEqual(['lantern', 'orchard']);
 		for (const p of projects) {
 			const s = await loadProjectState(String(p.id));
@@ -46,7 +34,7 @@ describe.skipIf(!sql)('make seed', () => {
 			expect(s.items.length).toBeGreaterThan(5);
 		}
 		const people =
-			await sql!`select github_login, login_email, platform_role from app_user order by id`;
+			await sql!`select github_login, login_email, platform_role from account order by account_id`;
 		expect(people.map((u) => u.github_login ?? u.login_email)).toEqual([
 			'ada-demo',
 			'bo-demo',

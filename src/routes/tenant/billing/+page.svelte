@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { formatId } from '#lib/core/ids.ts';
 	import { formatMoney } from '#lib/core/plans.ts';
 
 	let { data, form } = $props();
+	const current = $derived(data.tier?.id ? formatId('tier', data.tier.id) : null);
 	const MESSAGES: Record<string, string> = {
 		complete: 'Your plan has changed.',
 		abandoned: 'Checkout was abandoned. Nothing has changed.',
@@ -114,8 +116,8 @@
 							{formatMoney(p.amountMinor, p.currency)} a {p.interval}
 						</label>
 					{/each}
-					<button class="button primary" disabled={data.tier?.id === t.id}>
-						{data.tier?.id === t.id ? 'Your plan' : 'Choose'}
+					<button class="button primary" disabled={current === t.id}>
+						{current === t.id ? 'Your plan' : 'Choose'}
 					</button>
 				</form>
 			{/each}

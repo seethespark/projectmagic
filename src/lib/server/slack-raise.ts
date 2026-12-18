@@ -4,6 +4,7 @@
 // to it. Only projects the person may edit now, in teams that connected the workspace, are offered.
 import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { can } from '#lib/core/access.ts';
+import { formatId } from '#lib/core/ids.ts';
 import { bugsPosition } from '#lib/core/bugs.ts';
 import { writtenName } from '#lib/core/by-email.ts';
 import type { TypeValue } from '#lib/core/meta.ts';
@@ -30,7 +31,8 @@ export async function raisable(userId: string, team: string) {
 	const connected = new Set(
 		(
 			await db()<{ tenant_id: string }[]>`
-				select tenant_id from slack_install where slack_team_id = ${team}`
+				select tenant_id from slack_installation
+				where slack_team_id = ${team} and deleted_at is null`
 		).map((r) => String(r.tenant_id))
 	);
 	const teams = tenants.filter((t) => connected.has(t.id));
@@ -39,7 +41,7 @@ export async function raisable(userId: string, team: string) {
 		for (const project of await allProjects(tenant.id))
 			if (can(user, 'edit', { tenant, project, memberships }))
 				out.push({
-					value: project.id,
+					value: formatId('project', project.id),
 					label: teams.length > 1 ? `${tenant.name}: ${project.name}` : project.name
 				});
 	return out.sort((a, b) => a.label.localeCompare(b.label));
@@ -47,7 +49,8 @@ export async function raisable(userId: string, team: string) {
 
 async function token(team: string): Promise<string | null> {
 	const [r] = await db()<{ bot_token_enc: string }[]>`
-		select bot_token_enc from slack_install where slack_team_id = ${team} limit 1`;
+		select bot_token_enc from slack_installation
+		where slack_team_id = ${team} and deleted_at is null limit 1`;
 	return r ? decrypt(r.bot_token_enc, TOKEN_ENCRYPTION_KEY) : null;
 }
 
@@ -98,8 +101,8 @@ export async function raiseFromSlack(
 	const may = await mayAct(userId, r.project, 'edit');
 	if (!may.ok) return may.text;
 	// Only a project whose team still connects this workspace, as the form offered.
-	const [connected] = await db()`select 1 from slack_install
-		where slack_team_id = ${team} and tenant_id = ${may.project.tenantId}`;
+	const [connected] = await db()`select 1 from slack_installation
+		where slack_team_id = ${team} and tenant_id = ${may.project.tenantId} and deleted_at is null`;
 	if (!connected) return `${may.project.name}’s team no longer connects this Slack workspace.`;
 	const { user, project } = may;
 	const s = await loadProjectState(project.id, { pending: await edits.batching(user, project) });

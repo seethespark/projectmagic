@@ -1,3 +1,4 @@
+import { formatId, parseId } from '#lib/core/ids.ts';
 import { nameProblem, slugify, slugProblem } from '#lib/core/tenants.ts';
 import { emailProblem } from '#lib/core/email.ts';
 import { emailDeclined, emailPrompt, setEmail } from '#lib/server/email.ts';
@@ -6,7 +7,7 @@ import { acceptInvitation, invitationsFor } from '#lib/server/members.ts';
 import { say } from '#lib/text.ts';
 import { createTenant } from '#lib/server/tenants.ts';
 import type { SessionUser } from '#lib/server/users.ts';
-import { fail, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
 /** A platform admin may always create a tenant, and is never made to wait for approval. */
@@ -25,16 +26,18 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		askEmail: (await emailPrompt(locals.user!.id))?.kind === 'ask',
 		waits: signup === 'approval' && !admin,
 		tenants: locals.tenants.map((t) => ({ name: t.name, status: t.status })),
-		invitations: await invitationsFor(locals.user!)
+		invitations: (await invitationsFor(locals.user!)).map((i) => ({
+			...i,
+			id: formatId('invitation', i.id)
+		}))
 	};
 };
 
 export const actions: Actions = {
 	accept: async ({ locals, request }) => {
-		const r = await acceptInvitation(
-			locals.user!,
-			String((await request.formData()).get('invitation'))
-		);
+		const id = parseId('invitation', (await request.formData()).get('invitation'));
+		if (!id) error(404, 'Not found');
+		const r = await acceptInvitation(locals.user!, id);
 		if (!r.ok) return fail(400, { accept: r.problem });
 		redirect(303, '/');
 	},

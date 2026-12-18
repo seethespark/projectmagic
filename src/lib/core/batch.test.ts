@@ -26,10 +26,10 @@ const status = (id: string, s: string): PendingOp['op'] => ({
 describe('applyBatch', () => {
 	it('applies edits in order and reports which', () => {
 		const r = applyBatch(text, [
-			{ id: 1, op: status('A1', 'built'), base: itemSource(text, 'A1') },
-			{ id: 2, op: status('A2', 'done'), base: itemSource(text, 'A2') }
+			{ id: '1', op: status('A1', 'built'), base: itemSource(text, 'A1') },
+			{ id: '2', op: status('A2', 'done'), base: itemSource(text, 'A2') }
 		]);
-		expect(r.applied).toEqual([1, 2]);
+		expect(r.applied).toEqual(['1', '2']);
 		expect(r.conflicts).toEqual([]);
 		expect(r.text).toContain('**Status:** built');
 		expect(r.text).toContain('**Status:** done');
@@ -37,13 +37,13 @@ describe('applyBatch', () => {
 
 	it('checks a later edit against the text the earlier ones made', () => {
 		const first = applyBatch(text, [
-			{ id: 1, op: status('A1', 'built'), base: itemSource(text, 'A1') }
+			{ id: '1', op: status('A1', 'built'), base: itemSource(text, 'A1') }
 		]);
 		const r = applyBatch(text, [
-			{ id: 1, op: status('A1', 'built'), base: itemSource(text, 'A1') },
-			{ id: 2, op: status('A1', 'done'), base: itemSource(first.text, 'A1') }
+			{ id: '1', op: status('A1', 'built'), base: itemSource(text, 'A1') },
+			{ id: '2', op: status('A1', 'done'), base: itemSource(first.text, 'A1') }
 		]);
-		expect(r.applied).toEqual([1, 2]);
+		expect(r.applied).toEqual(['1', '2']);
 		expect(r.text).toContain('**Status:** done');
 	});
 
@@ -51,18 +51,18 @@ describe('applyBatch', () => {
 		const stale = itemSource(text, 'A1');
 		const changed = text.replace('One.', 'One, edited on main.');
 		const r = applyBatch(changed, [
-			{ id: 1, op: status('A1', 'built'), base: stale },
-			{ id: 2, op: status('A2', 'done'), base: itemSource(changed, 'A2') }
+			{ id: '1', op: status('A1', 'built'), base: stale },
+			{ id: '2', op: status('A2', 'done'), base: itemSource(changed, 'A2') }
 		]);
-		expect(r.applied).toEqual([2]);
-		expect(r.conflicts).toEqual([{ id: 1, detail: 'A1 has changed since this edit' }]);
+		expect(r.applied).toEqual(['2']);
+		expect(r.conflicts).toEqual([{ id: '1', detail: 'A1 has changed since this edit' }]);
 		expect(r.text).toContain('One, edited on main.');
 	});
 
 	it('reports an item that is gone, and an edit splice refuses', () => {
 		const r = applyBatch(text, [
-			{ id: 1, op: status('A9', 'done'), base: 'x' },
-			{ id: 2, op: status('A9', 'done'), base: null }
+			{ id: '1', op: status('A9', 'done'), base: 'x' },
+			{ id: '2', op: status('A9', 'done'), base: null }
 		]);
 		expect(r.applied).toEqual([]);
 		expect(r.conflicts.map((c) => c.detail)).toEqual(['A9 is no longer there', 'no item A9']);
@@ -71,12 +71,12 @@ describe('applyBatch', () => {
 	it('adds an item', () => {
 		const r = applyBatch(text, [
 			{
-				id: 1,
+				id: '1',
 				op: { op: 'add', item: { id: 'A3', title: 'Third', meta: [] }, to: { after: 'A2' } },
 				base: null
 			}
 		]);
-		expect(r.applied).toEqual([1]);
+		expect(r.applied).toEqual(['1']);
 		expect(r.text).toContain('### A3 Third');
 	});
 });

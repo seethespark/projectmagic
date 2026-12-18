@@ -6,6 +6,10 @@
 //   TEST_DATABASE_URL=postgresql://postgres:pm@localhost:54329/postgres make test
 import { readdirSync, readFileSync } from 'node:fs';
 import postgres from 'postgres';
+import { vi } from 'vitest';
+
+// Making the schema takes a second or two, and longer while the whole suite runs at once: 5s isn't enough.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -15,11 +19,12 @@ const named = (name: string) => {
 	return u.toString();
 };
 
-/** A client on this file's own database, or null when TEST_DATABASE_URL isn't set (the tests skip). */
-export function testSql(name: string): postgres.Sql | null {
+/** A client on this file's own database, or null when TEST_DATABASE_URL isn't set (the tests skip).
+ * `max` connections: more for a test that holds transactions open at once. */
+export function testSql(name: string, max = 2): postgres.Sql | null {
 	if (!url) return null;
 	if (!/^[a-z_]+$/.test(name)) throw new Error(`test database name ${name}`);
-	return postgres(named(name), { prepare: false, max: 2, onnotice: () => {} });
+	return postgres(named(name), { prepare: false, max, onnotice: () => {} });
 }
 
 /** Empties the file's database and applies every migration, as `make migrate` would. */

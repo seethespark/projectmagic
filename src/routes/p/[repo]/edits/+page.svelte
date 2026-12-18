@@ -35,23 +35,19 @@
 		what it says. Only an admin of the repository on GitHub can turn it on.
 	</p>
 
-	{#if a.available}
-		<p role="status">
-			It is <b>{a.on ? 'on' : 'off'}</b>{#if a.on && a.at}, turned on {ago(a.at)}{a.by
-					? ` by ${a.by}`
-					: ''}{/if}.
-		</p>
-		<form method="POST">
-			<input type="hidden" name="on" value={a.on ? '0' : '1'} />
-			<button class="button" class:primary={!a.on}
-				>{a.on ? 'Stop approving these edits' : 'Approve these edits'}</button
-			>
-		</form>
-		{#if a.on && p.edits?.state === 'pending'}
-			<p>Press <b>Merge</b> above to send the edits already waiting.</p>
-		{/if}
-	{:else}
-		<p class="muted">This isn’t available yet: the database needs migration 018.</p>
+	<p role="status">
+		It is <b>{a.on ? 'on' : 'off'}</b>{#if a.on && a.at}, turned on {ago(a.at)}{a.by
+				? ` by ${a.by}`
+				: ''}{/if}.
+	</p>
+	<form method="POST">
+		<input type="hidden" name="on" value={a.on ? '0' : '1'} />
+		<button class="button" class:primary={!a.on}
+			>{a.on ? 'Stop approving these edits' : 'Approve these edits'}</button
+		>
+	</form>
+	{#if a.on && p.edits?.state === 'pending'}
+		<p>Press <b>Merge</b> above to send the edits already waiting.</p>
 	{/if}
 </section>
 

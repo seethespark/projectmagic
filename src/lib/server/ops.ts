@@ -1,7 +1,6 @@
 // Recording Project Magic's own health (EP2, spec §22): errors, background work and the build that
-// ran it. Every function here swallows its own failures: recording a fault must never cause one, and
-// before migration 016 the tables aren't there (spec §2, "degrade, don't fail"). Each record is also
-// one JSON line in the function's log, with the same id, for a log search or a log drain.
+// ran it. Every function here swallows its own failures: recording a fault must never cause one.
+// Each record is also one JSON line in the function's log, with the same id, for a log search or a log drain.
 import { randomBytes } from 'node:crypto';
 import { errorText, fingerprint, redact } from '#lib/core/ops.ts';
 import { db } from './db.ts';
@@ -17,7 +16,7 @@ export function builtAt(): string | null {
 	return typeof __BUILT_AT__ === 'string' ? __BUILT_AT__ : null;
 }
 
-/** A table or column a later migration adds isn't there yet. */
+/** A table or column isn't there (kept for callers that still degrade on it). */
 export const missingSchema = (e: unknown): boolean =>
 	['42P01', '42703'].includes((e as { code?: string })?.code ?? '');
 
@@ -87,16 +86,16 @@ export async function recordError(r: ErrorRecord): Promise<string> {
 				values (${fp}, ${r.source}, ${r.route}, ${message})
 				on conflict (fingerprint) do update set last_seen = now(),
 					occurrences = error_group.occurrences + 1, message = excluded.message,
-					resolved_at = null, resolved_by = null`;
+					resolved_at = null, resolved_by_account_id = null, deleted_at = null`;
 			await tx`
-				insert into app_error (ref, fingerprint, source, route, method, status, message, stack,
-					user_id, tenant_id, project_id, version)
+				insert into error_occurrence (ref, fingerprint, source, route, method, status, message, stack,
+					account_id, tenant_id, project_id, version)
 				values (${ref}, ${fp}, ${r.source}, ${r.route}, ${r.method ?? null}, ${r.status ?? null},
 					${message}, ${stack?.slice(0, 8000) ?? null}, ${r.userId ?? null}, ${r.tenantId ?? null},
 					${r.projectId ?? null}, ${version()})`;
 		});
 	} catch (e) {
-		if (!missingSchema(e)) log('warn', 'could not record error', { ref, error: errorText(e) });
+		log('warn', 'could not record error', { ref, error: errorText(e) });
 	}
 	notify();
 	return ref;
@@ -122,10 +121,10 @@ export async function startJob(kind: string, scope: JobScope = {}): Promise<Job>
 		const [r] = await db()<{ id: string }[]>`
 			insert into job_run (kind, trigger, project_id, tenant_id, version)
 			values (${kind}, ${scope.trigger ?? null}, ${scope.projectId ?? null}, ${scope.tenantId ?? null}, ${version()})
-			returning id`;
+			returning job_run_id::text as id`;
 		id = r ? String(r.id) : null;
 	} catch (e) {
-		if (!missingSchema(e)) log('warn', 'could not record job', { kind, error: errorText(e) });
+		log('warn', 'could not record job', { kind, error: errorText(e) });
 	}
 	const t0 = Date.now();
 	return {
@@ -144,9 +143,9 @@ export async function startJob(kind: string, scope: JobScope = {}): Promise<Job>
 			try {
 				await db()`update job_run set ended_at = now(), outcome = ${outcome}, error = ${text},
 					detail_json = ${detail ? db().json(JSON.parse(JSON.stringify(detail))) : null}
-					where id = ${id}`;
+					where job_run_id = ${id}`;
 			} catch (e) {
-				if (!missingSchema(e)) log('warn', 'could not finish job', { kind, error: errorText(e) });
+				log('warn', 'could not finish job', { kind, error: errorText(e) });
 			}
 		}
 	};
@@ -186,12 +185,12 @@ export const CLIENT_ERRORS_AN_HOUR = 300;
 /** Whether the hour's browser reports are used up. */
 export async function clientErrorsFull(): Promise<boolean> {
 	try {
-		const [r] = await db()<{ n: number }[]>`select count(*)::int as n from app_error
-			where source = 'client' and at > now() - interval '1 hour'`;
+		const [r] = await db()<{ n: number }[]>`select count(*)::int as n from error_occurrence
+			where source = 'client' and created_at > now() - interval '1 hour'`;
 		return r.n >= CLIENT_ERRORS_AN_HOUR;
 	} catch (e) {
 		// Never throws, as nothing here does: a failed lookup keeps the report.
-		if (!missingSchema(e)) log('warn', 'could not count browser reports', { error: errorText(e) });
+		log('warn', 'could not count browser reports', { error: errorText(e) });
 		return false;
 	}
 }
@@ -212,8 +211,7 @@ export async function failedAtMost(
 			return log('warn', `${kind} failed again`, { ...detail, error: redact(errorText(error)) });
 	} catch (e) {
 		// Never throws: a failed lookup records the failure, as failed() would.
-		if (!missingSchema(e))
-			log('warn', 'could not look for an earlier failure', { kind, error: errorText(e) });
+		log('warn', 'could not look for an earlier failure', { kind, error: errorText(e) });
 	}
 	await failed(kind, scope, error, detail);
 }
@@ -227,8 +225,8 @@ export async function skipped(kind: string, scope: JobScope, reason: string): Pr
 			and project_id is not distinct from ${scope.projectId ?? null}
 			and started_at > now() - interval '1 day' limit 1`;
 		if (!seen) await (await startJob(kind, scope)).end('skipped', reason);
-	} catch {
-		// Before migration 016: nothing to record into.
+	} catch (e) {
+		log('warn', 'could not record skipped work', { kind, error: errorText(e) });
 	}
 }
 
@@ -239,20 +237,17 @@ setReporter((kind, scope, error, detail) => void failed(kind, scope, error, deta
 export async function purgeOpsRecords(): Promise<Record<string, number>> {
 	const out: Record<string, number> = {};
 	for (const [table, column] of [
-		['app_error', 'at'],
+		['error_occurrence', 'created_at'],
 		['job_run', 'started_at'],
 		['cron_run', 'started_at']
 	] as const) {
-		try {
-			const r =
-				await db()`delete from ${db()(table)} where ${db()(column)} < now() - interval '90 days'`;
-			out[table] = r.count;
-		} catch (e) {
-			if (!missingSchema(e)) throw e;
-		}
+		const r =
+			await db()`delete from ${db()(table)} where ${db()(column)} < now() - interval '90 days'`;
+		out[table] = r.count;
 	}
-	await db()`delete from error_group g where last_seen < now() - interval '90 days'
-		and not exists (select 1 from app_error e where e.fingerprint = g.fingerprint)`.catch(() => {});
-	await db()`delete from ops_alert where closed_at < now() - interval '90 days'`.catch(() => {});
+	await db()`update error_group g set deleted_at = now()
+		where deleted_at is null and last_seen < now() - interval '90 days'
+		and not exists (select 1 from error_occurrence e where e.fingerprint = g.fingerprint)`;
+	await db()`delete from operations_alert where closed_at < now() - interval '90 days'`;
 	return out;
 }

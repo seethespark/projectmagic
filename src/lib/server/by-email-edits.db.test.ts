@@ -1,21 +1,13 @@
 // Edits by people with no GitHub account (PM70) against a real Postgres and a stand-in for GitHub:
 // who writes, what they may write, and what the App will merge. Skipped unless TEST_DATABASE_URL is
 // set (see ops.db.test.ts).
-import { readdirSync, readFileSync } from 'node:fs';
-import postgres from 'postgres';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaults } from '#lib/core/config.ts';
 import type { Op } from '#lib/core/splice.ts';
+import { freshSchema, testSql } from './test-database.ts';
 
 const url = process.env.TEST_DATABASE_URL;
-const sql = url
-	? postgres(url, {
-			prepare: false,
-			max: 2,
-			onnotice: () => {},
-			connection: { search_path: 'by_email_test' }
-		})
-	: null;
+const sql = testSql('by_email_edits_db');
 
 const BACKLOG = `# Backlog
 
@@ -134,16 +126,14 @@ const ids: Record<string, string> = {};
 async function setUp() {
 	vi.resetModules();
 	hub.s = fresh();
-	await sql!.unsafe('drop schema if exists by_email_test cascade; create schema by_email_test');
-	for (const f of readdirSync('migrations').sort())
-		await sql!.unsafe(readFileSync(`migrations/${f}`, 'utf8'));
-	const [ana] = await sql!`insert into app_user (github_id, github_login, refresh_token_enc)
-		values (1, 'ana', 'x') returning id`;
-	const some = await sql!`insert into app_user (login_email, name)
-		values ('pat@x.test', 'Pat @Lee'), ('sam@x.test', 'Sam') returning id`;
+	await freshSchema('by_email_edits_db', sql!);
+	const [ana] = await sql!`insert into account (github_id, github_login, refresh_token_enc)
+		values (1, 'ana', 'x') returning account_id as id`;
+	const some = await sql!`insert into account (login_email, name)
+		values ('pat@x.test', 'Pat @Lee'), ('sam@x.test', 'Sam') returning account_id as id`;
 	[ids.ana, ids.pat, ids.sam] = [ana, ...some].map((p) => String(p.id));
 	const [t] =
-		await sql!`insert into tenant (slug, name, status) values ('acme', 'Acme', 'active') returning id`;
+		await sql!`insert into tenant (slug, name, status) values ('acme', 'Acme', 'active') returning tenant_id as id`;
 	ids.tenant = String(t.id);
 	await sql!`insert into tenant_setting (tenant_id, email_members) values (${t.id}, true)`;
 	for (const [who, role] of [
@@ -151,25 +141,25 @@ async function setUp() {
 		['pat', 'member'],
 		['sam', 'member']
 	])
-		await sql!`insert into tenant_member (tenant_id, user_id, role, source) values (${t.id}, ${ids[who]}, ${role}, 'invited')`;
-	await sql!`insert into installation (id, tenant_id, account_login) values (99, ${t.id}, 'acme')`;
+		await sql!`insert into tenant_membership (tenant_id, account_id, role, source) values (${t.id}, ${ids[who]}, ${role}, 'invited')`;
+	const [ins] =
+		await sql!`insert into installation (github_installation_id, tenant_id, github_account_login) values (99, ${t.id}, 'acme') returning installation_id`;
 	const cfg = { ...defaults({ name: 'web', defaultBranch: 'main' }), batchEdits: true };
 	const [p] =
 		await sql!`insert into project (github_repo_id, owner, repo, installation_id, tenant_id, config_json)
-		values (10, 'acme', 'web', 99, ${t.id}, ${sql!.json(JSON.parse(JSON.stringify(cfg)))}) returning id`;
+		values (10, 'acme', 'web', ${ins.installation_id}, ${t.id}, ${sql!.json(JSON.parse(JSON.stringify(cfg)))}) returning project_id as id`;
 	ids.project = String(p.id);
 	for (const who of ['pat', 'sam'])
-		await sql!`insert into membership (user_id, project_id, role) values (${ids[who]}, ${p.id}, 'editor')`;
-	await sql!`insert into ref (project_id, name, head_oid, committed_at, ahead, behind, active, pr_json)
+		await sql!`insert into project_membership (account_id, project_id, role) values (${ids[who]}, ${p.id}, 'editor')`;
+	await sql!`insert into cache.branch (project_id, name, head_oid, committed_at, ahead, behind, active, pr_json)
 		values (${p.id}, 'main', 'm', now(), 0, 0, true, '{}')`;
-	await sql!`insert into ref_file (project_id, ref_name, path, oid) values (${p.id}, 'main', 'backlog.md', 'b')`;
+	await sql!`insert into cache.branch_file (project_id, branch_name, path, oid) values (${p.id}, 'main', 'backlog.md', 'b')`;
 	await batch(false);
 }
 const batch = (on: boolean) =>
 	Promise.all(
 		['ana', 'pat', 'sam'].map(
-			(w) => sql!`insert into user_pref (user_id, batch_edits) values (${ids[w]}, ${on})
-				on conflict (user_id) do update set batch_edits = ${on}`
+			(w) => sql!`update account set batch_edits = ${on} where account_id = ${ids[w]}`
 		)
 	);
 
@@ -200,8 +190,8 @@ describe.skipIf(!url)('edits by someone with no GitHub account', () => {
 			{ as: 'app', what: 'merge c1', message: `Backlog: edit AA1 (#7)|${NOTE}` }
 		]);
 		expect(JSON.stringify(hub.s)).not.toContain('x.test');
-		const [l] = await sql!`select user_id, op from edit_log`;
-		expect([String(l.user_id), l.op]).toEqual([ids.pat, 'edit']);
+		const [l] = await sql!`select account_id, op from edit_attempt`;
+		expect([String(l.account_id), l.op]).toEqual([ids.pat, 'edit']);
 	});
 
 	it('can’t set a kind of change, even through the waiting text', async () => {
@@ -225,7 +215,7 @@ describe.skipIf(!url)('edits by someone with no GitHub account', () => {
 			{ key: 'Waiting', value: w }
 		];
 		const wait = (w: string): Op => ({ op: 'edit', id: 'AA1', change: { meta: meta(w) } });
-		await sql!`update membership set may_accept = true where user_id = ${ids.sam}`;
+		await sql!`update project_membership set may_accept = true where account_id = ${ids.sam}`;
 		await edit('sam', wait('the lawyer’s read'));
 		await expect(edit('pat', wait('a check'))).rejects.toThrow(/lawyer/);
 		expect(await edit('pat', wait('the new lawyer’s read'))).toMatchObject({ kind: 'merged' });
@@ -240,7 +230,7 @@ describe.skipIf(!url)('edits by someone with no GitHub account', () => {
 			date: '2026-12-18',
 			text: 'Not yet.'
 		};
-		await sql!`update membership set may_accept = true where user_id = ${ids.sam}`;
+		await sql!`update project_membership set may_accept = true where account_id = ${ids.sam}`;
 		await edit('sam', {
 			op: 'edit',
 			id: 'AA2',
@@ -288,7 +278,7 @@ describe.skipIf(!url)('edits by someone with no GitHub account', () => {
 		);
 		expect(hub.s.main).toBe(BACKLOG);
 		expect(hub.s.commits).toBeNull();
-		await sql!`update membership set may_accept = true where user_id = ${ids.pat}`;
+		await sql!`update project_membership set may_accept = true where account_id = ${ids.pat}`;
 		expect(await edit('pat', status('AA2', 'done'))).toMatchObject({ kind: 'merged' });
 	});
 
@@ -321,11 +311,11 @@ describe.skipIf(!url)('edits by someone with no GitHub account', () => {
 	});
 
 	it('that accept are not merged once accepting has been taken away', async () => {
-		await sql!`update membership set may_accept = true where user_id = ${ids.pat}`;
+		await sql!`update project_membership set may_accept = true where account_id = ${ids.pat}`;
 		hub.s.review = true;
 		expect(await edit('pat', accepting(status('AA2', 'done')))).toMatchObject({ kind: 'pending' });
 		hub.s.review = false;
-		await sql!`update membership set may_accept = false where user_id = ${ids.pat}`;
+		await sql!`update project_membership set may_accept = false where account_id = ${ids.pat}`;
 		expect(await edit('sam', title('AA1', 'Better'))).toMatchObject({
 			kind: 'pending',
 			reason: expect.stringContaining('no longer')
@@ -343,7 +333,9 @@ describe.skipIf(!url)('edits by someone with no GitHub account', () => {
 		const save = async (by: string | null) =>
 			(await E()).savePending(await project(), by ? await user(by) : null);
 		const left = () =>
-			sql!`select item_id, conflict, claimed_at from pending_edit order by id`.then((r) => [...r]);
+			sql!`select item_id, conflict, claimed_at from pending_edit where deleted_at is null order by pending_edit_id`.then(
+				(r) => [...r]
+			);
 
 		it('are refused at once when they need accepting', async () => {
 			const src = BACKLOG.slice(BACKLOG.indexOf('### AA2'), BACKLOG.indexOf('\n### AA3'));
@@ -394,7 +386,7 @@ describe.skipIf(!url)('edits by someone with no GitHub account', () => {
 		it('are turned down if their author has lost access since, and the others saved', async () => {
 			await edit('pat', title('AA1', 'One'));
 			await edit('sam', title('AA3', 'Three'));
-			await sql!`update membership set role = 'viewer' where user_id = ${ids.pat}`;
+			await sql!`update project_membership set role = 'viewer' where account_id = ${ids.pat}`;
 			expect(await save(null)).toMatchObject({ saved: 1, conflicts: 1 });
 			expect(hub.s.main).toContain('### AA1 First');
 			expect(hub.s.main).toContain('### AA3 Three');

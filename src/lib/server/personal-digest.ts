@@ -2,6 +2,7 @@
 // items in every project they can open, made when it is sent, so someone who lost access yesterday
 // hears nothing today. Above them comes what needs that person themselves (PM83).
 import { can, visibleProjects } from '#lib/core/access.ts';
+import { formatId } from '#lib/core/ids.ts';
 import type { Notice } from '#lib/core/email.ts';
 import type { DigestProject } from '#lib/core/evidence.ts';
 import type { TenantProblem } from '#lib/core/ops.ts';
@@ -84,7 +85,9 @@ export async function whatWaitsOn(
 			// A copy, as `d` is shared by everyone who can open the project.
 			if (d)
 				projects.push(
-					can(found.user, 'accept', { ...ctx, project: p }) ? { ...d, accept: p.id } : d
+					can(found.user, 'accept', { ...ctx, project: p })
+						? { ...d, accept: formatId('project', p.id) }
+						: d
 				);
 		}
 	}

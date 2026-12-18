@@ -1,19 +1,10 @@
 // A person's email address and the daily digest (PM44), against a real Postgres, with Postmark
 // answered here. Skipped unless TEST_DATABASE_URL names a database this test may wipe, as in
 // ops.db.test.ts.
-import { readdirSync, readFileSync } from 'node:fs';
-import postgres from 'postgres';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { freshSchema, testSql } from './test-database.ts';
 
-const url = process.env.TEST_DATABASE_URL;
-const sql = url
-	? postgres(url, {
-			prepare: false,
-			max: 4,
-			onnotice: () => {},
-			connection: { search_path: 'email_test' }
-		})
-	: null;
+const sql = testSql('email');
 vi.mock('./db.ts', () => ({ db: () => sql }));
 vi.mock('@vercel/functions', () => ({ waitUntil: () => {} }));
 vi.mock('$app/env/private', () => ({
@@ -68,28 +59,28 @@ describe.skipIf(!sql)('email', () => {
 	};
 
 	beforeAll(async () => {
-		await sql!.unsafe('drop schema if exists email_test cascade; create schema email_test');
-		for (const f of readdirSync('migrations').sort())
-			await sql!.unsafe(readFileSync(`migrations/${f}`, 'utf8'));
+		await freshSchema('email', sql!);
 		for (const [n, login] of ['ana', 'bo', 'cy', 'di'].entries()) {
-			const [u] = await sql!`insert into app_user (github_id, github_login)
-				values (${n + 1}, ${login}) returning id`;
+			const [u] = await sql!`insert into account (github_id, github_login)
+				values (${n + 1}, ${login}) returning account_id as id`;
 			ids[login] = String(u.id);
 		}
 		const [t] = await sql!`insert into tenant (slug, name, status)
-			values ('acme', 'Acme', 'active') returning id`;
+			values ('acme', 'Acme', 'active') returning tenant_id as id`;
 		ids.tenant = String(t.id);
-		await sql!`insert into installation (id, tenant_id, account_login) values (99, ${t.id}, 'acme')`;
+		const [inst] =
+			await sql!`insert into installation (github_installation_id, tenant_id, github_account_login)
+			values (99, ${t.id}, 'acme') returning installation_id as id`;
 		for (const [n, repo] of ['web', 'secret'].entries()) {
 			const [p] =
 				await sql!`insert into project (github_repo_id, owner, repo, installation_id, tenant_id)
-				values (${n + 10}, 'acme', ${repo}, 99, ${t.id}) returning id`;
+				values (${n + 10}, 'acme', ${repo}, ${inst.id}, ${t.id}) returning project_id as id`;
 			ids[repo] = String(p.id);
 		}
 		// Ana runs the team, Bo can open only web, Cy nothing, and Di isn't in it.
-		await sql!`insert into tenant_member (tenant_id, user_id, role) values
+		await sql!`insert into tenant_membership (tenant_id, account_id, role) values
 			(${t.id}, ${ids.ana}, 'admin'), (${t.id}, ${ids.bo}, 'member'), (${t.id}, ${ids.cy}, 'member')`;
-		await sql!`insert into membership (user_id, project_id, role) values (${ids.bo}, ${ids.web}, 'viewer')`;
+		await sql!`insert into project_membership (account_id, project_id, role) values (${ids.bo}, ${ids.web}, 'viewer')`;
 		E = await import('./email.ts');
 		digests = (await import('./email-digest.ts')).sendEmailDigests;
 	});
@@ -103,8 +94,8 @@ describe.skipIf(!sql)('email', () => {
 			if (r.ok) sent.push(m);
 			return r;
 		});
-		await sql!`delete from user_email`;
-		await sql!`update app_user set disabled_at = null`;
+		await sql!`delete from account_email`;
+		await sql!`update account set disabled_at = null`;
 		await sql!`update tenant set status = 'active'`;
 	});
 	afterAll(async () => {
@@ -129,10 +120,10 @@ describe.skipIf(!sql)('email', () => {
 		await E.setEmail(user('ana'), 'ana@x.test', O);
 		const t = token('confirm', sent[0]);
 		expect(await E.readEmailLink('confirm', `${t}x`)).toBeNull();
-		expect(await E.readEmailLink('confirm', t.replace(`.${ids.ana}.`, `.${ids.bo}.`))).toBeNull();
+		expect(await E.readEmailLink('confirm', `${t[0] === 'A' ? 'B' : 'A'}${t.slice(1)}`)).toBeNull();
 		expect(await E.readEmailLink('confirm', t, Date.now() + 4 * 86_400_000)).toBeNull();
 		expect(await E.useEmailLink('unsubscribe', t)).toBe(false);
-		await sql!`update user_email set confirm_sent_at = now() - interval '2 minutes'`;
+		await sql!`update account_email set confirm_sent_at = now() - interval '2 minutes'`;
 		await E.setEmail(user('ana'), 'other@x.test', O);
 		expect(await E.useEmailLink('confirm', t)).toBe(false);
 	});
@@ -150,10 +141,10 @@ describe.skipIf(!sql)('email', () => {
 	it('sends nothing to a disabled person, or about a team that isn’t active', async () => {
 		await confirmed('ana');
 		await confirmed('bo');
-		await sql!`update app_user set disabled_at = now() where id = ${ids.bo}`;
+		await sql!`update account set disabled_at = now() where account_id = ${ids.bo}`;
 		expect(await digests()).toMatchObject({ sent: 1, failed: 0 });
 		expect(sent[0].To).toBe('ana@x.test');
-		await sql!`update user_email set digest_sent_on = null`;
+		await sql!`update account_email set digest_sent_on = null`;
 		await sql!`update tenant set status = 'suspended'`;
 		expect(await digests()).toMatchObject({ sent: 0, failed: 0 });
 	});
@@ -173,7 +164,7 @@ describe.skipIf(!sql)('email', () => {
 			{ Name: 'List-Unsubscribe', Value: `<${O}/email/unsubscribe/${t}>` }
 		]);
 		expect(await E.useEmailLink('unsubscribe', t)).toBe(true);
-		await sql!`update user_email set digest_sent_on = null`;
+		await sql!`update account_email set digest_sent_on = null`;
 		expect(await digests()).toMatchObject({ sent: 0 });
 		await E.setEmailDigest(ids.ana, true);
 		expect(await digests()).toMatchObject({ sent: 1 });
@@ -191,17 +182,18 @@ describe.skipIf(!sql)('email', () => {
 	});
 
 	it('gives up when Postmark itself refuses us, and tries everyone again next time', async () => {
-		await sql!`insert into membership (user_id, project_id, role) values (${ids.cy}, ${ids.web}, 'viewer')`;
-		await sql!`insert into tenant_member (tenant_id, user_id, role) values (${ids.tenant}, ${ids.di}, 'admin')`;
+		await sql!`insert into project_membership (account_id, project_id, role) values (${ids.cy}, ${ids.web}, 'viewer')`;
+		await sql!`insert into tenant_membership (tenant_id, account_id, role) values (${ids.tenant}, ${ids.di}, 'admin')`;
 		for (const l of ['ana', 'bo', 'cy', 'di']) await confirmed(l);
 		answer = () => refuse(401, 10);
 		expect(await digests()).toEqual({ sent: 0, failed: 3, left: 1 });
-		const [j] = await sql!`select error from job_run where kind = 'email' order by id desc limit 1`;
+		const [j] =
+			await sql!`select error from job_run where kind = 'email' order by job_run_id desc limit 1`;
 		expect(j.error).toContain('Postmark said 401 (10)');
 		answer = ok;
 		expect(await digests()).toEqual({ sent: 4, failed: 0, left: 0 });
-		await sql!`delete from membership where user_id = ${ids.cy}`;
-		await sql!`delete from tenant_member where user_id = ${ids.di}`;
+		await sql!`delete from project_membership where account_id = ${ids.cy}`;
+		await sql!`delete from tenant_membership where account_id = ${ids.di}`;
 	});
 
 	it('doesn’t blame the addresses when the sender may be what is wrong', async () => {
@@ -220,7 +212,8 @@ describe.skipIf(!sql)('email', () => {
 	});
 
 	it('limits confirmations, and removing the address doesn’t reset that', async () => {
-		const later = () => sql!`update user_email set confirm_sent_at = now() - interval '2 minutes'`;
+		const later = () =>
+			sql!`update account_email set confirm_sent_at = now() - interval '2 minutes'`;
 		expect(await E.setEmail(user('ana'), 'a0@x.test', O)).toMatchObject({ ok: true });
 		expect(await E.setEmail(user('ana'), 'a1@x.test', O)).toMatchObject({ ok: false });
 		for (let n = 1; n < 5; n++) {
@@ -254,7 +247,7 @@ describe.skipIf(!sql)('email', () => {
 	describe('what needs the person themselves', () => {
 		const text = (l: string) => sent.find((m) => m.To === `${l}@x.test`)?.TextBody ?? '';
 		beforeEach(async () => {
-			await sql!`update app_user set refresh_token_enc = 'x', refresh_token_expires_at = now() + interval '1 day'`;
+			await sql!`update account set refresh_token_enc = 'x', refresh_token_expires_at = now() + interval '1 day'`;
 		});
 		afterEach(async () => {
 			await sql!`update project set last_error = null, failing_since = null, fail_count = 0`;
@@ -268,12 +261,12 @@ describe.skipIf(!sql)('email', () => {
 			const fail = (
 				since: string
 			) => sql!`update project set last_error = 'GitHub 500', fail_count = 3,
-				failing_since = now() - ${since}::interval where id = ${ids.web}`;
+				failing_since = now() - ${since}::interval where project_id = ${ids.web}`;
 			await fail('1 hour');
 			await digests();
 			expect(text('ana')).not.toContain('syncing');
 			sent = [];
-			await sql!`update user_email set digest_sent_on = null`;
+			await sql!`update account_email set digest_sent_on = null`;
 			await fail('7 hours');
 			await digests();
 			expect(text('ana')).toContain('Acme: acme/web isn’t syncing');
@@ -286,13 +279,13 @@ describe.skipIf(!sql)('email', () => {
 			await confirmed('bo');
 			const op = sql!.json({ type: 'remove' });
 			for (const project of [ids.web, ids.secret])
-				await sql!`insert into pending_edit (project_id, user_id, item_id, op)
+				await sql!`insert into pending_edit (project_id, account_id, item_id, op)
 					values (${project}, ${ids.bo}, 'W1', ${op})`;
 			await digests();
 			expect(text('bo')).not.toContain('Sign in again');
 			sent = [];
-			await sql!`update user_email set digest_sent_on = null`;
-			await sql!`update app_user set refresh_token_expires_at = now() - interval '1 day' where id = ${ids.bo}`;
+			await sql!`update account_email set digest_sent_on = null`;
+			await sql!`update account set refresh_token_expires_at = now() - interval '1 day' where account_id = ${ids.bo}`;
 			await digests();
 			// The edit in a project Bo can no longer open isn't named.
 			expect(text('bo')).toContain('Sign in again to save your edit in web');
@@ -314,14 +307,14 @@ describe.skipIf(!sql)('email', () => {
 		it('mentions an invitation once, to someone in no team, who has nothing else', async () => {
 			await confirmed('di');
 			expect(await digests()).toMatchObject({ sent: 0 });
-			await sql!`update user_email set digest_sent_on = current_date - 1`;
-			await sql!`insert into invitation (tenant_id, github_id, github_login, role, token_hash, invited_by, expires_at)
+			await sql!`update account_email set digest_sent_on = current_date - 1`;
+			await sql!`insert into invitation (tenant_id, github_id, github_login, role, token_hash, invited_by_account_id, expires_at)
 				values (${ids.tenant}, 4, 'di', 'member', 'tok', ${ids.ana}, now() + interval '14 days')`;
 			expect(await digests()).toMatchObject({ sent: 1 });
 			expect(text('di')).toContain('You are invited to join Acme');
 			expect(text('di')).not.toContain('/p/');
 			sent = [];
-			await sql!`update user_email set digest_sent_on = current_date - 1`;
+			await sql!`update account_email set digest_sent_on = current_date - 1`;
 			await sql!`update invitation set created_at = now() - interval '2 days'`;
 			expect(await digests()).toMatchObject({ sent: 0 });
 		});
@@ -347,33 +340,5 @@ describe.skipIf(!sql)('email', () => {
 		await E.emailDeclined(ids.ana);
 		expect(await E.setEmail(user('ana'), 'ana@x.test', O)).toMatchObject({ ok: true });
 		expect(await E.useEmailLink('confirm', token('confirm', sent[0]))).toBe(true);
-	});
-
-	it('doesn’t ask before migration 020', async () => {
-		await sql!`alter table user_email rename column asked_at to gone`;
-		try {
-			expect(await E.emailPrompt(ids.ana)).toBeNull();
-			await E.emailDeclined(ids.ana);
-		} finally {
-			await sql!`alter table user_email rename column gone to asked_at`;
-		}
-	});
-
-	it('goes with the account', async () => {
-		const [u] = await sql!`insert into app_user (github_id, github_login)
-			values (50, 'ed') returning id`;
-		await E.setEmail({ id: String(u.id), label: 'ed' }, 'ed@x.test', O);
-		await sql!`delete from app_user where id = ${u.id}`;
-		expect(await sql!`select 1 from user_email where user_id = ${u.id}`).toHaveLength(0);
-	});
-
-	it('is absent before migration 019', async () => {
-		await sql!`alter table user_email rename to user_email_gone`;
-		try {
-			expect(await E.emailSetting(ids.ana)).toBeNull();
-			expect(await digests()).toEqual({ sent: 0, failed: 0, left: 0 });
-		} finally {
-			await sql!`alter table user_email_gone rename to user_email`;
-		}
 	});
 });

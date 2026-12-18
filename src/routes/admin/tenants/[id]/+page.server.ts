@@ -1,3 +1,4 @@
+import { formatId, parseId } from '#lib/core/ids.ts';
 import { asApp } from '#lib/server/github-app.ts';
 import { auditLog, moveTenant, tenantSummary, type TenantAction } from '#lib/server/platform.ts';
 import { QUOTAS, QUOTA_LABEL } from '#lib/core/plans.ts';
@@ -15,8 +16,11 @@ import { snapshot } from '#lib/server/ops-view.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
+/** The tenant the address names, as its uuid, or a 404. */
+const tenantParam = (id: string) => parseId('tenant', id) ?? error(404, 'Not found');
+
 export const load: PageServerLoad = async ({ params }) => {
-	const tenant = await tenantSummary(params.id);
+	const tenant = await tenantSummary(tenantParam(params.id));
 	if (!tenant) error(404, 'Not found');
 	const [report, overrides, view] = await Promise.all([
 		planReport(tenant.id),
@@ -24,7 +28,7 @@ export const load: PageServerLoad = async ({ params }) => {
 		tiersView()
 	]);
 	return {
-		tenant,
+		tenant: { ...tenant, id: formatId('tenant', tenant.id) },
 		// This tenant's part of the Operations tab (PM51).
 		attention: attention(await snapshot(tenant.id)),
 		audit: await auditLog(tenant.id, 20),
@@ -43,8 +47,11 @@ export const load: PageServerLoad = async ({ params }) => {
 			})),
 			flags: Object.entries(report.plan.flags).map(([key, on]) => ({ key, on }))
 		},
-		overrides,
-		tiers: view.tiers.map((t) => ({ id: t.id, name: t.name })),
+		overrides: {
+			...overrides,
+			tierOverrideId: overrides.tierOverrideId && formatId('tier', overrides.tierOverrideId)
+		},
+		tiers: view.tiers.map((t) => ({ id: t.id, name: t.name })), // tiersView's ids are formatted already
 		flagKeys: view.flags.map((f) => ({ key: f.key, label: f.label }))
 	};
 };
@@ -56,7 +63,7 @@ export const actions: Actions = {
 	support: async ({ locals, params, request }) => {
 		const r = await startSupport(
 			locals.user!.id,
-			params.id,
+			tenantParam(params.id),
 			String((await request.formData()).get('reason') ?? '')
 		);
 		if (!r.ok) return fail(400, { reason: r.reason });
@@ -66,7 +73,7 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const action = String(form.get('action')) as TenantAction;
 		if (!ACTIONS.includes(action)) return fail(400, { reason: 'Unknown action.' });
-		const tenant = await tenantSummary(params.id);
+		const tenant = await tenantSummary(tenantParam(params.id));
 		if (!tenant) error(404, 'Not found');
 		if (action === 'delete' && String(form.get('slug') ?? '').trim() !== tenant.slug)
 			return fail(400, { reason: 'Type the tenant’s address to confirm deleting it.' });
@@ -84,15 +91,17 @@ export const actions: Actions = {
 		return { done: `Done: ${action}.` };
 	},
 	tier: async ({ locals, params, request }) => {
-		const t = String((await request.formData()).get('tier') ?? '');
-		return done(await setTierOverride(locals.user!.id, params.id, t === '' ? null : t));
+		const raw = String((await request.formData()).get('tier') ?? '');
+		const tier = raw === '' ? null : parseId('tier', raw);
+		if (raw !== '' && !tier) return fail(400, { reason: 'Choose a tier.' });
+		return done(await setTierOverride(locals.user!.id, tenantParam(params.id), tier));
 	},
 	quota: async ({ locals, params, request }) => {
 		const f = await request.formData();
 		return done(
 			await setQuotaOverride(
 				locals.user!.id,
-				params.id,
+				tenantParam(params.id),
 				String(f.get('quota')),
 				String(f.get('value') ?? ''),
 				String(f.get('reason') ?? ''),
@@ -108,7 +117,7 @@ export const actions: Actions = {
 		return done(
 			await setFlagOverride(
 				locals.user!.id,
-				params.id,
+				tenantParam(params.id),
 				String(f.get('flag')),
 				state,
 				String(f.get('reason') ?? ''),

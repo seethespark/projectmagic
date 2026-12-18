@@ -1,6 +1,7 @@
 // Who holds which role on a project (specs/tenants.md §6, §9.2 Access page; formerly PM7's member
 // list), and how a tenant decides project roles: from GitHub, or only as its admins set them.
 import { BY_EMAIL_ROLES, roleOn, type AccessMode, type ProjectRole } from '#lib/core/access.ts';
+import { isUuid } from '#lib/core/ids.ts';
 import { db } from './db.ts';
 
 export type RoleSource = 'admin' | 'manual' | 'github' | 'default' | 'none';
@@ -36,11 +37,11 @@ export async function projectAccess(
 			ms_source: 'manual' | 'github' | null;
 			may_accept: string | null;
 		}[]
-	>`select m.user_id, coalesce(u.github_login, u.name) as github_login, u.github_id is null as by_email, m.role, ms.role as ms_role, ms.source as ms_source,
-			to_jsonb(ms)->>'may_accept' as may_accept
-		from tenant_member m join app_user u on u.id = m.user_id
-		left join membership ms on ms.user_id = m.user_id and ms.project_id = ${projectId}
-		where m.tenant_id = ${tenantId} order by lower(coalesce(u.github_login, u.name))`;
+	>`select m.account_id as user_id, coalesce(u.github_login, u.name) as github_login, u.github_id is null as by_email, m.role, ms.role as ms_role, ms.source as ms_source,
+			ms.may_accept::text as may_accept
+		from tenant_membership m join account u on u.account_id = m.account_id and u.deleted_at is null
+		left join project_membership ms on ms.account_id = m.account_id and ms.project_id = ${projectId} and ms.deleted_at is null
+		where m.tenant_id = ${tenantId} and m.deleted_at is null order by lower(coalesce(u.github_login, u.name))`;
 	return rows.map((r) => {
 		const base = {
 			userId: String(r.user_id),
@@ -95,10 +96,13 @@ export async function setProjectRole(
 	/** For someone with no GitHub account: whether they may also accept items (PM70). */
 	mayAccept = false
 ): Promise<SetResult> {
+	if (!isUuid(projectId) || !isUuid(userId))
+		return { ok: false, reason: 'That person or project is not in this team.' };
 	const [ok] = await db()<{ by_email: boolean }[]>`
-		select u.github_id is null as by_email from project p join tenant_member m on m.tenant_id = p.tenant_id
-		join app_user u on u.id = m.user_id
-		where p.id = ${projectId} and p.tenant_id = ${tenantId} and m.user_id = ${userId}`;
+		select u.github_id is null as by_email from project p
+		join tenant_membership m on m.tenant_id = p.tenant_id and m.deleted_at is null
+		join account u on u.account_id = m.account_id and u.deleted_at is null
+		where p.project_id = ${projectId} and p.deleted_at is null and p.tenant_id = ${tenantId} and m.account_id = ${userId}`;
 	if (!ok) return { ok: false, reason: 'That person or project is not in this team.' };
 	if (ok.by_email && !['none', 'inherit', ...BY_EMAIL_ROLES].includes(role))
 		return {
@@ -107,28 +111,22 @@ export async function setProjectRole(
 		};
 	if (mayAccept && !ok.by_email)
 		return { ok: false, reason: 'Someone with a GitHub account can accept items as an editor.' };
-	const [column] = ok.by_email
-		? await db()`select 1 from information_schema.columns where table_schema = current_schema()
-			and table_name = 'membership' and column_name = 'may_accept'`
-		: [];
-	if (mayAccept && (!column || role !== 'editor'))
-		return {
-			ok: false,
-			reason: column
-				? 'Only an editor can accept items.'
-				: 'This isn’t available yet: the database needs migration 022.'
-		};
+	if (mayAccept && role !== 'editor')
+		return { ok: false, reason: 'Only an editor can accept items.' };
 	await db().begin(async (tx) => {
 		if (role === 'inherit')
-			await tx`delete from membership where user_id = ${userId} and project_id = ${projectId} and source = 'manual'`;
+			await tx`update project_membership set deleted_at = now()
+				where account_id = ${userId} and project_id = ${projectId} and source = 'manual' and deleted_at is null`;
 		else
-			await tx`insert into membership (user_id, project_id, role, granted_by, source)
+			await tx`insert into project_membership (account_id, project_id, role, granted_by_account_id, source)
 				values (${userId}, ${projectId}, ${role}, ${actorId}, 'manual')
-				on conflict (user_id, project_id) do update set role = excluded.role, granted_by = excluded.granted_by,
+				on conflict (account_id, project_id) where deleted_at is null
+				do update set role = excluded.role, granted_by_account_id = excluded.granted_by_account_id,
 					granted_at = now(), source = 'manual', synced_at = null`;
-		if (column && role !== 'inherit')
-			await tx`update membership set may_accept = ${mayAccept} where user_id = ${userId} and project_id = ${projectId}`;
-		await tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+		if (role !== 'inherit')
+			await tx`update project_membership set may_accept = ${mayAccept}
+				where account_id = ${userId} and project_id = ${projectId} and deleted_at is null`;
+		await tx`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 			values (${tenantId}, ${actorId}, 'access.role', ${`project:${projectId}`}, ${tx.json({ user: userId, role, ...(ok.by_email ? { mayAccept } : {}) })})`;
 	});
 	return { ok: true };
@@ -144,15 +142,16 @@ export async function setAccessMode(
 ): Promise<void> {
 	await db().begin(async (tx) => {
 		const [before] = await tx<{ access: AccessMode; default_project_role: string }[]>`
-			select access, default_project_role from tenant_setting where tenant_id = ${tenantId}`;
+			select access, default_project_role from tenant_setting where tenant_id = ${tenantId} and deleted_at is null`;
 		await tx`insert into tenant_setting (tenant_id, access, default_project_role) values (${tenantId}, ${access}, ${defaultRole})
-			on conflict (tenant_id) do update set access = excluded.access, default_project_role = excluded.default_project_role`;
+			on conflict (tenant_id) do update set access = excluded.access,
+				default_project_role = excluded.default_project_role, deleted_at = null`;
 		if (access === 'github')
-			await tx`update tenant_member set github_synced_at = null where tenant_id = ${tenantId}`;
+			await tx`update tenant_membership set github_synced_at = null where tenant_id = ${tenantId} and deleted_at is null`;
 		else
-			await tx`delete from membership where source = 'github'
-				and project_id in (select id from project where tenant_id = ${tenantId})`;
-		await tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+			await tx`update project_membership set deleted_at = now() where source = 'github' and deleted_at is null
+				and project_id in (select project_id from project where tenant_id = ${tenantId})`;
+		await tx`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 			values (${tenantId}, ${actorId}, 'access.mode', ${`tenant:${tenantId}`},
 				${tx.json({ before: before ?? null, after: { access, defaultRole } })})`;
 	});

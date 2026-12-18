@@ -5,7 +5,7 @@ import { parseBacklog } from './backlog.ts';
 import { describe, itemSource, splice, SpliceError, type Op } from './splice.ts';
 
 export interface PendingOp {
-	id: number;
+	id: string;
 	op: Op;
 	/** The item's source as the person saw it; null for an add. */
 	base: string | null;
@@ -13,8 +13,8 @@ export interface PendingOp {
 
 export interface BatchResult {
 	text: string;
-	applied: number[];
-	conflicts: { id: number; detail: string }[];
+	applied: string[];
+	conflicts: { id: string; detail: string }[];
 }
 
 /** What an edit is recorded as: marking a built item done is an acceptance (PM68). */
@@ -28,7 +28,7 @@ export function applyBatch<E extends PendingOp>(
 	edits: E[],
 	refuse?: (e: E, before: string, after: string) => string | null
 ): BatchResult {
-	const applied: number[] = [];
+	const applied: string[] = [];
 	const conflicts: BatchResult['conflicts'] = [];
 	for (const e of edits) {
 		const item = opItem(e.op);

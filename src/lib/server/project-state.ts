@@ -24,6 +24,7 @@ interface ProjectRow {
 	id: string;
 	owner: string;
 	repo: string;
+	/** GitHub's number for the installation. */
 	installation_id: string;
 	config_json: Config | null;
 	last_sync_at: Date | null;
@@ -104,13 +105,16 @@ export async function loadProjectState(
 	const slot = withPending ? projectId : `${projectId}:saved`;
 	const sql = db();
 	const [p] = await sql<ProjectRow[]>`
-		select id, owner, repo, installation_id, config_json, last_sync_at, last_error, tenant_id from project where id = ${projectId}`;
+		select p.project_id as id, p.owner, p.repo, i.github_installation_id as installation_id,
+			p.config_json, p.last_sync_at, p.last_error, p.tenant_id
+		from project p join installation i on i.installation_id = p.installation_id
+		where p.project_id = ${projectId} and p.deleted_at is null`;
 	if (!p) throw new Error(`no project ${projectId}`);
 	const syncKey = `${p.last_sync_at?.toISOString() ?? ''}|${p.last_error ?? ''}`;
 	// Pending edits (PM25) change what the views show, so they are part of the key.
 	const pending = withPending ? await listPending(projectId) : [];
 	// Proposed statuses are off for a tenant whose plan or admins turned AI off (specs/tenants.md §7.2).
-	const ai = await aiAllowedCached(String(p.tenant_id));
+	const ai = await aiAllowedCached(p.tenant_id);
 	const key = `${ai ? 'ai' : 'noai'}|${syncKey}|${pending.map((e) => `${e.id}${e.conflict ? 'c' : ''}`).join(',')}`;
 	const hit = cache.get(slot);
 	if (hit?.key === key) return hit.state;
@@ -141,39 +145,35 @@ export async function loadProjectState(
 	const readAll = () =>
 		Promise.all([
 			sql<RefRow[]>`select name, head_oid, committed_at, ahead, behind, active, pr_json
-			from ref where project_id = ${projectId}`,
+			from cache.branch where project_id = ${projectId}`,
 			sql<{ ref_name: string; path: string; oid: string }[]>`
-			select ref_name, path, oid from ref_file where project_id = ${projectId}`,
+			select branch_name as ref_name, path, oid from cache.branch_file where project_id = ${projectId}`,
 			// An item is deleted, not shipped, when the last edit Project Magic made to it was a remove
 			// that landed with this removal (PM24): before it reached main, or within ten minutes after,
 			// allowing for clocks; and from the same PR, where the history knows the PR.
 			sql<DoneRow[]>`select d.item_id, d.title, d.last_body, d.removed_oid, d.removed_at,
 				d.pr_number, e.login as deleted_by, e.at as deleted_at
-			from done_item d
+			from cache.done_item d
 			left join lateral (
-				select e.op, e.at, e.pr_number, coalesce(u.github_login, u.name) as login from edit_log e
-				left join app_user u on u.id = e.user_id
+				select e.op, e.created_at as at, e.pr_number, coalesce(u.github_login, u.name) as login
+				from edit_attempt e
+				left join account u on u.account_id = e.account_id
 				where e.project_id = d.project_id and e.item_id = d.item_id and e.error is null
-				order by e.at desc limit 1
+				order by e.created_at desc limit 1
 			) e on e.op = 'remove' and e.at <= d.removed_at + interval '10 minutes'
 				and (d.pr_number is null or e.pr_number is null or e.pr_number = d.pr_number)
 			where d.project_id = ${projectId}`,
 			sql<{ oid: string; kind: string; parsed_json: unknown }[]>`
 			select distinct on (b.oid, b.kind) b.oid, b.kind, b.parsed_json
-			from ref_file f
-			join ref r on r.project_id = f.project_id and r.name = f.ref_name and r.active
-			join blob_parse b on b.oid = f.oid and b.parser_version >= ${PARSER_VERSION}
+			from cache.branch_file f
+			join cache.branch r on r.project_id = f.project_id and r.name = f.branch_name and r.active
+			join cache.blob_parse b on b.oid = f.oid and b.parser_version >= ${PARSER_VERSION}
 			where f.project_id = ${projectId}`
 		]);
 	const readInferences = () =>
 		sql<
 			{ item_id: string; source: string; status: Status; waiting: string | null; model: string }[]
-		>`select item_id, source, status, waiting, model from item_inference where project_id = ${projectId}`.catch(
-			(e: { code?: string }) => {
-				if (e?.code === '42P01') return [];
-				throw e;
-			}
-		);
+		>`select item_id, source, status, waiting, model from cache.item_inference where project_id = ${projectId}`;
 	let held = inputs.get(projectId);
 	if (held?.key !== syncKey) {
 		const [reads, inferences] = await Promise.all([readAll(), readInferences()]);

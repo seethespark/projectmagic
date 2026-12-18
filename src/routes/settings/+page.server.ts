@@ -1,3 +1,4 @@
+import { formatId, parseId } from '#lib/core/ids.ts';
 import { removeMember, deleteAccount } from '#lib/server/members.ts';
 import { problem } from '#lib/core/problem.ts';
 import { emailSetting, removeEmail, setEmail, setEmailDigest } from '#lib/server/email.ts';
@@ -5,7 +6,7 @@ import { clearSession } from '#lib/server/session.ts';
 import { lastAdminProblem } from '#lib/server/users.ts';
 import { batchPref } from '#lib/server/batch.ts';
 import { linkUrl, setSlackDigest, slackLinks, slackOn, unlinkSlack } from '#lib/server/slack.ts';
-import { fail, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => ({
@@ -14,12 +15,18 @@ export const load: PageServerLoad = async ({ locals }) => ({
 	email: await emailSetting(locals.user!.id),
 	slack: await slackLinks(locals.user!.id),
 	batchEdits: await batchPref(locals.user!.id),
-	tenants: locals.tenants.map((t) => ({ id: t.id, name: t.name, role: t.role, status: t.status }))
+	tenants: locals.tenants.map((t) => ({
+		id: formatId('tenant', t.id),
+		name: t.name,
+		role: t.role,
+		status: t.status
+	}))
 });
 
 export const actions: Actions = {
 	leave: async ({ locals, request }) => {
-		const id = String((await request.formData()).get('tenant'));
+		const id = parseId('tenant', (await request.formData()).get('tenant'));
+		if (!id) error(404, 'Not found');
 		const res = await removeMember(id, locals.user!.id, locals.user!.id);
 		return res.ok ? { done: 'You left the team.' } : fail(400, { problem: res.problem });
 	},

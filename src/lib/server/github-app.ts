@@ -29,17 +29,18 @@ observeRateLimits((scope, l: RateLimit) => {
 	const low = l.limit > 0 && l.remaining / l.limit < 0.2;
 	if (!low && Date.now() - (written.get(key) ?? 0) < 30_000) return;
 	written.set(key, Date.now());
-	void db()`insert into github_budget (scope, resource, remaining, "limit", reset_at)
+	void db()`insert into cache.github_rate_budget (scope, resource, remaining, "limit", reset_at)
 		values (${scope}, ${l.resource}, ${l.remaining}, ${l.limit}, ${l.resetAt})
 		on conflict (scope, resource) do update set remaining = excluded.remaining, "limit" = excluded."limit",
-			reset_at = excluded.reset_at, updated_at = now()`.catch(() => {});
+			reset_at = excluded.reset_at`.catch(() => {});
 });
 
 /** Records whether GitHub gives the App a token for the installation (PM53): a refusal stops every
  * one of its projects, so it is shown on the installation, not only as each project's error. */
 async function noteToken(installationId: number, error: string | null): Promise<void> {
 	await db()`update installation set token_error = ${error}, token_error_at = ${error ? new Date() : null}
-		where id = ${installationId} and token_error is distinct from ${error}`.catch(() => {});
+		where github_installation_id = ${installationId} and deleted_at is null
+			and token_error is distinct from ${error}`.catch(() => {});
 }
 
 /** Asks GitHub for the installation's token again, for the Operations tab's *Check again*. */

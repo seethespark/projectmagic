@@ -9,7 +9,7 @@ import { waitUntil } from '@vercel/functions';
 import { decrypt, encrypt } from './crypto.ts';
 import { db } from './db.ts';
 import { post } from './digest.ts';
-import { log, missingSchema, setFailureHook } from './ops.ts';
+import { log, setFailureHook } from './ops.ts';
 import { snapshot } from './ops-view.ts';
 import { audit } from './tenants.ts';
 
@@ -40,8 +40,8 @@ export async function setAlertWebhook(
 		origin
 	};
 	await db()`
-		insert into platform_setting (key, value_json, updated_by) values ('alerts', ${db().json(JSON.parse(JSON.stringify(value)))}, ${actorId})
-		on conflict (key) do update set value_json = excluded.value_json, updated_by = excluded.updated_by, updated_at = now()`;
+		insert into platform_setting (key, value_json, updated_by_account_id) values ('alerts', ${db().json(JSON.parse(JSON.stringify(value)))}, ${actorId})
+		on conflict (key) do update set value_json = excluded.value_json, updated_by_account_id = excluded.updated_by_account_id`;
 	await audit(
 		null,
 		actorId,
@@ -70,30 +70,26 @@ export interface OpenAlert {
 }
 
 export async function openAlerts(): Promise<OpenAlert[]> {
-	try {
-		return (
-			await db()<
-				{
-					key: string;
-					title: string;
-					detail: string | null;
-					href: string | null;
-					opened_at: Date;
-					notified_at: Date | null;
-				}[]
-			>`select * from ops_alert where closed_at is null order by opened_at desc`
-		).map((r) => ({
-			key: r.key,
-			title: r.title,
-			detail: r.detail,
-			href: r.href,
-			openedAt: r.opened_at.toISOString(),
-			notifiedAt: r.notified_at?.toISOString() ?? null
-		}));
-	} catch (e) {
-		if (missingSchema(e)) return [];
-		throw e;
-	}
+	return (
+		await db()<
+			{
+				key: string;
+				title: string;
+				detail: string | null;
+				href: string | null;
+				opened_at: Date;
+				notified_at: Date | null;
+			}[]
+		>`select key, title, detail, href, opened_at, notified_at from operations_alert
+			where closed_at is null order by opened_at desc`
+	).map((r) => ({
+		key: r.key,
+		title: r.title,
+		detail: r.detail,
+		href: r.href,
+		openedAt: r.opened_at.toISOString(),
+		notifiedAt: r.notified_at?.toISOString() ?? null
+	}));
 }
 
 /** Opens and closes alerts against what needs attention now, and sends what changed. Conditions
@@ -105,17 +101,12 @@ export async function checkAlerts(o: { daily?: boolean } = {}): Promise<Record<s
 		open.map((a) => a.key),
 		current
 	);
-	try {
-		for (const a of opened)
-			await db()`insert into ops_alert (key, title, detail, href) values (${a.key}, ${a.title}, ${a.detail}, ${a.href})
-				on conflict (key) do update set title = excluded.title, detail = excluded.detail, href = excluded.href,
-					opened_at = now(), notified_at = null, closed_at = null`;
-		if (closed.length)
-			await db()`update ops_alert set closed_at = now() where key in ${db()(closed)} and closed_at is null`;
-	} catch (e) {
-		if (missingSchema(e)) return { opened: 0, closed: 0, sent: 0 };
-		throw e;
-	}
+	for (const a of opened)
+		await db()`insert into operations_alert (key, title, detail, href) values (${a.key}, ${a.title}, ${a.detail}, ${a.href})
+			on conflict (key) where closed_at is null do update set title = excluded.title, detail = excluded.detail,
+				href = excluded.href, opened_at = now(), notified_at = null`;
+	if (closed.length)
+		await db()`update operations_alert set closed_at = now() where key in ${db()(closed)} and closed_at is null`;
 	const c = await config();
 	let sent = 0;
 	if (c.webhookEnc && c.origin) {
@@ -129,7 +120,7 @@ export async function checkAlerts(o: { daily?: boolean } = {}): Promise<Record<s
 			await post(webhook, message);
 			sent++;
 			if (opened.length)
-				await db()`update ops_alert set notified_at = now() where key in ${db()(opened.map((a) => a.key))}`;
+				await db()`update operations_alert set notified_at = now() where key in ${db()(opened.map((a) => a.key))}`;
 		}
 		if (o.daily) {
 			await post(webhook, summaryMessage(current, c.origin));

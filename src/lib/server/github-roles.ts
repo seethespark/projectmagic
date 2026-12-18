@@ -1,5 +1,5 @@
 // Project roles from GitHub (specs/tenants.md §6.1): what a person can reach on each of a tenant's
-// installations, read with their own token, becomes `membership` rows with `source: github`. A
+// installations, read with their own token, becomes `project_membership` rows with `source: github`. A
 // manual row (an admin's override) is never touched. `can()` stays a pure function over rows.
 import {
 	planGithubRoles,
@@ -23,11 +23,13 @@ export async function refreshGithubRoles(
 	tenantId: string
 ): Promise<number> {
 	const installs = await db()<{ id: string }[]>`
-		select id from installation where tenant_id = ${tenantId} and removed_at is null`;
+		select github_installation_id as id from installation
+		where tenant_id = ${tenantId} and removed_at is null and deleted_at is null`;
 	const byRepo = new Map<string, string>(
 		(
 			await db()<{ id: string; github_repo_id: string }[]>`
-				select id, github_repo_id from project where tenant_id = ${tenantId} and uninstalled_at is null`
+				select project_id as id, github_repo_id from project
+				where tenant_id = ${tenantId} and uninstalled_at is null and deleted_at is null`
 		).map((p) => [String(p.github_repo_id), String(p.id)])
 	);
 	const reported = new Map<string, ProjectRole>();
@@ -52,21 +54,24 @@ export async function refreshGithubRoles(
 		}
 	}
 	const held = await db()<{ project_id: string; source: 'manual' | 'github'; role: string }[]>`
-		select m.project_id, m.source, m.role from membership m join project p on p.id = m.project_id
-		where m.user_id = ${userId} and p.tenant_id = ${tenantId}`;
+		select m.project_id, m.source, m.role from project_membership m join project p on p.project_id = m.project_id
+		where m.account_id = ${userId} and m.deleted_at is null and p.tenant_id = ${tenantId} and p.deleted_at is null`;
 	const plan = planGithubRoles(
 		reported,
 		held.map((h) => ({ projectId: String(h.project_id), source: h.source, role: h.role }))
 	);
 	await db().begin(async (tx) => {
 		for (const u of plan.upsert)
-			await tx`insert into membership (user_id, project_id, role, source, synced_at)
+			await tx`insert into project_membership (account_id, project_id, role, source, synced_at)
 				values (${userId}, ${u.projectId}, ${u.role}, 'github', now())
-				on conflict (user_id, project_id) do update set role = excluded.role, synced_at = now()
-				where membership.source = 'github'`;
+				on conflict (account_id, project_id) where deleted_at is null
+				do update set role = excluded.role, synced_at = now()
+				where project_membership.source = 'github'`;
 		if (plan.remove.length)
-			await tx`delete from membership where user_id = ${userId} and source = 'github' and project_id in ${tx(plan.remove)}`;
-		await tx`update tenant_member set github_synced_at = now() where tenant_id = ${tenantId} and user_id = ${userId}`;
+			await tx`update project_membership set deleted_at = now()
+				where account_id = ${userId} and source = 'github' and deleted_at is null and project_id in ${tx(plan.remove)}`;
+		await tx`update tenant_membership set github_synced_at = now()
+			where tenant_id = ${tenantId} and account_id = ${userId} and deleted_at is null`;
 	});
 	return reported.size;
 }
@@ -74,9 +79,9 @@ export async function refreshGithubRoles(
 /** Claims the right to refresh this person's roles, so a burst of requests reads GitHub once. */
 export async function claimGithubRefresh(userId: string, tenantId: string): Promise<boolean> {
 	const [r] = await db()`
-		update tenant_member set github_synced_at = now()
-		where tenant_id = ${tenantId} and user_id = ${userId}
+		update tenant_membership set github_synced_at = now()
+		where tenant_id = ${tenantId} and account_id = ${userId} and deleted_at is null
 			and (github_synced_at is null or github_synced_at < now() - ${`${STALE_MS} milliseconds`}::interval)
-		returning user_id`;
+		returning account_id`;
 	return !!r;
 }

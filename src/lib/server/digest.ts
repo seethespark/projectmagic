@@ -1,6 +1,6 @@
 // The daily digest (PM39): what waits on a person across a tenant's projects, posted to the Slack
 // incoming webhook a tenant admin set. Sent by the daily cron after the sync, at most once a day,
-// and never when nothing waits. Before migration 015 the columns are missing, and there is no digest.
+// and never when nothing waits.
 import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { founderQueue } from '#lib/core/delivery.ts';
 import { digestMessage, type DigestItem, type DigestProject } from '#lib/core/evidence.ts';
@@ -12,30 +12,22 @@ import { allProjects } from './projects.ts';
 import { errorText } from '#lib/core/ops.ts';
 import { failed } from './ops.ts';
 
-const missing = (e: unknown) => ['42P01', '42703'].includes((e as { code?: string })?.code ?? '');
-
-/** Whether the tenant has a webhook set, and its last failure (PM54), or null before the migration. */
+/** Whether the tenant has a webhook set, and its last failure (PM54). */
 export async function slackDigest(tenantId: string): Promise<{
 	connected: boolean;
 	lastError: string | null;
 	failedAt: string | null;
 } | null> {
-	let connected: boolean;
-	try {
-		const [r] = await db()<{ slack_webhook_enc: string | null }[]>`
-			select slack_webhook_enc from tenant_setting where tenant_id = ${tenantId}`;
-		connected = !!r?.slack_webhook_enc;
-	} catch (e) {
-		if (missing(e)) return null;
-		throw e;
-	}
-	// The failure columns are migration 016's: without them, there is simply no failure to show.
-	const [f] = await db()<{ digest_last_error: string | null; digest_failed_at: Date | null }[]>`
-		select digest_last_error, digest_failed_at from tenant_setting where tenant_id = ${tenantId}`.catch(
-		() => []
-	);
+	const [f] = await db()<
+		{
+			slack_webhook_enc: string | null;
+			digest_last_error: string | null;
+			digest_failed_at: Date | null;
+		}[]
+	>`select slack_webhook_enc, digest_last_error, digest_failed_at from tenant_setting
+		where tenant_id = ${tenantId} and deleted_at is null`;
 	return {
-		connected,
+		connected: !!f?.slack_webhook_enc,
 		lastError: f?.digest_last_error ?? null,
 		failedAt: f?.digest_failed_at?.toISOString() ?? null
 	};
@@ -53,8 +45,8 @@ export async function setSlackWebhook(
 		await tx`insert into tenant_setting (tenant_id, slack_webhook_enc, digest_origin)
 			values (${tenantId}, ${sealed}, ${origin})
 			on conflict (tenant_id) do update set slack_webhook_enc = excluded.slack_webhook_enc,
-				digest_origin = excluded.digest_origin`;
-		await tx`insert into audit_log (tenant_id, actor_user_id, action, target, data_json)
+				digest_origin = excluded.digest_origin, deleted_at = null`;
+		await tx`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 			values (${tenantId}, ${actorId}, ${url ? 'tenant.slack.set' : 'tenant.slack.removed'},
 				${`tenant:${tenantId}`}, ${tx.json({})})`;
 	});
@@ -128,7 +120,7 @@ export async function post(webhook: string, message: { text: string }): Promise<
 /** Sends one tenant's digest now (the settings page's *Send now*). False when nothing waits. */
 export async function sendDigestNow(tenantId: string, origin: string): Promise<boolean> {
 	const [r] = await db()<{ slack_webhook_enc: string | null }[]>`
-		select slack_webhook_enc from tenant_setting where tenant_id = ${tenantId}`;
+		select slack_webhook_enc from tenant_setting where tenant_id = ${tenantId} and deleted_at is null`;
 	if (!r?.slack_webhook_enc) throw new Error('No Slack webhook is set.');
 	const message = await digestFor(tenantId, origin);
 	if (!message) return false;
@@ -145,7 +137,7 @@ export async function sendDigestNow(tenantId: string, origin: string): Promise<b
 /** Sends a tenant's digest again with the origin its admin set, from the Operations tab (PM51). */
 export async function resendDigest(tenantId: string): Promise<boolean> {
 	const [r] = await db()<{ digest_origin: string | null }[]>`
-		select digest_origin from tenant_setting where tenant_id = ${tenantId}`;
+		select digest_origin from tenant_setting where tenant_id = ${tenantId} and deleted_at is null`;
 	if (!r?.digest_origin) throw new Error('The tenant has no digest set up.');
 	return sendDigestNow(tenantId, r.digest_origin);
 }
@@ -154,27 +146,22 @@ export async function resendDigest(tenantId: string): Promise<boolean> {
 async function digestFailed(tenantId: string, e: unknown): Promise<void> {
 	await failed('digest', { tenantId }, e);
 	await db()`update tenant_setting set digest_last_error = ${errorText(e, 500)}, digest_failed_at = now()
-		where tenant_id = ${tenantId}`.catch(() => {});
+		where tenant_id = ${tenantId}`;
 }
 
 async function digestOk(tenantId: string): Promise<void> {
 	await db()`update tenant_setting set digest_last_error = null, digest_failed_at = null
-		where tenant_id = ${tenantId} and digest_last_error is not null`.catch(() => {});
+		where tenant_id = ${tenantId} and digest_last_error is not null`;
 }
 
 /** The daily cron: every active tenant with a webhook that hasn't had today's digest. */
 export async function sendDigests(): Promise<{ sent: number; failed: number }> {
-	let rows: { tenant_id: string; slack_webhook_enc: string; digest_origin: string | null }[];
-	try {
-		rows = await db()`
-			select s.tenant_id, s.slack_webhook_enc, s.digest_origin from tenant_setting s
-			join tenant t on t.id = s.tenant_id
-			where s.slack_webhook_enc is not null and t.status = 'active'
-			and (s.digest_sent_on is null or s.digest_sent_on < current_date)`;
-	} catch (e) {
-		if (missing(e)) return { sent: 0, failed: 0 };
-		throw e;
-	}
+	const rows = await db()<
+		{ tenant_id: string; slack_webhook_enc: string; digest_origin: string | null }[]
+	>`select s.tenant_id, s.slack_webhook_enc, s.digest_origin from tenant_setting s
+		join tenant t on t.tenant_id = s.tenant_id and t.deleted_at is null
+		where s.deleted_at is null and s.slack_webhook_enc is not null and t.status = 'active'
+		and (s.digest_sent_on is null or s.digest_sent_on < current_date)`;
 	let sent = 0;
 	let bad = 0;
 	for (const r of rows) {

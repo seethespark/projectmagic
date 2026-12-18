@@ -1,3 +1,4 @@
+import { formatId, parseId } from '#lib/core/ids.ts';
 import { TENANT_ROLES, type ProjectRole, type TenantRole } from '#lib/core/access.ts';
 import { lookupGithubUser } from '#lib/server/github-access.ts';
 import {
@@ -22,13 +23,23 @@ const PROJECT_ROLES = ['viewer', 'editor', 'maintainer'];
 export const load: PageServerLoad = async ({ locals }) => {
 	const t = locals.tenant!;
 	return {
-		me: locals.user!.id,
-		members: await listMembers(t.id),
-		invitations: await tenantInvitations(t.id),
+		me: formatId('account', locals.user!.id),
+		members: (await listMembers(t.id)).map((p) => ({
+			...p,
+			userId: formatId('account', p.userId)
+		})),
+		invitations: (await tenantInvitations(t.id)).map((i) => ({
+			...i,
+			id: formatId('invitation', i.id),
+			tenantId: formatId('tenant', i.tenantId)
+		})),
 		joinByGithub: t.joinByGithub,
 		byEmail: (await emailPeopleOn()) ? { on: !!t.emailMembers } : null,
 		managed: t.access === 'managed',
-		projects: (await allProjects(t.id)).map((p) => ({ id: p.id, name: p.name }))
+		projects: (await allProjects(t.id)).map((p) => ({
+			id: formatId('project', p.id),
+			name: p.name
+		}))
 	};
 };
 
@@ -40,14 +51,19 @@ export const actions: Actions = {
 		const f = await request.formData();
 		const r = role(f.get('role'));
 		if (!r) return fail(400, { problem: problem('form.choose_role') });
-		const res = await setMemberRole(locals.tenant!.id, locals.user!.id, String(f.get('user')), r);
+		const res = await setMemberRole(
+			locals.tenant!.id,
+			locals.user!.id,
+			parseId('account', f.get('user')) ?? '',
+			r
+		);
 		return res.ok ? { done: m.members_done_role() } : fail(400, { problem: res.problem });
 	},
 	remove: async ({ locals, request }) => {
 		const res = await removeMember(
 			locals.tenant!.id,
 			locals.user!.id,
-			String((await request.formData()).get('user'))
+			parseId('account', (await request.formData()).get('user')) ?? ''
 		);
 		return res.ok ? { done: m.members_done_removed() } : fail(400, { problem: res.problem });
 	},
@@ -63,8 +79,10 @@ export const actions: Actions = {
 		const projectRoles: Record<string, ProjectRole> = {};
 		if (locals.tenant!.access === 'managed')
 			for (const [k, v] of f.entries())
-				if (k.startsWith('pr_') && PROJECT_ROLES.includes(String(v)))
-					projectRoles[k.slice(3)] = String(v) as ProjectRole;
+				if (k.startsWith('pr_') && PROJECT_ROLES.includes(String(v))) {
+					const projectId = parseId('project', k.slice(3));
+					if (projectId) projectRoles[projectId] = String(v) as ProjectRole;
+				}
 		const res = await createInvitation(locals.tenant!.id, locals.user!.id, found, r, projectRoles);
 		if (!res.ok) return fail(400, { problem: res.problem });
 		return {
@@ -78,7 +96,10 @@ export const actions: Actions = {
 		const email = String(f.get('email') ?? '').trim();
 		const roles: Record<string, ProjectRole> = {};
 		for (const [k, v] of f.entries())
-			if (k.startsWith('role_') && (v === 'viewer' || v === 'editor')) roles[k.slice(5)] = v;
+			if (k.startsWith('role_') && (v === 'viewer' || v === 'editor')) {
+				const projectId = parseId('project', k.slice(5));
+				if (projectId) roles[projectId] = v;
+			}
 		const res = await inviteByEmail(locals.tenant!, locals.user!.id, email, roles, url.origin);
 		return res.ok
 			? { done: m.members_done_emailed({ email }) }
@@ -96,7 +117,7 @@ export const actions: Actions = {
 		const ok = await revokeInvitation(
 			locals.tenant!.id,
 			locals.user!.id,
-			String((await request.formData()).get('id'))
+			parseId('invitation', (await request.formData()).get('id')) ?? ''
 		);
 		return ok
 			? { done: m.members_done_withdrawn() }

@@ -1,19 +1,11 @@
 // Acceptance (PM68) against a real Postgres and a stand-in for GitHub: the commit, the record, and
 // when a rule accepts an item by itself. Skipped unless TEST_DATABASE_URL is set (see ops.db.test.ts).
-import { readdirSync, readFileSync } from 'node:fs';
-import postgres from 'postgres';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaults, type Config } from '#lib/core/config.ts';
+import { freshSchema, testSql } from './test-database.ts';
 
 const url = process.env.TEST_DATABASE_URL;
-const sql = url
-	? postgres(url, {
-			prepare: false,
-			max: 2,
-			onnotice: () => {},
-			connection: { search_path: 'accept_test' }
-		})
-	: null;
+const sql = testSql('accept_db');
 
 /** One repository on GitHub: a file each, and who wrote. */
 const hub = vi.hoisted(() => ({
@@ -91,24 +83,23 @@ let project = '';
 let user = '';
 
 /** Migrates a clean schema, and stores the project as a sync would have. */
-async function setUp(config: Partial<Config> = {}, upTo = '999') {
+async function setUp(config: Partial<Config> = {}) {
 	vi.resetModules();
 	hub.files = { 'backlog.md': BACKLOG, 'bugs.md': BUGS };
 	hub.commits = [];
 	hub.refuse = false;
-	await sql!.unsafe('drop schema if exists accept_test cascade; create schema accept_test');
-	for (const f of readdirSync('migrations').sort())
-		if (f <= upTo) await sql!.unsafe(readFileSync(`migrations/${f}`, 'utf8'));
+	await freshSchema('accept_db', sql!);
 	const [u] =
-		await sql!`insert into app_user (github_id, github_login, refresh_token_enc) values (1, 'sam-lee', 'x') returning id`;
+		await sql!`insert into account (github_id, github_login, refresh_token_enc) values (1, 'sam-lee', 'x') returning account_id as id`;
 	const [t] =
-		await sql!`insert into tenant (slug, name, status) values ('acme', 'Acme', 'active') returning id`;
-	await sql!`insert into tenant_member (tenant_id, user_id, role, source) values (${t.id}, ${u.id}, 'admin', 'signup')`;
-	await sql!`insert into installation (id, tenant_id, account_login) values (99, ${t.id}, 'acme')`;
+		await sql!`insert into tenant (slug, name, status) values ('acme', 'Acme', 'active') returning tenant_id as id`;
+	await sql!`insert into tenant_membership (tenant_id, account_id, role, source) values (${t.id}, ${u.id}, 'admin', 'signup')`;
+	const [ins] =
+		await sql!`insert into installation (github_installation_id, tenant_id, github_account_login) values (99, ${t.id}, 'acme') returning installation_id`;
 	const cfg = { ...defaults({ name: 'web', defaultBranch: 'main' }), ...config };
 	const [p] =
 		await sql!`insert into project (github_repo_id, owner, repo, installation_id, tenant_id, config_json, last_sync_at)
-		values (10, 'acme', 'web', 99, ${t.id}, ${sql!.json(JSON.parse(JSON.stringify(cfg)))}, now()) returning id`;
+		values (10, 'acme', 'web', ${ins.installation_id}, ${t.id}, ${sql!.json(JSON.parse(JSON.stringify(cfg)))}, now()) returning project_id as id`;
 	project = String(p.id);
 	user = String(u.id);
 	await store();
@@ -123,14 +114,14 @@ async function setUp(config: Partial<Config> = {}, upTo = '999') {
 /** What a sync caches of main's files. */
 async function store() {
 	const { parseBlob, PARSER_VERSION } = await import('./sync.ts');
-	await sql!`delete from ref`;
-	await sql!`delete from ref_file`;
-	await sql!`insert into ref (project_id, name, head_oid, committed_at, ahead, behind, active, pr_json)
+	await sql!`delete from cache.branch`;
+	await sql!`delete from cache.branch_file`;
+	await sql!`insert into cache.branch (project_id, name, head_oid, committed_at, ahead, behind, active, pr_json)
 		values (${project}, 'main', 'm', now(), 0, 0, true, ${sql!.json({ message: '', prs: [] })})`;
 	for (const [path, text] of Object.entries(hub.files)) {
 		const oid = `${path}-${hub.commits.length}`;
-		await sql!`insert into ref_file (project_id, ref_name, path, oid) values (${project}, 'main', ${path}, ${oid})`;
-		await sql!`insert into blob_parse (oid, kind, parser_version, parsed_json) values (${oid}, 'backlog', ${PARSER_VERSION},
+		await sql!`insert into cache.branch_file (project_id, branch_name, path, oid) values (${project}, 'main', ${path}, ${oid})`;
+		await sql!`insert into cache.blob_parse (oid, kind, parser_version, parsed_json) values (${oid}, 'backlog', ${PARSER_VERSION},
 			${sql!.json(JSON.parse(JSON.stringify(parseBlob('backlog', text, 'web', 'main'))))}) on conflict do nothing`;
 	}
 	await sql!`update project set last_sync_at = now()`;
@@ -138,14 +129,14 @@ async function store() {
 
 async function pr(number: number, backlog: string[], ci: string, approvals: string[] = []) {
 	const evidence = { additions: 1, deletions: 0, files: 1, preview: null, ci, approvals };
-	await sql!`insert into event (project_id, kind, key, at, data) values (${project}, 'pr', ${String(number)}, now(),
+	await sql!`insert into cache.delivery_event (project_id, kind, key, at, data) values (${project}, 'pr', ${String(number)}, now(),
 		${sql!.json({ title: 't', backlog, evidence })})
 		on conflict (project_id, kind, key) do update set data = excluded.data`;
 }
 
 const log = () =>
-	sql!`select item_id, op, user_id, rule, error from edit_log order by item_id, id`.then((rows) =>
-		rows.map((r) => ({ ...r, user_id: r.user_id && String(r.user_id) }))
+	sql!`select item_id, op, account_id as user_id, rule, error from edit_attempt order by item_id, edit_attempt_id`.then(
+		(rows) => rows.map((r) => ({ ...r, user_id: r.user_id && String(r.user_id) }))
 	);
 const auto = async () => (await import('./accept.ts')).acceptByRule(project);
 
@@ -200,7 +191,7 @@ describe.skipIf(!url)('acceptance (PM68)', () => {
 	});
 
 	it('leaves an item alone that has an unsaved edit, or that changed on GitHub since', async () => {
-		await sql!`insert into pending_edit (project_id, user_id, file, item_id, op, base)
+		await sql!`insert into pending_edit (project_id, account_id, file, item_id, op, base)
 			values (${project}, ${user}, 'bugs.md', 'BUG1', ${sql!.json({ op: 'remove', id: 'BUG1' })}, null)`;
 		hub.files['backlog.md'] = BACKLOG.replace('Text.', 'Text, sent back.');
 		expect(await auto()).toBe(0);
@@ -212,7 +203,7 @@ describe.skipIf(!url)('acceptance (PM68)', () => {
 		hub.files = { 'backlog.md': BACKLOG, 'bugs.md': BUGS };
 		await store();
 		expect(await auto()).toBe(0);
-		await sql!`update edit_log set at = now() - interval '2 days'`;
+		await sql!`update edit_attempt set created_at = now() - interval '2 days'`;
 		expect(await auto()).toBe(2);
 	});
 
@@ -268,22 +259,5 @@ describe.skipIf(!url)('acceptance (PM68)', () => {
 		expect(out).toMatchObject({ saved: 2, conflicts: 0, pending: false });
 		expect(hub.commits).toEqual([{ as: `user ${user}`, message: 'Backlog: accept AA1, AA4' }]);
 		expect((await log()).map((r) => r.user_id)).toEqual([user, user]);
-	});
-
-	it('before migration 017 never accepts by itself, and a person’s acceptance still works', async () => {
-		await setUp({ accept: 'internal', acceptAuto: true }, '016_z');
-		expect(await auto()).toBe(0);
-		const { edits } = await import('./edits.ts');
-		const { acceptances } = await import('./accept.ts');
-		const { loadProjectState } = await import('./project-state.ts');
-		const { projectById } = await import('./projects.ts');
-		const s = await loadProjectState(project, { pending: false });
-		const out = await edits.accept(
-			(await projectById(project))!,
-			{ id: user, githubLogin: 'sam-lee' } as never,
-			[{ item: s.items[0], rule: 'accept: internal (routine)' }]
-		);
-		expect(out.saved).toBe(1);
-		expect(await acceptances(project)).toEqual([]);
 	});
 });

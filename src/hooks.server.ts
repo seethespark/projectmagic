@@ -90,7 +90,8 @@ const app: Handle = async ({ event, resolve }) => {
 					);
 				waitUntil(
 					Promise.resolve(
-						db()`update tenant_member set last_seen_at = now() where tenant_id = ${t.id} and user_id = ${uid}
+						db()`update tenant_membership set last_seen_at = now()
+							where tenant_id = ${t.id} and account_id = ${uid} and deleted_at is null
 							and (last_seen_at is null or last_seen_at < now() - interval '10 minutes')`
 					).catch(() => {})
 				);
