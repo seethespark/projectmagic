@@ -7,6 +7,7 @@ import { waitUntil } from '@vercel/functions';
 import { BY_EMAIL_ROLES, type ProjectRole } from '#lib/core/access.ts';
 import { emailProblem, inviteEmail, signInEmail } from '#lib/core/email.ts';
 import { hasRoom } from '#lib/core/plans.ts';
+import { problem, type Problem } from '#lib/core/problem.ts';
 import { randomToken } from './crypto.ts';
 import { db } from './db.ts';
 import { acceptIn, INVITATION_DAYS, invitationByToken, type Result } from './members.ts';
@@ -57,19 +58,19 @@ export async function inviteByEmail(
 	origin: string
 ): Promise<Result> {
 	if (!team.emailMembers || !(await emailPeopleOn()))
-		return { ok: false, reason: 'This team doesn’t take people without a GitHub account.' };
+		return { ok: false, problem: problem('team.no_email_members') };
 	const email = raw.trim();
-	const problem = emailProblem(email);
-	if (problem) return { ok: false, reason: problem };
+	const bad = emailProblem(email);
+	if (bad) return { ok: false, problem: bad };
 	if (Object.values(projectRoles).some((r) => !BY_EMAIL_ROLES.includes(r)))
 		return {
 			ok: false,
-			reason: 'Someone with no GitHub account can only be a viewer or an editor.'
+			problem: problem('team.email_member_role')
 		};
 	const [already] = await db()`
 		select 1 from tenant_member m join app_user u on u.id = m.user_id
 		where m.tenant_id = ${team.id} and lower(u.login_email) = ${email.toLowerCase()}`;
-	if (already) return { ok: false, reason: 'Someone with that address is already a member.' };
+	if (already) return { ok: false, problem: problem('team.already_member_address') };
 
 	const token = randomToken(32);
 	const [plan, usage] = await Promise.all([planOf(team.id), usageOf(team.id)]);
@@ -84,12 +85,12 @@ export async function inviteByEmail(
 		if (!hasRoom(usage.members + n.waiting, plan.limits.members))
 			return {
 				ok: false,
-				reason: `Your plan allows ${plan.limits.members} members, and they are taken or promised.`
+				problem: problem('plan.member_limit', { limit: plan.limits.members ?? 0 })
 			} as const;
 		if (n.today >= INVITES_A_DAY)
 			return {
 				ok: false,
-				reason: `A team can email ${INVITES_A_DAY} invitations a day. Try again tomorrow.`
+				problem: problem('invitation.daily_limit', { count: INVITES_A_DAY })
 			} as const;
 		await tx`update invitation set revoked_at = now(), email = null
 			where tenant_id = ${team.id} and lower(email) = ${email.toLowerCase()} and accepted_at is null and revoked_at is null`;
@@ -108,9 +109,9 @@ export async function inviteByEmail(
 	} catch (e) {
 		await db()`update invitation set revoked_at = now(), email = null where id = ${made.id}`;
 		if (e instanceof EmailRefused && e.address)
-			return { ok: false, reason: 'Email to that address was refused. Check it.' };
+			return { ok: false, problem: problem('invitation.address_refused') };
 		await failed('email', { tenantId: team.id, trigger: 'invitation' }, e);
-		return { ok: false, reason: 'The invitation couldn’t be sent. Try again in a minute.' };
+		return { ok: false, problem: problem('invitation.not_sent') };
 	}
 	return { ok: true };
 }
@@ -121,32 +122,36 @@ export async function knownByEmail(email: string): Promise<boolean> {
 	return !!u;
 }
 
-class Refused extends Error {}
+class Refused extends Error {
+	constructor(readonly problem: Problem) {
+		super(problem.code);
+	}
+}
 
 /** Accepts an emailed invitation as the person whose inbox its link was in, making their account if
  * they have none. Nothing is kept if they can't join. */
 export async function acceptByEmail(
 	token: string,
 	name: string
-): Promise<{ ok: true; userId: string } | { ok: false; reason: string }> {
+): Promise<{ ok: true; userId: string } | { ok: false; problem: Problem }> {
 	const i = await invitationByToken(token);
-	if (!i?.email) return { ok: false, reason: 'That invitation has expired or was withdrawn.' };
+	if (!i?.email) return { ok: false, problem: problem('invitation.gone') };
 	const email = i.email;
 	try {
 		return await db().begin(async (tx) => {
 			let [u] = await tx<{ id: string; disabled_at: Date | null }[]>`
 				select id, disabled_at from app_user where lower(login_email) = ${email.toLowerCase()}`;
-			if (u?.disabled_at) throw new Refused('That account has been disabled.');
+			if (u?.disabled_at) throw new Refused(problem('account.disabled'));
 			if (!u) {
 				// Invisible and direction-changing characters could make a name read as another's.
 				const called = name.replace(/\s+/g, ' ').replace(/\p{C}/gu, '').trim();
 				if (called.length < 2 || called.length > 80)
-					throw new Refused('Give your name, in 2 to 80 characters.');
+					throw new Refused(problem('account.name_length', { min: 2, max: 80 }));
 				[u] = await tx<{ id: string; disabled_at: null }[]>`
 					insert into app_user (login_email, name, platform_role) values (${email}, ${called}, 'none')
 					on conflict (lower(login_email)) do nothing returning id, disabled_at`;
 				// Accepted in another tab at the same moment.
-				if (!u) throw new Refused('That invitation has just been accepted. Sign in by email.');
+				if (!u) throw new Refused(problem('invitation.just_accepted'));
 			}
 			const userId = String(u.id);
 			const r = await acceptIn(
@@ -154,11 +159,11 @@ export async function acceptByEmail(
 				{ id: userId, githubId: null, loginEmail: email },
 				i.id
 			);
-			if (!r.ok) throw new Refused(r.reason);
+			if (!r.ok) throw new Refused(r.problem);
 			return { ok: true, userId } as const;
 		});
 	} catch (e) {
-		if (e instanceof Refused) return { ok: false, reason: e.message };
+		if (e instanceof Refused) return { ok: false, problem: e.problem };
 		throw e;
 	}
 }

@@ -46,7 +46,7 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 	const join = async (email = 'pat@x.test', name = 'Pat Lee') => {
 		expect(await invite(email)).toEqual({ ok: true });
 		const r = await P.acceptByEmail(tokenIn('invite'), name);
-		if (!r.ok) throw new Error(r.reason);
+		if (!r.ok) throw new Error(r.problem.code);
 		return r.userId;
 	};
 	/** What can() says for them, as a request would work it out. */

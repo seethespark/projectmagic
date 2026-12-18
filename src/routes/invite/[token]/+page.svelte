@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { say } from '#lib/text.ts';
 	import PublicPage from '#lib/components/PublicPage.svelte';
 	import { page } from '$app/state';
 
@@ -29,7 +30,7 @@
 						? 'an admin'
 						: 'a member'}{#if data.me}, as <b>{data.me}</b>{/if}.
 				</p>
-				{#if form?.reason}<p class="flash error" role="alert">{form.reason}</p>{/if}
+				{#if form?.problem}<p class="flash error" role="alert">{say(form.problem)}</p>{/if}
 				{#if data.byEmail}
 					<p class="muted small">
 						You will sign in with <b>{data.byEmail.email}</b>: we send a link to it each time, and

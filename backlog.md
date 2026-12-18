@@ -90,7 +90,7 @@ trailers keep working, or are moved on purpose. This is the riskiest item in the
 a Neon branch rehearsal each time, never as one migration.
 
 ### PM92 Error codes and the message catalogue
-**Status:** todo · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** in progress · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus · **Branch:** `feat/pm92-message-catalogue`
 
 Standards §3 *Code* and `features.md` *Errors and language*. Every error that crosses a boundary (form actions,
 API routes, the MCP server, Slack replies) gets a registered, dotted, lowercase code with parameters, never
@@ -98,6 +98,12 @@ reused. User-facing words come from an en-GB message catalogue, rendered in the 
 and numbers go through `Intl`. A CI check refuses a code without an en-GB message, and a string literal in a
 component. This item builds the catalogue, the codes and the check, and moves the server's errors and a
 first few components over. PM93 moves the rest.
+
+**Phase 1** (this branch): Paraglide with `messages/en-GB.json`; the code registry and `say()`; the locale from
+a cookie or the browser, in `<html lang>`; `ago()` through `Intl`; the lint rule and the CI check; and team
+members and invitations moved, with the Members page. **Phase 2:** the rest of the server's errors (about 150
+sites in form actions, endpoints and `Result` reasons), and Slack replies.
+
 
 ### PM93 Every component's words from the catalogue, and a pseudo-locale pass
 **Status:** todo · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent

@@ -42,6 +42,9 @@ The database tests run when `TEST_DATABASE_URL` names a Postgres they may wipe; 
 - **Every feature section of `spec.md` ends with `**Threats (STRIDE).**`** (standards.md §3): spoofing,
   tampering, repudiation, information disclosure, denial of service and elevation of privilege, each checked
   against the code. A finding is filed in `bugs.md`.
+- **Words come from `messages/en-GB.json`, errors are registered codes** (`spec.md` §12.1): a new error is a
+  code in `src/lib/core/problem.ts` with its message, and a component shows `m.<id>()` or `say(problem)`,
+  never a literal.
 - **When an item is built,** the pull request's last commit sets its meta line to `built`, with
   `**Waiting:** Nick's check`, `**For:** person`, `**Branch:**` and `**Change:**`.
 

@@ -1868,6 +1868,26 @@ test/fixtures/     two made-up projects' files (Orchard, Lantern), test/golden/ 
   port 4173, matching `**/*.e2e.{ts,js}`. Vitest requires every test to assert
   (`expect.requireAssertions`).
 
+### 12.1 Errors and words (PM92)
+
+Every error that crosses a boundary (a form action, an endpoint, a Slack reply) is a **registered code** with
+parameters: `{ code: 'team.full' }` or `{ code: 'plan.member_limit', params: { limit: 3 } }`. Codes are lower-case
+dotted words (`src/lib/core/problem.ts`, which lists them all). A code is never renamed or reused.
+
+The words people read come from the **message catalogue**, `messages/en-GB.json`, compiled by Paraglide into
+typed functions (`#lib/paraglide`). An error's message is `error_` and its code with dots as underscores.
+`#lib/text.ts` gives `say(problem)` and the messages as `m`. A component shows `{say(form.problem)}` and
+`{m.members_title()}`, never a literal: the `projectmagic/no-raw-text` lint rule (copied from Datamunger)
+refuses one, in the components moved so far. `problem.test.ts` fails CI on a code with no message, an error
+message with no code, or a parameter left unfilled.
+
+The **locale** is a cookie, then the browser's language, then en-GB, set for each request by Paraglide's
+middleware in `hooks.server.ts` and written into `<html lang>`. en-GB is the only locale so far. Dates,
+times and numbers go through `Intl` in it: `ago()` in `#lib/format.ts` is `Intl.RelativeTimeFormat`.
+
+Moved so far: team members and invitations (`members.ts`, `email-people.ts`, `lastAdminProblem`) and the
+Members page. The rest of the server's errors are PM92's second phase, and the other components are PM93.
+
 ## 13. Built since v0.1, and later
 
 Each one is also an item in this repository's `backlog.md`.

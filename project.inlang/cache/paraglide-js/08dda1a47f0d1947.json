@@ -1,0 +1,28 @@
+{
+	"version": 1,
+	"compilerVersion": "3.5.1",
+	"inputsDigest": "bf45a83fdc2f934bd4e7eb4a19a542baa7e9994fcba3fda2d5f33dd7c981cf7c",
+	"readFiles": [
+		"/tmp/claude-1000/s/481442389878/scratchpad/pm92/messages/en-GB.json",
+		"/tmp/claude-1000/s/481442389878/scratchpad/pm92/node_modules/@inlang/plugin-message-format/dist/index.js",
+		"/tmp/claude-1000/s/481442389878/scratchpad/pm92/project.inlang/descriptions.json",
+		"/tmp/claude-1000/s/481442389878/scratchpad/pm92/project.inlang/settings.json"
+	],
+	"outputHashes": {
+		"runtime.js": "3a55e7d9311ad18ba53791b7068e55ab8f09a35d39e7e958b7f6a5106ff492ab",
+		"server.js": "4a101cf4b67cdb6ef11a8473bded12abd8fa67400856c3b416928bbada980078",
+		"registry.js": "210996564050821e3bbd917b844781e48b75961ba846d555988b265044686d36",
+		"messages.js": "66c4d92cd1aea42a99270d7eddd7e50bc9619224d5a9db13f387ec57c8d5bc56",
+		"messages/_index.js": "ec5cb041cb45c58d715d14aa7ce745286a285b2ecada13f66423c8845b9b42a0",
+		"messages/en-GB.js": "bb2846a64023d9ba0a633bb2b6f40e79bca9d4bcfdf07b744e8ccd5e427e678b",
+		".gitignore": "189800a49d03a432b3bcf31d8c784769f7154cc5345625b55bd4c00ce7f1282f",
+		".prettierignore": "55934ec0e582acff91e2f98e21df14c7a073854c23d283fd5eaa13073c5aa80e",
+		"runtime.d.ts": "ffe1f0ce94b1e34eb4c7ed9cb069687e128f00bb71d098d485c042d66e0443dc",
+		"server.d.ts": "001dc10a3940d17c59e1456d59b06bb5509f5633388547bc2506a346555f549c",
+		"registry.d.ts": "f3882398e3ece4de3a134cf82c93bbe6f51ce2637be8c7865d63299f57516d2d",
+		"messages.d.ts": "04b89496e5627be142fded90c44c7f076800c53c72a613826acb5b1013d13d03",
+		"messages/_index.d.ts": "7fbb124edd37ba448f44a366679156a063d97245d5f4b95e95a74f6777fb76a2",
+		"messages/en-GB.d.ts": "681768da5b52f4d4c67b25f7fdb3cb925402adf358bb8c38555f3a58167c5a6a"
+	},
+	"missingTranslations": { "count": 0, "locales": [] }
+}
