@@ -3,6 +3,7 @@ import { emailProblem } from '#lib/core/email.ts';
 import { emailDeclined, emailPrompt, setEmail } from '#lib/server/email.ts';
 import { getSignup } from '#lib/server/platform.ts';
 import { acceptInvitation, invitationsFor } from '#lib/server/members.ts';
+import { say } from '#lib/text.ts';
 import { createTenant } from '#lib/server/tenants.ts';
 import type { SessionUser } from '#lib/server/users.ts';
 import { fail, redirect } from '@sveltejs/kit';
@@ -34,7 +35,7 @@ export const actions: Actions = {
 			locals.user!,
 			String((await request.formData()).get('invitation'))
 		);
-		if (!r.ok) return fail(400, { accept: r.reason });
+		if (!r.ok) return fail(400, { accept: r.problem });
 		redirect(303, '/');
 	},
 	create: async ({ locals, request, url }) => {
@@ -52,7 +53,8 @@ export const actions: Actions = {
 		// Optional (PM82); there is no field when they have been asked already.
 		const asked = form.has('email');
 		const email = String(form.get('email') ?? '').trim();
-		const problem = nameProblem(name) ?? slugProblem(slug) ?? (email ? emailProblem(email) : null);
+		const bad = email ? emailProblem(email) : null;
+		const problem = nameProblem(name) ?? slugProblem(slug) ?? (bad ? say(bad) : null);
 		if (problem) return fail(400, { reason: problem, name, slug, email });
 		const status = signup === 'approval' && !admin ? 'pending' : 'active';
 		const made = await createTenant(locals.user!.id, name, slug, status);

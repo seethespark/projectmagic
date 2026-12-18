@@ -39,6 +39,9 @@ The database tests run when `TEST_DATABASE_URL` names a Postgres they may wipe; 
 - **Degrade, don't fail.** Migrations run after a merge, so code that needs a new table or column catches
   `42P01` and `42703` and turns the feature off until then (`spec.md` §2).
 - **Customers see "team", never "tenant".** The code and the specs say tenant.
+- **Words come from `messages/en-GB.json`, errors are registered codes** (`spec.md` §12.1): a new error is a
+  code in `src/lib/core/problem.ts` with its message, and a component shows `m.<id>()` or `say(problem)`,
+  never a literal.
 - **When an item is built,** the pull request's last commit sets its meta line to `built`, with
   `**Waiting:** Nick's check`, `**For:** person`, `**Branch:**` and `**Change:**`.
 

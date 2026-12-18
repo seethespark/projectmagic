@@ -1,5 +1,6 @@
 // The emails Project Magic sends (PM44), as a subject, HTML and plain text. Titles and reasons come
 // from repositories, so everything is escaped. Nothing in them is tracked, and there are no images.
+import { problem, type Problem } from './problem.ts';
 import { KIND, type DigestItem, type DigestProject } from './evidence.ts';
 
 export interface Email {
@@ -22,14 +23,14 @@ const page = (body: string, foot: string) =>
 
 /** An address worth trying: one @, a dot after it, and nothing that could start another header or
  * recipient. Whether it is real is for the confirmation to find out. */
-export function emailProblem(raw: string): string | null {
+export function emailProblem(raw: string): Problem | null {
 	const s = raw.trim();
-	if (!s) return 'Type an email address.';
+	if (!s) return problem('email.address_missing');
 	if (
 		s.length > 254 ||
 		!/^[^\s@,;:<>()[\]"\\]+@[^\s@,;:<>()[\]"\\]+\.[^\s@.,;:<>()[\]"\\]+$/.test(s)
 	)
-		return 'That doesn’t look like an email address.';
+		return problem('email.address_invalid');
 	return null;
 }
 
