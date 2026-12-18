@@ -6,6 +6,13 @@ Magic can read its own backlog.
 
 ## After v0.1
 
+### PM85 Epic name scope
+**Status:** todo · **For:** agent.claude.opus
+
+Add repo names to epic names in the Add An Item page.
+Epic names can appear in multiple repos.  Currently I can't tell if "EP3" relates to this repo or another one as it is badly named. If it said "projectmagic - EP3" I could then tell it is the local epic. 
+For review by Opus then assignment to Mistral
+
 ### PM84 Slack app manifest
 **Status:** todo · **For:** agent.claude.opus · **Epic:** EP3
 
