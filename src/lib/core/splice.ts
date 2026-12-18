@@ -1,6 +1,7 @@
 // Edits to `backlog.md` (spec §10.1), as pure functions of the text. Each finds its item by id in
 // the text it is given, never in a cache, and changes only that item's range, so a concurrent
 // change to another item survives and git can merge an agent's branch around it (spike 0.2).
+import { routineCheck } from './accept.ts';
 import { parseBacklog, type Backlog, type Item } from './backlog.ts';
 import { formatMeta, LETTER_ID, TASK_ID, updateMeta, type MetaEntry } from './meta.ts';
 
@@ -135,7 +136,8 @@ export function commentBlock(by: string, date: string, text: string, named = fal
 /**
  * Adds a comment to an item (PM32): under its `#### Comments` heading, made if missing, with
  * `Comment:` set so the agents know to read it and `Reply:` cleared, since the person has seen the
- * agent's answer. An in review, built or done item goes back to todo, without its waiting reason.
+ * agent's answer. An in review, built or done item goes back to todo, without its waiting reason;
+ * from someone with no GitHub account it keeps a specific one, as they may not drop it (PM70).
  */
 function commentItem(
 	text: string,
@@ -144,10 +146,11 @@ function commentItem(
 ) {
 	const entries = it.meta?.entries ?? [{ key: 'Status', value: 'todo' }];
 	const reopen = ['in review', 'built', 'done'].includes(it.meta?.status ?? '');
+	const keep = op.named && !routineCheck(it.meta?.waiting ?? null, []);
 	const meta = updateMeta(entries, {
 		comment: op.date,
 		reply: '',
-		...(reopen ? { status: 'todo' as const, waiting: '' } : {}),
+		...(reopen ? { status: 'todo' as const, ...(keep ? {} : { waiting: '' }) } : {}),
 		...(op.assignee !== undefined ? { for: op.assignee } : {})
 	});
 	const has = new RegExp(`^${COMMENTS_HEADING}\\s*$`, 'm').test(it.body);

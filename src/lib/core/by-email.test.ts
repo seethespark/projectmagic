@@ -59,10 +59,11 @@ describe('what needs permission to accept (PM70)', () => {
 			'**Status:** blocked · **Waiting:** the supplier’s quote'
 		);
 		const as = (w: string) => blocked.replace('the supplier’s quote', w);
-		expect(needsAccept(blocked, as("Sam's check"))).toContain('AA1');
+		expect(needsAccept(blocked, as('a check'))).toContain('AA1');
 		expect(needsAccept(blocked, B)).toContain('AA1');
 		expect(needsAccept(blocked, as('the new supplier'))).toBeNull();
-		expect(needsAccept(as("Sam's check"), as('a check'))).toBeNull();
+		expect(needsAccept(as("Dr Patel's review"), as('a check'))).toContain('AA1');
+		expect(needsAccept(as("Dr Patel's review"), as("Sam's check"))).toBeNull();
 		expect(needsAccept(B, blocked)).toBeNull();
 	});
 
