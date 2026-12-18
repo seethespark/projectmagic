@@ -665,6 +665,20 @@ they come back). Each touched tenant's project limit is then applied (§17.6).
 
 A sync is a few GraphQL calls and a few parses, so it fits comfortably in a function invocation.
 
+**Threats (STRIDE, PM95).**
+- *Spoofing:* a webhook is accepted only with GitHub's HMAC signature over the body, compared in constant
+  time (`webhook.ts`). The cron needs `CRON_SECRET` as a bearer token, compared as a plain string (BUG18).
+- *Tampering:* what a repository holds is untrusted. It is parsed, never run, and its markdown is rendered
+  through rehype-sanitize (`core/render.ts`). A delivery is acted on once (`webhook_delivery`).
+- *Repudiation:* every delivery is recorded with its outcome (PM52), and the sync's own runs in `job_run`.
+- *Information disclosure:* a sync reads only repositories the App is installed on, and a project's state
+  goes only to those `can()` lets view it (§17.4).
+- *Denial of service:* syncs coalesce per project (§7.4). A bad signature is recorded as an error each time,
+  so anyone can fill the error list (BUG16). Any viewer can press refresh as often as they like, and each
+  press spends the installation's GitHub budget (BUG19).
+- *Elevation of privilege:* nothing in a repository changes who may do what. Roles come from GitHub's
+  permissions or the team's own settings (§17.5), never from a file.
+
 ## 8. Data model
 
 Applied by `scripts/migrate.ts` (`make migrate`), which runs `migrations/*.sql` in name order, each
@@ -1066,6 +1080,20 @@ project and the item, linking to both. With nothing: "Nothing in the last 14 day
 
 **Ask** (`/ask`) — §13.
 
+**Threats (STRIDE, PM95).**
+- *Spoofing:* every page needs a session, except the home page, the demo and sign-in, and the hook checks
+  the route's rule before anything loads (§11.2, `routes.ts`).
+- *Tampering:* item text, titles and documents come from repositories and are rendered through
+  rehype-sanitize. An SVG from a branch is served with `content-security-policy: sandbox` and `nosniff`
+  (`image.ts`). The pages themselves send no Content-Security-Policy, so the sanitiser is the only guard
+  (BUG15).
+- *Repudiation:* views change nothing.
+- *Information disclosure:* a project a person can't view is a 404, not a 403, so its name isn't confirmed.
+  The demo reads no database (`demo.test.ts`).
+- *Denial of service:* a project's state is cached by sync key (§7.4). Images are capped at 1 MB.
+- *Elevation of privilege:* a page's form actions check their own right with `can()`, beyond the route's
+  `view`: the plan's actions need `edit-files`.
+
 ## 10. Editing
 
 ### 10.1 Operations
@@ -1456,6 +1484,20 @@ on `/settings`, `POST /settings/batch`, stored in `user_pref.batch_edits`, defau
 - **People leaving.** When a member leaves or is removed, their pending edits pass to another author
   of the project's batch, or, if there is none, are discarded with a note in the edit log (§17.5).
 
+**Threats (STRIDE, PM95).**
+- *Spoofing:* an edit is made as the signed-in person, with their own GitHub token, or by the App with their
+  name for someone with no GitHub account (§11.2a). A form post from another site is refused by the hook
+  (BUG14), before any action runs.
+- *Tampering:* an edit replaces one item's exact range (`splice.ts`), against the base it was made on. A
+  conflict is refused, never merged blindly (§10.3). The App approves only edits to the backlog files, and a
+  change to any other file waits for a person (§10.2a, `approve.ts`).
+- *Repudiation:* every edit is recorded in `edit_log` with its person, and the commit names them.
+- *Information disclosure:* an edit reads and writes only the project's own backlog files and documents.
+- *Denial of service:* a person's batched edits (§10.5) go in one commit, claimed once, so saving twice
+  doesn't commit twice.
+- *Elevation of privilege:* every action asks `can()` for `edit`, `accept`, `merge` or `edit-files`, and
+  the App's approval can't give anyone a right they lack, because it follows the person's own edit.
+
 ## 11. Auth and security
 
 ### 11.1 Identity
@@ -1501,6 +1543,19 @@ on `/settings`, `POST /settings/batch`, stored in `user_pref.batch_edits`, defau
   and any non-2xx on a paged REST read or a GraphQL call, throws; other REST calls return their 4xx
   status for the caller to act on. Every GitHub request sends
   `accept: application/vnd.github+json` and `x-github-api-version: 2022-11-28`.
+
+**Threats (STRIDE, PM95).**
+- *Spoofing:* sign-in is GitHub OAuth with a one-time `state`, or a link emailed to the person (single use,
+  15 minutes, kept only as a hash, §11.2a). The session is an HMAC-signed, `HttpOnly`, `Secure`,
+  `SameSite=Lax` cookie for 30 days, and the person is read again on every request, so disabling them takes
+  effect at once.
+- *Tampering:* the cookie's signature is compared in constant time (`crypto.ts`).
+- *Repudiation:* sign-ins update `last_seen_at`. Tenant changes are in `audit_log`.
+- *Information disclosure:* GitHub refresh tokens and Slack tokens are encrypted with AES-256-GCM. A
+  stranger's sign-in is refused without saying which teams exist (§17.8).
+- *Denial of service:* sign-in links are limited per address (§11.2a).
+- *Elevation of privilege:* a platform admin is set only by `BOOTSTRAP_ADMIN_GITHUB_LOGIN` or another
+  platform admin, and the last one can't be removed.
 
 ### 11.2 Roles and permissions
 
@@ -1550,6 +1605,11 @@ from the person's GitHub permission on the repository by default, or set by admi
   (§17.9). A tenant and the service each keep an active admin, enforced by the database (§8).
 - **Redirect targets** from forms (`back`, `next`) are only ever local paths: starting with one `/`
   not followed by `/` or `\`, with no whitespace or control characters, resolving to this origin.
+
+**Threats (STRIDE, PM95).** Every route declares what it needs in `routes.ts`, and a route missing from the
+table is a 500, never open. A test fails until it is added. Permissions are decided only by `can()`, a pure
+function tested for every role (`access.test.ts`), and tenant isolation is tested in `tenancy.test.ts`. A
+person with a project role in one team gets nothing in another (§17.4).
 
 ### 11.2a People with no GitHub account (PM70)
 
@@ -1938,6 +1998,17 @@ Each one is also an item in this repository's `backlog.md`.
   Type and Job renamed Area (PM22); other Git hosts (PM30); hiding a project from the UI
   (§21).
 
+**Threats (STRIDE, PM95), for inference and Ask.**
+- *Spoofing:* only signed-in people can Ask, and only about projects `can()` lets them view.
+- *Tampering:* what a model reads comes from repositories, so it may carry instructions (prompt injection).
+  A proposed status is shown as the model's, never written to a file. An answer is text for the person,
+  never an action.
+- *Repudiation:* every model call's spend is counted in `inference_usage`.
+- *Information disclosure:* a team can turn inference off, and so can a person (`ai_enabled`, `ai_opt_out`).
+  Backlog text goes to the configured provider, which the privacy policy names.
+- *Denial of service:* spend is capped per person per day (`INFERENCE_DAILY_TOKEN_LIMIT`).
+- *Elevation of privilege:* a model's output never changes a right or a file.
+
 ## 14. Decisions on the first draft's questions (Nick, 2026-10-14)
 
 1. **Every edit goes to a branch named `projectmagic`**, never to main, so a repository can
@@ -2120,6 +2191,10 @@ The `event` table holds `(project_id, kind, key, at, sha, data)` for deploys (`k
 id; `data` environment and state), merged PRs (number; title, createdAt, firstCommitAt, head, url,
 bug, backlog), CI runs (run id; conclusion, started) and status changes (§7.3), keyed so that a
 re-sync writes the same rows (upsert, 200 at a time).
+
+**Threats (STRIDE, PM95).** Delivery figures (§16) are read-only and derived from git history.
+They are shown only to those who may view the project, and they name only GitHub logins already in the
+repository. They have no threats beyond those of §9's views.
 
 ## 17. Tenants (PM20, built)
 
@@ -2503,6 +2578,19 @@ memberships kept as `manual`; today's per-project inference usage folded into th
 database gets no tenant: its first platform admin lands on *Welcome* and creates one. A self-hosted
 copy keeps `signup: closed`, billing off, and its tenant on a tier with no limits.
 
+**Threats (STRIDE, PM95).**
+- *Spoofing:* every tenant page asks `can()` with the current tenant's membership. A support session (§17.8)
+  is read-only, expires within the hour, and is in the team's audit.
+- *Tampering:* tenant changes need a tenant admin. A move between states (suspend, delete) needs a platform
+  admin or the slug typed.
+- *Repudiation:* every tenant change is in `audit_log` with its actor, before and after.
+- *Information disclosure:* each query is scoped by tenant, and `tenancy.test.ts` proves that one team never
+  sees another's projects, people or audit. Platform admins see metadata, never content (§17.8).
+- *Denial of service:* plans cap members and projects (§17.6), and emailed invitations are limited per day.
+- *Elevation of privilege:* the last admin of a team can't be removed or demoted, which a database trigger
+  enforces as well as the code. A GitHub permission can raise a project role only where the team leaves
+  roles to GitHub (§17.5).
+
 ## 18. Stack and build
 
 - **Packages** (runtime): `postgres`, `unified`, `remark-parse`, `remark-gfm`, `remark-rehype`,
@@ -2536,6 +2624,10 @@ message the dialog shows ("Could not send that." without one). One account may s
 everything that comes in." Nobody is notified: platform admins read it on *Admin → Feedback*, newest
 first (the last 200), with when, who (their name, else login), their tenant, the score, the comment
 and the page, and the average score over every scored submission with its count.
+
+**Threats (STRIDE, PM95).** Only signed-in people can send feedback, at most 10 an hour. The comment is
+stored as text and shown escaped. It goes only to platform admins. It keeps the page's path, never its
+query, so no token in a URL is kept.
 
 ## 20. Constants
 
@@ -2729,6 +2821,18 @@ shows what is open and since when. Email is not built (PM44 would bring a sender
 `VERCEL_GIT_COMMIT_SHA` (short, or `dev`) and the build time (`__BUILT_AT__`, from `vite.config.ts`)
 go on every error, job and cron record and on the *Now* panel. The migrations the build ships are
 listed at build time (`import.meta.glob`), as the files aren't deployed.
+
+**Threats (STRIDE, PM95).**
+- *Spoofing:* `/api/client-error` takes reports from anyone, signed in or not.
+- *Tampering:* reports are cut to size and their route checked against the form of ours.
+- *Repudiation:* errors, jobs and the cron are recorded with build and actor.
+- *Information disclosure:* records keep the route, never the full URL. But an error's message is stored as
+  thrown, so a database error can carry a value from the row, such as an email address (BUG20).
+  `/api/health` is public and says the build and which settings are present, never their values. That is
+  accepted, as an uptime check needs it.
+- *Denial of service:* `/api/client-error` limits each address to 30 a minute, but only per running instance
+  and in memory (BUG17). Records are kept 90 days.
+- *Elevation of privilege:* the ops pages need a platform admin.
 
 ## Appendix A. Routes
 

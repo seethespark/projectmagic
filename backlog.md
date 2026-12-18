@@ -122,11 +122,17 @@ Moving the secrets needs Nick at the Vercel and admin end. The PR lists each val
 remove its variable.
 
 ### PM95 A STRIDE section in every feature spec
-**Status:** todo · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `docs/pm95-stride` · **Change:** routine
 
 Standards §3 *Security*. Only Slack's sections (§11.2b, §11.2c) have one. Write one for every feature section
 of `spec.md` and `specs/tenants.md`, checked against the code as it is. File what it finds as bugs. Add the
 section to `specs/conventions.md`'s list of what a feature spec holds, so new features come with one.
+
+**Built:** a STRIDE section at the end of each feature section of `spec.md`: sync, views, editing, sign-in,
+roles, inference and Ask, delivery, tenants, feedback and observability. §11.2b and §11.2c had theirs.
+Each was checked against the code, and six findings are filed as BUG15 to BUG20. `AGENTS.md` now asks every
+new feature section for one.
+
 
 ### PM96 The Insights API
 **Status:** todo · **Size:** L · **Type:** feature · **Epic:** EP4 · **For:** agent.claude.opus
