@@ -1,0 +1,211 @@
+// Accept and Send back from the Slack app's daily message (PM43). Slack posts each press to
+// /api/slack/interact, signed with the app's signing secret. The press is the person whose Slack
+// account it came from, linked by signing in with Slack, and the edit is made as them, by the same path
+// as the Board: with their own GitHub sign-in, or by the GitHub App for someone without GitHub (PM70).
+// Their rights are checked again now, not when the message was sent.
+import { SLACK_SIGNING_SECRET, TOKEN_ENCRYPTION_KEY } from '$app/env/private';
+import { can } from '#lib/core/access.ts';
+import { quoteAgentMentions } from '#lib/core/assignee.ts';
+import { writtenName } from '#lib/core/by-email.ts';
+import { statusChange } from '#lib/core/edit-form.ts';
+import { readButton, sendBackView } from '#lib/core/slack.ts';
+import { SpliceError, type Op } from '#lib/core/splice.ts';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { decrypt } from './crypto.ts';
+import { db } from './db.ts';
+import { edits, type EditResult } from './edits.ts';
+import { failed } from './ops.ts';
+import { loadProjectState } from './project-state.ts';
+import { projectById, type ProjectRow } from './projects.ts';
+import { slackApi } from './slack.ts';
+import { tenantsOf } from './tenants.ts';
+import { membershipsOf, userById, type SessionUser } from './users.ts';
+import { ReauthRequired } from './user-token.ts';
+import { WriteError } from './write.ts';
+
+/** How old a signed request may be: older ones are refused, so one can't be replayed later. */
+const SKEW_S = 300;
+
+/** Whether a request is Slack's: `v0=` and an HMAC-SHA256 of `v0:<timestamp>:<body>`. */
+export function fromSlack(
+	body: string,
+	timestamp: string | null,
+	signature: string | null,
+	now = Date.now(),
+	secret = SLACK_SIGNING_SECRET
+): boolean {
+	if (!secret || !timestamp || !signature || !/^\d+$/.test(timestamp)) return false;
+	if (Math.abs(now / 1000 - Number(timestamp)) > SKEW_S) return false;
+	const want = Buffer.from(
+		`v0=${createHmac('sha256', secret).update(`v0:${timestamp}:${body}`).digest('hex')}`
+	);
+	const got = Buffer.from(signature);
+	return want.length === got.length && timingSafeEqual(want, got);
+}
+
+/** The Project Magic person a Slack account is linked to, in a workspace a team still connects. */
+export async function linkedPerson(team: string, slackUser: string): Promise<string | null> {
+	const [r] = await db()<{ user_id: string }[]>`
+		select l.user_id from slack_link l join app_user u on u.id = l.user_id
+		where l.slack_team_id = ${team} and l.slack_user_id = ${slackUser} and u.disabled_at is null
+			and exists (select 1 from slack_install i where i.slack_team_id = l.slack_team_id)`;
+	return r ? String(r.user_id) : null;
+}
+
+/** A workspace's bot token, from any team that connected it, for opening the Send back form. */
+async function botToken(team: string): Promise<string | null> {
+	const [r] = await db()<{ bot_token_enc: string }[]>`
+		select bot_token_enc from slack_install where slack_team_id = ${team} limit 1`;
+	return r ? decrypt(r.bot_token_enc, TOKEN_ENCRYPTION_KEY) : null;
+}
+
+type Act = { user: SessionUser; project: ProjectRow; ok: true } | { ok: false; text: string };
+
+/** The person and the project, if they may still do this there. */
+async function mayAct(userId: string, projectId: string, action: 'accept' | 'edit'): Promise<Act> {
+	const [user, project] = await Promise.all([userById(userId), projectById(projectId)]);
+	if (!user || !project) return { ok: false, text: 'That project is no longer in Project Magic.' };
+	const tenant = (await tenantsOf(userId)).find((t) => t.id === project.tenantId) ?? null;
+	const memberships = await membershipsOf(userId);
+	if (!can(user, action, { tenant, project, memberships }))
+		return {
+			ok: false,
+			text:
+				action === 'accept'
+					? `You can’t accept items in ${project.name} now.`
+					: `You can’t change ${project.name}’s backlog now.`
+		};
+	return { ok: true, user, project };
+}
+
+/** The item as this person would edit it now, as the item page reads it. */
+async function itemNow(user: SessionUser, project: ProjectRow, id: string) {
+	const pending = await edits.batching(user, project);
+	const s = await loadProjectState(project.id, { pending });
+	return s.items.find((i) => i.id === id) ?? null;
+}
+
+/** What happened, in a sentence for Slack. */
+export function told(id: string, did: string, result: EditResult, origin: string): string {
+	switch (result.kind) {
+		case 'merged':
+		case 'unchanged':
+			return `${did} ${id}.`;
+		case 'queued':
+			return `${did} ${id}. It is held with your other edits until they are saved: ${origin}`;
+		case 'pending':
+			return `${did} ${id}, and it waits for a review: ${result.reason}`;
+		case 'conflict':
+			return `${id} changed on GitHub just now. Look again in Project Magic: ${origin}`;
+		case 'blocked':
+		case 'refused':
+			return result.detail;
+	}
+}
+
+function failure(e: unknown, origin: string): string {
+	if (e instanceof ReauthRequired)
+		return `Your GitHub sign-in has expired. Sign in to Project Magic again, then try once more: ${origin}/signin`;
+	if (e instanceof WriteError || e instanceof SpliceError) return e.message;
+	throw e;
+}
+
+/** Accept: the item goes to done, recorded as an acceptance, as the Board's Accept does. */
+export async function acceptFromSlack(userId: string, value: string, origin: string) {
+	const b = readButton(value);
+	if (!b) return 'That button is broken. Open the item in Project Magic instead.';
+	const may = await mayAct(userId, b.project, 'accept');
+	if (!may.ok) return may.text;
+	const it = await itemNow(may.user, may.project, b.item);
+	if (!it) return `${b.item} is no longer in ${may.project.name}’s backlog.`;
+	if (it.status !== 'built' && it.status !== 'in review')
+		return `${it.id} is ${it.status} now, so there is nothing to accept.`;
+	const op: Op = { op: 'edit', id: it.id, change: statusChange(it, 'done'), accepted: true };
+	try {
+		const result = await edits.edit(may.user, may.project, op, null, it.file, it.source);
+		return told(it.id, 'Accepted', result, origin);
+	} catch (e) {
+		return failure(e, origin);
+	}
+}
+
+/** Send back: the person's comment, which sends a built item back to todo, as on the item page. */
+export async function sendBackFromSlack(
+	userId: string,
+	value: string,
+	text: string,
+	origin: string
+) {
+	const b = readButton(value);
+	if (!b) return 'That button is broken. Open the item in Project Magic instead.';
+	const why = text.replace(/\r\n/g, '\n').trim();
+	if (!why) return 'Say what is wrong, then send it back.';
+	if (why.length > 4000) return 'Keep it under 4000 characters.';
+	const may = await mayAct(userId, b.project, 'edit');
+	if (!may.ok) return may.text;
+	const it = await itemNow(may.user, may.project, b.item);
+	if (!it) return `${b.item} is no longer in ${may.project.name}’s backlog.`;
+	const user = may.user;
+	const op: Op = {
+		op: 'comment',
+		id: it.id,
+		by: user.byEmail ? writtenName(user.name) : user.label,
+		...(user.byEmail ? { named: true } : {}),
+		date: new Date().toISOString().slice(0, 10),
+		text: why
+	};
+	try {
+		const result = await edits.edit(user, may.project, op, null, it.file, it.source);
+		if (result.kind !== 'conflict' && result.kind !== 'blocked' && result.kind !== 'refused')
+			await edits
+				.commentOnPrs(
+					user,
+					may.project,
+					it.prs,
+					{ id: it.id, url: `${origin}/p/${may.project.param}/i/${encodeURIComponent(it.id)}` },
+					quoteAgentMentions(why)
+				)
+				.catch((e) => failed('slack', { projectId: may.project.id, trigger: 'send back' }, e));
+		return told(it.id, 'Sent back', result, origin);
+	} catch (e) {
+		return failure(e, origin);
+	}
+}
+
+/** Opens the Send back form, which must happen within Slack's three seconds. */
+export async function openSendBack(
+	team: string,
+	triggerId: string,
+	value: string,
+	responseUrl: string
+): Promise<void> {
+	const token = await botToken(team);
+	const b = readButton(value);
+	if (!token || !b) return;
+	await slackApi(
+		'views.open',
+		{
+			trigger_id: triggerId,
+			view: sendBackView(b.item, JSON.stringify({ value, responseUrl }))
+		},
+		token
+	);
+}
+
+/** Tells the person how it went, under the message they pressed it in. */
+export async function reply(responseUrl: string, text: string): Promise<void> {
+	if (!/^https:\/\/hooks\.slack\.com\//.test(responseUrl)) return;
+	await fetch(responseUrl, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ response_type: 'ephemeral', replace_original: false, text }),
+		signal: AbortSignal.timeout(10_000)
+	});
+}
+
+/** The origin for links: the one the team's admin used when connecting the workspace. */
+export async function originFor(team: string): Promise<string> {
+	const [r] = await db()<{ origin: string }[]>`
+		select origin from slack_install where slack_team_id = ${team} order by installed_at limit 1`;
+	return r?.origin ?? 'https://projectmagic.work';
+}

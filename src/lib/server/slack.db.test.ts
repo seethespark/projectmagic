@@ -20,6 +20,7 @@ vi.mock('$app/env/private', () => ({
 	SESSION_SECRET: 's',
 	SLACK_CLIENT_ID: 'cid',
 	SLACK_CLIENT_SECRET: 'csecret',
+	SLACK_SIGNING_SECRET: 'sig',
 	GITHUB_APP_ID: '1',
 	GITHUB_APP_PRIVATE_KEY: 'k',
 	GITHUB_WEBHOOK_SECRET: 's',

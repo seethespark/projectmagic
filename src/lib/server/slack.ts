@@ -7,6 +7,7 @@ import {
 	SESSION_SECRET,
 	SLACK_CLIENT_ID,
 	SLACK_CLIENT_SECRET,
+	SLACK_SIGNING_SECRET,
 	TOKEN_ENCRYPTION_KEY
 } from '$app/env/private';
 import { slackDigest, type SlackMessage } from '#lib/core/slack.ts';
@@ -385,7 +386,12 @@ export async function sendSlackDigests(
 				now,
 				tenants: new Set(installs.map((i) => String(i.tenant_id)))
 			});
-			const m = slackDigest(projects, notices, `${by.origin}/settings#slack`);
+			const m = slackDigest(
+				projects,
+				notices,
+				`${by.origin}/settings#slack`,
+				!!SLACK_SIGNING_SECRET
+			);
 			if (m) {
 				await sendTo(decrypt(by.bot_token_enc, TOKEN_ENCRYPTION_KEY), r.slack_user, m);
 				out.sent++;

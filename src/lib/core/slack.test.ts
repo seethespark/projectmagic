@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { slackDigest } from './slack.ts';
+import { buttonValue, readButton, slackDigest } from './slack.ts';
 import type { DigestProject } from './evidence.ts';
 
 const item = (id: string, title = 'T', waiting: string | null = 'Sam’s check') => ({
@@ -62,5 +62,44 @@ describe('the daily Slack message (PM43)', () => {
 			expect(s.length).toBeLessThan(3000);
 		}
 		expect(text(m)).toContain('and ');
+	});
+});
+
+describe('Accept and Send back (PM43)', () => {
+	const built = (id: string) => ({ ...item(id), kind: 'built' as const });
+	const actionsOf = (m: ReturnType<typeof slackDigest>) =>
+		m!.blocks.filter((b) => b.type === 'actions') as {
+			elements: { action_id: string; value: string }[];
+		}[];
+
+	it('offers them only on built items in projects they may accept in, and only when asked', () => {
+		const p = {
+			...project([built('WE1'), { ...item('WE2'), kind: 'blocked' as const }]),
+			accept: '7'
+		};
+		const other = { ...project([built('OT1')]), name: 'other' };
+		const m = slackDigest([p, other], [], S, true);
+		expect(actionsOf(m).map((a) => a.elements.map((e) => `${e.action_id} ${e.value}`))).toEqual([
+			['accept 7:WE1', 'send_back 7:WE1']
+		]);
+		expect(actionsOf(slackDigest([p], [], S, false))).toEqual([]);
+		expect(text(m)).toContain('WE2');
+	});
+
+	it('gives at most ten items buttons, and lists the rest', () => {
+		const p = {
+			...project(Array.from({ length: 14 }, (_, i) => built(`WE${i}`))),
+			accept: '7'
+		};
+		const m = slackDigest([p], [], S, true)!;
+		expect(actionsOf(m)).toHaveLength(10);
+		expect(text(m)).toContain('WE13');
+		expect(m.blocks.length).toBeLessThanOrEqual(50);
+	});
+
+	it('reads only a well-formed button', () => {
+		expect(readButton(buttonValue('7', 'WE1'))).toEqual({ project: '7', item: 'WE1' });
+		expect(readButton('7:WE1 x')).toBeNull();
+		expect(readButton('x:WE1')).toBeNull();
 	});
 });

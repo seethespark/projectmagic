@@ -25,6 +25,7 @@ exports[`every route has an access rule (spec §11.2) > lists what each route ch
   "/api/cron/sync": "machine",
   "/api/github/webhook": "machine",
   "/api/health": "public",
+  "/api/slack/interact": "machine",
   "/ask": "signed-in",
   "/auth/github": "public",
   "/auth/github/callback": "public",

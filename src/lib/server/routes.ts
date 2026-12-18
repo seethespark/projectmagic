@@ -87,6 +87,8 @@ export const ROUTES: Record<string, RouteAccess> = {
 	'/auth/signout': { kind: 'public' },
 	'/api/github/webhook': { kind: 'machine' },
 	'/api/cron/sync': { kind: 'machine' },
+	// Slack's button presses (PM43): signed with the app's signing secret.
+	'/api/slack/interact': { kind: 'machine' },
 	// Browser errors (PM48): from anyone, rate limited by the route itself.
 	'/api/client-error': { kind: 'public' },
 	// For an outside uptime check (PM56): no secrets and no tenant data.

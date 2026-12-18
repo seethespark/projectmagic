@@ -41,6 +41,10 @@ export const variables = defineEnvVars({
 		description: 'The Slack app (PM43), from its Basic Information page; unset, the app is off'
 	},
 	SLACK_CLIENT_SECRET: { schema: optional, description: 'The Slack app’s client secret' },
+	SLACK_SIGNING_SECRET: {
+		schema: optional,
+		description: 'Checks that a button press came from Slack (PM43); unset, the buttons are off'
+	},
 	INFERENCE_PROVIDER: {
 		schema: (value) => {
 			const v = optional(value);

@@ -1,7 +1,7 @@
 // What waits on one person, for their daily email (PM44) and Slack message (PM43): the Overview's
 // items in every project they can open, made when it is sent, so someone who lost access yesterday
 // hears nothing today. Above them comes what needs that person themselves (PM83).
-import { visibleProjects } from '#lib/core/access.ts';
+import { can, visibleProjects } from '#lib/core/access.ts';
 import type { Notice } from '#lib/core/email.ts';
 import type { DigestProject } from '#lib/core/evidence.ts';
 import type { TenantProblem } from '#lib/core/ops.ts';
@@ -81,7 +81,11 @@ export async function whatWaitsOn(
 					return null;
 				})
 			);
-			if (d) projects.push(d);
+			// A copy, as `d` is shared by everyone who can open the project.
+			if (d)
+				projects.push(
+					can(found.user, 'accept', { ...ctx, project: p }) ? { ...d, accept: p.id } : d
+				);
 		}
 	}
 	if (mineHeld.length) notices.unshift(heldNotice(mineHeld, origin));

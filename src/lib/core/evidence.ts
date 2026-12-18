@@ -108,6 +108,8 @@ export interface DigestProject {
 	name: string;
 	url: string;
 	items: DigestItem[];
+	/** The project's id when this person may accept items there: the Slack app's buttons (PM43). */
+	accept?: string;
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
