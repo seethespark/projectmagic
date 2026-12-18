@@ -8,6 +8,7 @@ import { md } from '#lib/server/views.ts';
 import { error, redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { accessCtx } from '#lib/server/tenants.ts';
+import { errorBody } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const project = locals.project!;
@@ -21,11 +22,11 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const branches = s.branches.filter((b) => b.active && !b.isEdits && !b.isDeploy);
 	const ref = url.searchParams.get('ref') ?? s.main;
 	const branch = s.branches.find((b) => b.name === ref);
-	if (!branch) error(404, `No branch ${ref}`);
+	if (!branch) error(404, errorBody('branch.not_found', { branch: ref }));
 	const [head] = await db()<{ head_oid: string }[]>`
 		select head_oid from ref where project_id = ${project.id} and name = ${ref}`;
 	// The branch can go between the cached state and this read.
-	if (!head) error(404, `No branch ${ref}`);
+	if (!head) error(404, errorBody('branch.not_found', { branch: ref }));
 	const docs = await listDocs(project, config, head.head_oid);
 	const query = ref === s.main ? '' : `?ref=${encodeURIComponent(ref)}`;
 
@@ -43,7 +44,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		};
 	}
 	const doc = docs.find((d) => d.path === params.path);
-	if (!doc) error(404, `${params.path} is not one of this project’s documents on ${ref}`);
+	if (!doc) error(404, errorBody('doc.not_found', { path: params.path, branch: ref }));
 	const text = (await docText(project, doc.oid)) ?? '';
 	const toc: TocEntry[] = [];
 	const html = md(s, text, {

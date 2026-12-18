@@ -134,8 +134,10 @@ describe('digestMessage', () => {
 describe('slackWebhookProblem', () => {
 	it('accepts only Slack incoming webhooks', () => {
 		expect(slackWebhookProblem('https://hooks.slack.com/services/T0/B0/xyz')).toBeNull();
-		expect(slackWebhookProblem('http://hooks.slack.com/services/T0/B0/xyz')).toMatch(/Slack/);
-		expect(slackWebhookProblem('https://evil.example/services/x')).toMatch(/Slack/);
-		expect(slackWebhookProblem('not a url')).toMatch(/Slack/);
+		expect(slackWebhookProblem('http://hooks.slack.com/services/T0/B0/xyz')?.code).toBe(
+			'slack.webhook_form'
+		);
+		expect(slackWebhookProblem('https://evil.example/services/x')?.code).toBe('slack.webhook_form');
+		expect(slackWebhookProblem('not a url')?.code).toBe('slack.webhook_form');
 	});
 });

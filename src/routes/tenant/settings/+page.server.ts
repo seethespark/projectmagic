@@ -6,6 +6,7 @@ import { forgetAiCache } from '#lib/server/plans.ts';
 import { installUrl, removeInstall, slackApp, slackOn } from '#lib/server/slack.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { say } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ locals }) => ({
 	name: locals.tenant!.name,
@@ -38,7 +39,7 @@ export const actions: Actions = {
 		}
 		const webhook = String(form.get('webhook') ?? '').trim();
 		const problem = slackWebhookProblem(webhook);
-		if (problem) return fail(400, { slackReason: `The webhook ${problem}.` });
+		if (problem) return fail(400, { slackReason: say(problem) });
 		await setSlackWebhook(locals.tenant!.id, locals.user!.id, webhook, url.origin);
 		return { slackDone: 'Saved. The digest goes out each morning when something waits.' };
 	},

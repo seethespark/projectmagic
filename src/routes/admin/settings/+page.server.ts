@@ -6,6 +6,7 @@ import { errorText } from '#lib/core/ops.ts';
 import { slackWebhookProblem } from '#lib/core/evidence.ts';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { say } from '#lib/text.ts';
 
 export const load: PageServerLoad = async () => {
 	const v = await tiersView();
@@ -28,7 +29,7 @@ export const actions: Actions = {
 		}
 		const hook = String(form.get('webhook') ?? '').trim();
 		const problem = slackWebhookProblem(hook);
-		if (problem) return fail(400, { alertsReason: `The webhook ${problem}.` });
+		if (problem) return fail(400, { alertsReason: say(problem) });
 		await setAlertWebhook(hook, url.origin, locals.user!.id);
 		try {
 			await testAlert();

@@ -13,6 +13,7 @@ import { evidenceFor } from '#lib/core/evidence.ts';
 import { deletedItemView, doneItemView, itemView, repoUrl } from '#lib/server/project-views.ts';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import { errorBody, m } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const s = await projectState({ locals, params });
@@ -26,7 +27,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			// Just added, and the sync hasn't caught up: say so, and the page refreshes (PM17).
 			if (await edits.justAdded(locals.project!.id, params.id))
 				return { adding: true, deleted: null, done: null, item: null };
-			error(404, `No item ${params.id}`);
+			error(404, errorBody('item.not_found', { id: params.id }));
 		}
 		const accepted = await acceptances(locals.project!.id);
 		return {

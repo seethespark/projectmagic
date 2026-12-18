@@ -7,6 +7,8 @@ declare global {
 		interface Error {
 			/** The reference of a recorded error (PM48), for the person to quote. */
 			ref?: string;
+			/** The registered code of an error the app refused with (PM92). */
+			code?: string;
 		}
 		interface Locals {
 			user: import('#lib/server/users.ts').SessionUser | null;

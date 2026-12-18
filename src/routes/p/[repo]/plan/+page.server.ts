@@ -14,10 +14,11 @@ import { error, fail } from '@sveltejs/kit';
 import { WriteError } from '#lib/server/write.ts';
 import type { Actions, PageServerLoad } from './$types';
 import { accessCtx } from '#lib/server/tenants.ts';
+import { errorBody } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const s = await projectState({ locals, params });
-	if (!s.plan) error(404, 'This project has no plan');
+	if (!s.plan) error(404, errorBody('project.no_plan'));
 	return planView(s, s.plan);
 };
 
@@ -25,7 +26,8 @@ export const actions: Actions = {
 	// Set a task's status in PROGRESS.md (PM6): the status word, and the note after it if changed.
 	status: async ({ locals, params, request }) => {
 		const project = locals.project!;
-		if (!can(locals.user, 'edit-files', accessCtx(locals, project))) error(403, 'Not allowed');
+		if (!can(locals.user, 'edit-files', accessCtx(locals, project)))
+			error(403, errorBody('access.project_role'));
 		const form = await request.formData();
 		const number = String(form.get('number') ?? '');
 		const status = String(form.get('status') ?? '');
@@ -33,7 +35,7 @@ export const actions: Actions = {
 		if (!(PLAN_STATUSES as readonly string[]).includes(status))
 			return fail(400, { message: `${status} is not a plan status.`, reauth: false });
 		const s = await loadProjectState(project.id);
-		if (!s.progressPath) error(404, 'This project has no plan');
+		if (!s.progressPath) error(404, errorBody('project.no_plan'));
 		// An untouched note keeps its markdown exactly; a changed one replaces it.
 		const asked = String(form.get('note') ?? '')
 			.replace(/\s+/g, ' ')

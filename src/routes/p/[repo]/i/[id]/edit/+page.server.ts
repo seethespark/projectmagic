@@ -13,6 +13,7 @@ import { epicChoices } from '#lib/server/cross.ts';
 import { loadProjectState, neighbours } from '#lib/server/project-state.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { errorBody, say } from '#lib/text.ts';
 
 /**
  * The item as this person edits it: with the pending batch edits when theirs are batched too, and
@@ -23,7 +24,7 @@ async function context(locals: App.Locals, id: string) {
 	const pending = await edits.batching(locals.user!, locals.project!);
 	const s = await loadProjectState(locals.project!.id, { pending });
 	const it = s.items.find((i) => i.id === id);
-	if (!it) error(404, `No item ${id} on main`);
+	if (!it) error(404, errorBody('item.not_found', { id }));
 	return { s, it };
 }
 
@@ -189,7 +190,7 @@ export const actions: Actions = {
 		const raw = form.get('for');
 		const assignee = raw === null ? undefined : String(raw).trim();
 		const bad = assignee ? assigneeProblem(assignee) : null;
-		if (bad) return fail(400, { comment: text, message: `For ${bad}.`, reauth: false });
+		if (bad) return fail(400, { comment: text, message: say(bad), reauth: false });
 		const { it } = await context(locals, params.id);
 		const op: Op = {
 			op: 'comment',

@@ -14,10 +14,11 @@ import { attention } from '#lib/core/ops.ts';
 import { snapshot } from '#lib/server/ops-view.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { errorBody } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ params }) => {
 	const tenant = await tenantSummary(params.id);
-	if (!tenant) error(404, 'Not found');
+	if (!tenant) error(404, errorBody('page.not_found'));
 	const [report, overrides, view] = await Promise.all([
 		planReport(tenant.id),
 		tenantOverrides(tenant.id),
@@ -67,7 +68,7 @@ export const actions: Actions = {
 		const action = String(form.get('action')) as TenantAction;
 		if (!ACTIONS.includes(action)) return fail(400, { reason: 'Unknown action.' });
 		const tenant = await tenantSummary(params.id);
-		if (!tenant) error(404, 'Not found');
+		if (!tenant) error(404, errorBody('page.not_found'));
 		if (action === 'delete' && String(form.get('slug') ?? '').trim() !== tenant.slug)
 			return fail(400, { reason: 'Type the tenant’s address to confirm deleting it.' });
 		const r = await moveTenant(

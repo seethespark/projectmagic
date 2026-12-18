@@ -3,7 +3,7 @@
 // from the page.
 import * as messages from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
-import { messageId, type Problem } from '#lib/core/problem.ts';
+import { messageId, problem, type Code, type Params, type Problem } from '#lib/core/problem.ts';
 
 export { messages as m };
 
@@ -16,6 +16,20 @@ export function say(p: Problem): string {
 	const message = lookup[messageId(p.code)];
 	return message ? message(p.params ?? {}) : messages.error_unknown();
 }
+
+/** A code's words, for the edge: a form's answer, a Slack reply. */
+export const sayCode = (code: Code, params?: Params): string => say(problem(code, params));
+
+/** A refused `Result`, with its code and the reader's words for it. */
+export function refuse(code: Code, params?: Params) {
+	return { ok: false as const, reason: sayCode(code, params), code };
+}
+
+/** The body for SvelteKit's `error()`: the words, and the code beside them. */
+export const errorBody = (code: Code, params?: Params): { message: string; code: Code } => ({
+	message: sayCode(code, params),
+	code
+});
 
 /** The reader's locale, or the default outside a request (a cron run, a test). */
 export function locale(): string {
