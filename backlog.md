@@ -89,7 +89,7 @@ table, row, actor and time, metadata only, never a tenant's content. `audit_log`
 or kept, as PM88 decides.
 
 ### PM91 UUIDv7 keys named after their table, and full-word table names
-**Status:** todo · **Size:** XL · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** in progress · **Size:** XL · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus · **Branch:** `chore/pm91-schema-rebuild`
 
 The rebuild (`docs/data-design.md` §8): deletes `migrations/001` to `023` and writes a new baseline from `001`
 in the final shape, with PM88's names, UUIDv7 keys, timestamps, `set_updated_at()`, `deleted_at`, partial
