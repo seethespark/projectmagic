@@ -35,7 +35,7 @@ Standards §1, stage 1: the problem, the first user and what is out of scope, wr
 never edit it. `spec.md` §1 has material to start from.
 
 ### PM88 Data design for the standard's data rules
-**Status:** todo · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's approval of the design and its eight decisions · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** person.nickwhiteley · **Branch:** `docs/pm88-data-design` · **Change:** routine
 
 Standards §3 *Data* and `features.md` *Identifiers*, *Shadow logs*, *Erasure*. The data design is reviewed by
 a person before any migration is written, so this item writes `docs/data-design.md` and nothing else. PM89,
@@ -43,7 +43,7 @@ PM90 and PM91 build from it once Nick approves it.
 
 Where things stand: 47 tables. 11 have `created_at` and 1 has `deleted_at`. Code sets `updated_at` on 2.
 There are no shadow logs. Keys are integers, 17 of them named `id`. About 30 hard deletes are spread over
-20 server files. Some table names are abbreviated (`app_user`, `blob_parse`, `blob_text`, `doc_blob`,
+13 server files. Some table names are abbreviated (`app_user`, `blob_parse`, `blob_text`, `doc_blob`,
 `user_pref`, `ref`, `ref_file`).
 
 The design covers, for every table:
@@ -58,6 +58,12 @@ The design covers, for every table:
 
 It also plans the move of live data on Neon: one migration per step, each tried on a Neon branch copied from
 production first, and what signs everyone out, if anything.
+
+**Built:** `docs/data-design.md`. Every table is one of four kinds (entity, extension, record, cache), with its
+new name, key, PII and log. It also covers where today's ids leave the app, erasure, and the move of live data.
+Eight decisions for Nick are gathered at its end. The order becomes PM89, PM91, PM90, so the logs are made
+once, with the final names and keys.
+
 
 ### PM89 Timestamps and logical deletes
 **Status:** todo · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus

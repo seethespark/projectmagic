@@ -1,0 +1,243 @@
+# Data design: meeting the standard's data rules (PM88)
+
+**A proposal, for Nick's approval.** No migration is written until it is approved (`standards.md` §3,
+*Data*). PM89, PM91 and PM90 build it, in that order. Decisions that need Nick are marked **Decide** and
+gathered in §10.
+
+The rules it applies, from `standards.md` §3 and `features.md` (*Identifiers*, *Shadow logs and the data
+API*, *Erasure and retention*), with the contract in the standards repo's `patterns/data-api.md`:
+
+- Every table has `created_at` and `deleted_at`; every table that can change has `updated_at`, set by a
+  trigger, never by code.
+- Deletes are logical only. PII is obfuscated on delete: accounts become tombstones.
+- Every entity table has a shadow log, `<table>_log`, filled by a trigger.
+- Table and view names are full words.
+- Keys are UUIDv7 named after their table (`account_id`, not `id`).
+
+## 1. Where things stand
+
+48 tables, from 23 migrations. 11 have `created_at` and only `tenant` has `deleted_at`. Code sets
+`updated_at` on `github_budget` and `platform_setting`. There are no shadow logs. 17 tables have an integer
+key named `id`, and `installation.id` is GitHub's own number. 38 foreign keys cascade on delete. 30 hard
+deletes run in 13 server modules, among them deleting an account (`members.ts`), purging a deleted team
+(`platform.ts`) and removing a member or a Slack link.
+
+## 2. Four kinds of table
+
+The rules fit each table differently depending on what it holds, so every table is one of four kinds.
+
+| Kind | Holds | Key | Timestamps | Deletes | Shadow log |
+| --- | --- | --- | --- | --- | --- |
+| **Entity** | Things people make and change: teams, accounts, projects, memberships, settings, billing | `<table>_id uuid`, UUIDv7 | `created_at`, `updated_at`, `deleted_at` | Logical. Erasure scrubs PII | Yes |
+| **Extension** | One row per entity, holding more of it (`tenant_setting`, `account_email`) | The entity's key, named after it | As entity | With its entity | Yes |
+| **Record** | What happened: audit entries, errors, edit attempts, runs, deliveries, feedback | `<table>_id uuid` | `created_at`; `updated_at` where it closes (a run ends) | None, except retention, as `features.md` sets for operational records | No: an `<app>_extract` view, as `patterns/data-api.md` §2 says for append-only tables |
+| **Cache** | Copies of what is in GitHub, which can be discarded and rebuilt by a sync | Natural (git object id, branch name) | `created_at` | Replaced by the sync | No |
+
+Token tables (`sign_in_link`, `setup_state`) are records that are exempt from logs as one-time tokens
+(`patterns/data-api.md` §2). They are removed after they expire, as retention.
+
+**Decide (1):** caches move to their own schema, `cache`, outside the entity rules. They gain `created_at`,
+but not `deleted_at`, `updated_at` or keys of their own. The reason is `spec.md` §2: *the repository is the
+database*. A cache row is a copy of a git object or of a branch's state. Logically deleting a copy keeps
+stale data that no reader wants, and the sync rewrites these tables in bulk on every push. This is recorded
+in `PROGRESS.md` as the one departure.
+
+## 3. Every table
+
+The new name is given where it changes. Old names are on the left.
+
+### Entities
+
+| Table | New name and key | PII and secrets | Notes |
+| --- | --- | --- | --- |
+| `app_user` | `account`, `account_id` | `name`, `github_login`, `login_email`: direct. `github_id`: indirect. `refresh_token_enc`: secret, excluded from the log | Keeps `legacy_id` (§5.3). `disabled_at` stays. `user_pref`'s three columns fold in |
+| `tenant` | `tenant`, `tenant_id` | none | `deleted_at` already. `slug` unique among undeleted |
+| `project` | `project`, `project_id` | none | `github_repo_id` unique. `uninstalled_at` stays, beside `deleted_at`. Keeps `legacy_id` (§5.3) |
+| `installation` | `installation`, `installation_id` | `account_login`: indirect (a person's login for a personal account) | GitHub's number becomes `github_installation_id`, unique |
+| `tenant_member` | `tenant_membership`, `tenant_membership_id` | none | `(tenant_id, account_id)` unique among undeleted |
+| `membership` | `project_membership`, `project_membership_id` | none | `(account_id, project_id)` unique among undeleted |
+| `invitation` | `invitation`, `invitation_id` | `github_login`, `email`: direct. `token_hash`: excluded | |
+| `support_session` | `support_session`, `support_session_id` | none | |
+| `slack_link` | `slack_link`, `slack_link_id` | `slack_user_id`: indirect | Unlinking becomes a logical delete |
+| `tier` | `tier`, `tier_id` | none | |
+| `tier_quota` | `tier_quota`, `tier_quota_id` | none | `(tier_id, quota)` unique |
+| `flag` | `feature_flag`, `feature_flag_id` | none | `key` unique; overrides refer to the id |
+| `tenant_flag_override` | `tenant_flag_override`, `tenant_flag_override_id` | none | `on_` becomes `enabled` |
+| `tenant_quota_override` | `tenant_quota_override`, `tenant_quota_override_id` | none | |
+| `billing_price` | `billing_price`, `billing_price_id` | none | |
+| `subscription` | `subscription`, `subscription_id` | none | |
+| `checkout` | `checkout`, `checkout_id` | none | |
+| `error_group` | `error_group`, `error_group_id` | `message`: may hold data; scrubbed with the account it names | `fingerprint` unique. Resolving is audited by its log |
+| `pending_edit` | `pending_edit`, `pending_edit_id` | `op`: an item's text | **Decide (2):** a committed or discarded edit is logically deleted. `edit_attempt` records it either way |
+
+### Extensions
+
+| Table | New name, keyed by | PII and secrets | Notes |
+| --- | --- | --- | --- |
+| `tenant_setting` | `tenant_setting`, `tenant_id` | `slack_webhook_enc`: secret, excluded | |
+| `user_email` | `account_email`, `account_id` | `email`: direct | |
+| `user_pref` | folded into `account` | none | |
+| `billing_customer` | `billing_customer`, `tenant_id` | none | |
+| `slack_install` | `slack_installation`, `tenant_id` | `bot_token_enc`: secret, excluded, and cleared on delete | Removing it becomes a logical delete |
+| `platform_setting` | left to PM94 | Secrets, once PM94 moves them in | PM94 designs the settings table to `features.md`'s *Settings in data* |
+
+### Records
+
+| Table | New name and key | Kept | Notes |
+| --- | --- | --- | --- |
+| `audit_log` | `audit_entry`, `audit_entry_id` | Always. A team's purge scrubs its PII instead of deleting it | Renamed so it can't be mistaken for a shadow log |
+| `edit_log` | `edit_attempt`, `edit_attempt_id` | Always | Its `account_id` stays when the account is erased (a tombstone) |
+| `edit_commit` | `edit_commit`, `edit_commit_id` | Always | |
+| `app_error` | `error_occurrence`, `error_occurrence_id` | 90 days | `message` and `stack` are scrubbed with the account |
+| `job_run`, `cron_run` | unchanged, `job_run_id`, `cron_run_id` | 90 days | `updated_at` when they end |
+| `ops_alert` | `operations_alert`, `operations_alert_id` | 90 days after closing | `key` unique among open alerts |
+| `webhook_delivery` | unchanged, `webhook_delivery_id` | 14 days | GitHub's `delivery_id` unique |
+| `feedback` | unchanged, `feedback_id` | Always | `comment`: direct, scrubbed with the account |
+| `inference_usage` | unchanged, `inference_usage_id` | 400 days | `(scope, day)` unique |
+| `sign_in_link`, `setup_state` | unchanged, `sign_in_link_id`, `setup_state_id` | Until a day after expiry | One-time tokens: no extract view |
+
+### Caches, in the `cache` schema
+
+| Table | New name | Notes |
+| --- | --- | --- |
+| `ref` | `branch` | One row per active branch |
+| `ref_file` | `branch_file` | |
+| `blob_parse` | `blob_parse` | |
+| `doc_blob`, `blob_text` | `blob_text` | **Decide (3):** the two are both a git object id with its text, so they merge, keeping `fetched_at` for the 14-day clean-up of batch texts |
+| `done_item` | `done_item` | Rebuilt from history |
+| `event` | `delivery_event` | Rebuilt from history |
+| `history_cursor` | `history_cursor` | |
+| `item_inference` | `item_inference` | A model's reading, redone when the item changes |
+| `github_budget` | `github_rate_budget` | |
+| `stub_subscription` | `stub_subscription` | The development billing provider's store |
+
+## 4. Timestamps and logical deletes (PM89)
+
+- One trigger function, `set_updated_at()`, sets `updated_at = now()` before every update. `make generate`
+  checks that every entity, extension and closing record has it. Code stops writing `updated_at`.
+- `deleted_at` is null for a live row. Every read of an entity says `deleted_at is null`. Unique
+  constraints that a re-created row must pass become partial unique indexes with the same condition:
+  `tenant.slug`, a membership's pair, `slack_link`'s pair.
+- Foreign keys stop cascading deletes (`on delete restrict`), because nothing is deleted any more. A test
+  fails if any foreign key to an entity cascades.
+- Each of today's hard deletes becomes one of these:
+
+| Today | Becomes |
+| --- | --- |
+| Removing a member, a project member, a Slack link, an override, a tier quota | `deleted_at = now()` |
+| Removing a Slack installation | `deleted_at = now()` and the bot token cleared |
+| Deleting an account (`deleteAccount`) | `deleted_at = now()`, then erasure (§7) |
+| Purging a deleted team after 30 days (`purgeDeletedTenants`) | Its projects and memberships logically deleted, its caches removed, its audit entries scrubbed of PII. The `tenant` row stays, deleted |
+| Purging operational records, webhook deliveries, expired tokens, old batch texts | Unchanged: retention of records and caches |
+| The sync replacing branches, files, done items and events | Unchanged: caches |
+
+## 5. Keys and ids (PM91)
+
+### 5.1 In the database
+
+- Keys are `uuid` with the default `uuidv7()`. Postgres 18 has it built in. **Decide (4):** move the Neon
+  project to Postgres 18 first, if Neon offers it for the project. Otherwise use a `uuidv7()` SQL function,
+  dropped once on 18.
+- Existing rows get UUIDv7s made from their `created_at` time (or the earliest timestamp the row has), so
+  ids keep their order.
+- Every foreign key is named after the key it points to (`account_id`, `tenant_id`), except where the role
+  needs saying: `invited_by_account_id`, `resolved_by_account_id`, `created_by_account_id`.
+
+### 5.2 Outside the database
+
+The canonical form is the uuid. Wherever an id is shown or sent outside the database, it uses a registered
+prefix and Crockford base32 (`features.md`, *Identifiers*). Only the canonical form parses, and a wrong prefix
+is refused. The pure core gets `formatId(kind, uuid)` and `parseId(kind, text)`.
+
+| Kind | Prefix | Kind | Prefix |
+| --- | --- | --- | --- |
+| account | `acc` | invitation | `inv` |
+| tenant | `ten` | tier | `tie` |
+| project | `prj` | error group | `err` |
+| installation | `ins` | checkout | `chk` |
+
+### 5.3 Where today's integer ids leave the app
+
+| Where | What carries an id | After the switch |
+| --- | --- | --- |
+| Session cookie (`pm_session`, 30 days) | The account | **Decide (5):** everyone signs in again once, which is the simplest. The alternative is to read old cookies through `legacy_id` for 30 days |
+| Email confirm links (3 days) | The account | Read through `account.legacy_id` |
+| Email unsubscribe links (no expiry) | The account | Read through `account.legacy_id`, **for good**: an old email must still unsubscribe |
+| Slack buttons in sent digests | The project | Read through `project.legacy_id` for 14 days, then "This message is out of date: use today's" |
+| Slack sign-in state (minutes) | Account and team | Not kept: a trip in progress at the switch starts again |
+| Admin URLs `/admin/tenants/[id]`, `/admin/ops/project/[id]`, and hidden form fields | Team, project, people | Prefixed ids. Old admin bookmarks stop working |
+| Project and item URLs | None: they use the repo name and the backlog id | Unchanged |
+| GitHub | GitHub's own ids | Unchanged |
+
+`legacy_id` is a unique `bigint` on `account` and `project` only. It is never shown, and is excluded from
+the logs.
+
+## 6. Shadow logs (PM90)
+
+As `patterns/data-api.md` §1 to §3 and §8, with the logs in a `projectmagic_log` schema:
+
+- `shadow('<table>')`, a migration helper, makes `<table>_log` and its statement-level triggers for every
+  entity and extension. The trigger raises if a column is neither logged nor in `log_exclusion`.
+  Exclusions are the secrets and `legacy_id` marked above.
+- **The actor:** one helper opens every transaction that changes an entity and calls
+  `set_config('app.modified_by', <account_id>, true)`. Work with no person behind it (the sync, the cron,
+  a GitHub webhook) leaves it null.
+- **Roles on Neon:** owner, runtime, extract and erase, with the role-separation test. The app connects as
+  runtime and refuses to start in production as anything stronger.
+- Records get `projectmagic_extract` views with explicit columns.
+- The platform admin gains an Audit page over the logs, by table, row, actor and time: metadata, never a
+  team's content.
+- **Decide (6):** whether to build the `/data/v1` extraction API now or when a reader exists. Nothing reads
+  it yet, so the proposal is to build the logs, roles, views and cursor table now and the HTTP API later, as
+  its own item.
+
+## 7. Erasure
+
+- An account becomes a tombstone. The row stays, so edit attempts, audit entries and memberships still
+  join. `name` becomes "Deleted person". `github_login`, `github_id`, `login_email`, the refresh token, its
+  `account_email` row, its Slack links and `legacy_id` are cleared. Its feedback comments and error messages
+  that name it are scrubbed. The check that an account has a login or an email allows a tombstone.
+- The scrub covers base and log rows, writes an `op = 'X'` log row for each scrubbed row, and records
+  an `erasure_ledger` row: who asked, when, and what.
+- **Decide (7):** the standard runs scrubs only from a break-glass command, under the erase role. Project
+  Magic lets people delete their own account. The proposal: deleting an account sets `deleted_at` and signs
+  them out at once, and queues an erasure. A daily job running as the erase role carries it out, and an
+  operator can also run it by hand (`make erase`). The alternative is for an operator to carry out each
+  erasure.
+
+## 8. Moving the live data
+
+- Three steps, each a separate pull request with its own migrations: PM89, then PM91, then PM90. PM91 comes
+  before PM90 so the logs are made once, with the final names and keys, never renamed (`patterns/data-api.md`
+  §7).
+- Each step is rehearsed first on a Neon branch copied from production: the migration's time, a walk
+  through the app, and the tests run against it. The timings go in the PR.
+- PM91 changes every key at once, so it can't be done gradually without a long period of dual writes.
+  **Decide (8):** a short maintenance window. The app shows a notice and refuses changes, the migration
+  runs (seconds at today's size), the new build is deployed, and the notice comes down. The alternative
+  is a dual-key expand and contract over several releases, which is safer for a large database but slower
+  and riskier in code at this size.
+- Migrations stay forward-only and plain SQL. Neon's point-in-time restore is the way back.
+
+## 9. What this changes for the items
+
+- **PM89:** §4. **PM91:** §3's names, §5 and the cache schema. **PM90:** §6, §7 and the Audit page.
+- PM91 also updates `spec.md` §8 (the data model) and the routes' params.
+- The epic's order changes from PM89, PM90, PM91 to **PM89, PM91, PM90** (§8).
+
+## 10. Decisions for Nick
+
+1. Caches in their own `cache` schema, outside the entity rules, recorded as a departure (§2).
+2. A committed or discarded pending edit is logically deleted (§3).
+3. `doc_blob` and `blob_text` merge into one cache (§3).
+4. Postgres 18 on Neon before PM91, if available; otherwise a `uuidv7()` function (§5.1).
+5. Everyone signs in again once at the key switch, rather than reading old session cookies for 30 days
+   (§5.3).
+6. Build the shadow logs, roles and extract views now, and the `/data/v1` HTTP API when something reads it
+   (§6).
+7. Deleting your own account queues an erasure that a daily job under the erase role carries out (§7).
+8. A short maintenance window for PM91, rather than dual keys over several releases (§8).
+
+Not decided here: the standard's proposed person model (`patterns/person.md`) puts names and addresses on
+`person` and `contact_point`. It is still a proposal, so this design keeps them on `account` and
+`account_email`, classified, and moving them can be done once the model is decided.
