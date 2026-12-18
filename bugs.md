@@ -198,7 +198,7 @@ The standard says logs never contain secrets or data values. Keep Postgres error
 table, and cut values out of others, with tests for the shapes seen in `app_error`.
 
 ### BUG21 An organisation's admin cannot connect it unless they installed the App
-**Status:** in progress · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-18 · **For:** agent.claude.opus · **Branch:** `fix/bug21-org-admin-check`
+**Status:** built · **Waiting:** Nick's check, after adding *Organization members: read* to the GitHub App · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-18 · **For:** person · **Branch:** `fix/bug21-org-admin-check` · **Change:** customer
 
 Seen on 2026-12-18 on projectmagic.work, after moving to a new database: Nick, an admin of seethespark, was
 told "You are not an admin of seethespark on GitHub, so you cannot connect it". The installation was recorded
