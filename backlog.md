@@ -41,7 +41,7 @@ Standards §1, stage 1: the problem, the first user and what is out of scope, wr
 never edit it. `spec.md` §1 has material to start from.
 
 ### PM88 Data design for the standard's data rules
-**Status:** built · **Waiting:** Nick's approval of the design and its eight decisions · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** person.nickwhiteley · **Branch:** `docs/pm88-data-design` · **Change:** routine
+**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** person.nickwhiteley · **Branch:** `docs/pm88-data-design` · **Change:** routine
 
 Standards §3 *Data* and `features.md` *Identifiers*, *Shadow logs*, *Erasure*. The data design is reviewed by
 a person before any migration is written, so this item writes `docs/data-design.md` and nothing else. PM89,
@@ -67,15 +67,16 @@ production first, and what signs everyone out, if anything.
 
 **Built:** `docs/data-design.md`. Every table is one of four kinds (entity, extension, record, cache), with its
 new name, key, PII and log. It also covers where today's ids leave the app, erasure, and the move of live data.
-Eight decisions for Nick are gathered at its end. The order becomes PM89, PM91, PM90, so the logs are made
-once, with the final names and keys.
+Nick approved it and its eight decisions on 2026-12-18, and decided to rebuild production empty: the old
+migrations are deleted and numbering starts at 1 again. The order becomes PM91, PM89, PM90.
 
 
 ### PM89 Timestamps and logical deletes
 **Status:** todo · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
 
-Builds PM88's first step: `created_at` and `deleted_at` on every table, `updated_at` by a trigger, and code that
-sets it removed. Every hard delete becomes a logical one, every read leaves deleted rows out, and deleting a
+Builds PM88's code for logical deletes, after PM91's new baseline has added `created_at`, `deleted_at` and
+`updated_at` by a trigger to every table (`docs/data-design.md` §4, §8). Code that sets `updated_at` is
+removed. Every hard delete becomes a logical one, every read leaves deleted rows out, and deleting a
 person scrubs their PII into a tombstone. Tests show a deleted row stays out of every list and lookup that
 used to miss it.
 
@@ -90,10 +91,12 @@ or kept, as PM88 decides.
 ### PM91 UUIDv7 keys named after their table, and full-word table names
 **Status:** todo · **Size:** XL · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
 
-Builds PM88's renames and new keys, following its plan for live data. Ids shown outside the app use the
-registered prefixes, and only the canonical form parses. Ids in URLs, cookies, Slack, GitHub state and commit
-trailers keep working, or are moved on purpose. This is the riskiest item in the epic. It ships in steps with
-a Neon branch rehearsal each time, never as one migration.
+The rebuild (`docs/data-design.md` §8): deletes `migrations/001` to `023` and writes a new baseline from `001`
+in the final shape, with PM88's names, UUIDv7 keys, timestamps, `set_updated_at()`, `deleted_at`, partial
+unique indexes, non-cascading foreign keys and the cache schema, plus the code that follows. Ids shown
+outside the app use the registered prefixes, and only the canonical form parses. Production is rebuilt
+empty, so old ids in cookies, emails and Slack fail as expired ones do (§5.3). Migrations are forward-only
+again from the baseline on. Comes first of the data items.
 
 ### PM92 Error codes and the message catalogue
 **Status:** todo · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus

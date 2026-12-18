@@ -108,6 +108,11 @@ Sizes are rough: S is about half a day of agent work, M is a day or two.
   (`standards.md` §2): it stays a SvelteKit-only app, with no Go API behind it, because it has no other
   client and no engine to share between browser and server, so the BFF split would add a service and buy
   nothing. It runs SvelteKit 3, not 2. Postgres stays on 17 until Neon offers 18 for the project, then moves.
+- **2026-12-18** (PM88, Nick on PR #173) The data design is approved with its eight decisions, and
+  production is rebuilt empty instead of migrated. PM91 deletes `migrations/001` to `023` and writes a new
+  baseline starting at `001`, which breaks the standard's forward-only rule once (`standards.md` §3,
+  *Data*). Production holds nothing that can't be made again before Project Magic is offered more widely.
+  Migrations are forward-only again from the baseline on.
 - **2026-12-18** (PM86) `standards.md` is pinned at v0.1.0, the latest release. Refresh it with
   `make standards` when a later version is released.
 

@@ -1,8 +1,8 @@
 # Data design: meeting the standard's data rules (PM88)
 
-**A proposal, for Nick's approval.** No migration is written until it is approved (`standards.md` §3,
-*Data*). PM89, PM91 and PM90 build it, in that order. Decisions that need Nick are marked **Decide** and
-gathered in §10.
+**Approved by Nick on 2026-12-18**, with its eight decisions (§10), on PR #173. Production is rebuilt
+empty rather than migrated (§8), so the old migrations are deleted and numbering starts at 1 again. PM91,
+PM89 and PM90 build it, in that order.
 
 The rules it applies, from `standards.md` §3 and `features.md` (*Identifiers*, *Shadow logs and the data
 API*, *Erasure and retention*), with the contract in the standards repo's `patterns/data-api.md`:
@@ -50,9 +50,9 @@ The new name is given where it changes. Old names are on the left.
 
 | Table | New name and key | PII and secrets | Notes |
 | --- | --- | --- | --- |
-| `app_user` | `account`, `account_id` | `name`, `github_login`, `login_email`: direct. `github_id`: indirect. `refresh_token_enc`: secret, excluded from the log | Keeps `legacy_id` (§5.3). `disabled_at` stays. `user_pref`'s three columns fold in |
+| `app_user` | `account`, `account_id` | `name`, `github_login`, `login_email`: direct. `github_id`: indirect. `refresh_token_enc`: secret, excluded from the log | `disabled_at` stays. `user_pref`'s three columns fold in |
 | `tenant` | `tenant`, `tenant_id` | none | `deleted_at` already. `slug` unique among undeleted |
-| `project` | `project`, `project_id` | none | `github_repo_id` unique. `uninstalled_at` stays, beside `deleted_at`. Keeps `legacy_id` (§5.3) |
+| `project` | `project`, `project_id` | none | `github_repo_id` unique. `uninstalled_at` stays, beside `deleted_at` |
 | `installation` | `installation`, `installation_id` | `account_login`: indirect (a person's login for a personal account) | GitHub's number becomes `github_installation_id`, unique |
 | `tenant_member` | `tenant_membership`, `tenant_membership_id` | none | `(tenant_id, account_id)` unique among undeleted |
 | `membership` | `project_membership`, `project_membership_id` | none | `(account_id, project_id)` unique among undeleted |
@@ -144,8 +144,6 @@ The new name is given where it changes. Old names are on the left.
 - Keys are `uuid` with the default `uuidv7()`. Postgres 18 has it built in. **Decide (4):** move the Neon
   project to Postgres 18 first, if Neon offers it for the project. Otherwise use a `uuidv7()` SQL function,
   dropped once on 18.
-- Existing rows get UUIDv7s made from their `created_at` time (or the earliest timestamp the row has), so
-  ids keep their order.
 - Every foreign key is named after the key it points to (`account_id`, `tenant_id`), except where the role
   needs saying: `invited_by_account_id`, `resolved_by_account_id`, `created_by_account_id`.
 
@@ -164,19 +162,18 @@ is refused. The pure core gets `formatId(kind, uuid)` and `parseId(kind, text)`.
 
 ### 5.3 Where today's integer ids leave the app
 
-| Where | What carries an id | After the switch |
+The rebuild starts empty, so no old id resolves afterwards, and nothing translates one. Each place an old id
+is carried fails the way an expired one does:
+
+| Where | What carries an id | After the rebuild |
 | --- | --- | --- |
-| Session cookie (`pm_session`, 30 days) | The account | **Decide (5):** everyone signs in again once, which is the simplest. The alternative is to read old cookies through `legacy_id` for 30 days |
-| Email confirm links (3 days) | The account | Read through `account.legacy_id` |
-| Email unsubscribe links (no expiry) | The account | Read through `account.legacy_id`, **for good**: an old email must still unsubscribe |
-| Slack buttons in sent digests | The project | Read through `project.legacy_id` for 14 days, then "This message is out of date: use today's" |
-| Slack sign-in state (minutes) | Account and team | Not kept: a trip in progress at the switch starts again |
-| Admin URLs `/admin/tenants/[id]`, `/admin/ops/project/[id]`, and hidden form fields | Team, project, people | Prefixed ids. Old admin bookmarks stop working |
+| Session cookie (`pm_session`) | The account | No such session: sign in again (decision 5) |
+| Email confirm links | The account | "That link has expired" |
+| Email unsubscribe links | The account | "That link is no longer valid." The account is gone, so nothing more is sent to it |
+| Slack buttons in sent digests | The project | "This message is out of date: use today's" |
+| Slack sign-in state, admin URLs, hidden form fields | Team, project, people | Not found. Admin bookmarks stop working |
 | Project and item URLs | None: they use the repo name and the backlog id | Unchanged |
 | GitHub | GitHub's own ids | Unchanged |
-
-`legacy_id` is a unique `bigint` on `account` and `project` only. It is never shown, and is excluded from
-the logs.
 
 ## 6. Shadow logs (PM90)
 
@@ -184,7 +181,7 @@ As `patterns/data-api.md` §1 to §3 and §8, with the logs in a `projectmagic_l
 
 - `shadow('<table>')`, a migration helper, makes `<table>_log` and its statement-level triggers for every
   entity and extension. The trigger raises if a column is neither logged nor in `log_exclusion`.
-  Exclusions are the secrets and `legacy_id` marked above.
+  Exclusions are the secrets marked above.
 - **The actor:** one helper opens every transaction that changes an entity and calls
   `set_config('app.modified_by', <account_id>, true)`. Work with no person behind it (the sync, the cron,
   a GitHub webhook) leaves it null.
@@ -201,7 +198,7 @@ As `patterns/data-api.md` §1 to §3 and §8, with the logs in a `projectmagic_l
 
 - An account becomes a tombstone. The row stays, so edit attempts, audit entries and memberships still
   join. `name` becomes "Deleted person". `github_login`, `github_id`, `login_email`, the refresh token, its
-  `account_email` row, its Slack links and `legacy_id` are cleared. Its feedback comments and error messages
+  `account_email` row and its Slack links are cleared. Its feedback comments and error messages
   that name it are scrubbed. The check that an account has a login or an email allows a tombstone.
 - The scrub covers base and log rows, writes an `op = 'X'` log row for each scrubbed row, and records
   an `erasure_ledger` row: who asked, when, and what.
@@ -211,38 +208,45 @@ As `patterns/data-api.md` §1 to §3 and §8, with the logs in a `projectmagic_l
   operator can also run it by hand (`make erase`). The alternative is for an operator to carry out each
   erasure.
 
-## 8. Moving the live data
+## 8. Rebuilding the schema
 
-- Three steps, each a separate pull request with its own migrations: PM89, then PM91, then PM90. PM91 comes
-  before PM90 so the logs are made once, with the final names and keys, never renamed (`patterns/data-api.md`
-  §7).
-- Each step is rehearsed first on a Neon branch copied from production: the migration's time, a walk
-  through the app, and the tests run against it. The timings go in the PR.
-- PM91 changes every key at once, so it can't be done gradually without a long period of dual writes.
-  **Decide (8):** a short maintenance window. The app shows a notice and refuses changes, the migration
-  runs (seconds at today's size), the new build is deployed, and the notice comes down. The alternative
-  is a dual-key expand and contract over several releases, which is safer for a large database but slower
-  and riskier in code at this size.
-- Migrations stay forward-only and plain SQL. Neon's point-in-time restore is the way back.
+Nick decided on 2026-12-18 (PR #173) that production is rebuilt empty rather than migrated. It holds
+nothing that can't be made again: people sign up, make their teams and connect GitHub again, and the
+caches refill from git. This is recorded in `PROGRESS.md`.
+
+- **PM91 is the rebuild.** It deletes `migrations/001_initial.sql` to `023_slack_app.sql` and writes a new
+  baseline starting at `001`, in the final shape: the names of §3, the keys of §5, the cache schema, and
+  §4's timestamps, `set_updated_at()`, `deleted_at`, partial unique indexes and non-cascading foreign
+  keys. Writing PM89's columns into an old schema first only to rewrite it would be wasted.
+- **PM89** then changes the code: hard deletes become logical, reads leave deleted rows out, and deleting
+  an account makes a tombstone.
+- **PM90** adds the shadow logs, roles and views as the next migrations, `002` onwards.
+- **From the rebuild on, migrations are forward-only again**, as the standard says. The baseline is not
+  edited after it ships.
+- **The switch:** a new empty database (Postgres 18 if Neon offers it, decision 4), `make migrate`, then
+  deploy PM91's build pointing at it. Every developer's local database and Neon branch is rebuilt the same
+  way. There is no data move, no rehearsal against a copy of production and no maintenance window.
+- Before the switch, Nick tells the few people using it that their teams will need making again.
 
 ## 9. What this changes for the items
 
-- **PM89:** §4. **PM91:** §3's names, §5 and the cache schema. **PM90:** §6, §7 and the Audit page.
-- PM91 also updates `spec.md` §8 (the data model) and the routes' params.
-- The epic's order changes from PM89, PM90, PM91 to **PM89, PM91, PM90** (§8).
+- **PM91:** the rebuild: §3's names, §4's schema, §5 and the cache schema, and the code that follows
+  (`spec.md` §8 and the routes' params). **PM89:** §4's code. **PM90:** §6, §7 and the Audit page.
+- The epic's order changes from PM89, PM90, PM91 to **PM91, PM89, PM90**: the schema is made once, in its
+  final shape, and the logs are made with the final names and keys (`patterns/data-api.md` §7).
 
-## 10. Decisions for Nick
+## 10. Decisions, approved by Nick on 2026-12-18
 
 1. Caches in their own `cache` schema, outside the entity rules, recorded as a departure (§2).
 2. A committed or discarded pending edit is logically deleted (§3).
 3. `doc_blob` and `blob_text` merge into one cache (§3).
 4. Postgres 18 on Neon before PM91, if available; otherwise a `uuidv7()` function (§5.1).
-5. Everyone signs in again once at the key switch, rather than reading old session cookies for 30 days
-   (§5.3).
+5. Everyone signs in again once at the key switch (§5.3). With the empty rebuild there is no alternative.
 6. Build the shadow logs, roles and extract views now, and the `/data/v1` HTTP API when something reads it
    (§6).
 7. Deleting your own account queues an erasure that a daily job under the erase role carries out (§7).
-8. A short maintenance window for PM91, rather than dual keys over several releases (§8).
+8. A short maintenance window for PM91, rather than dual keys over several releases. Overtaken: production
+   is rebuilt empty, with the old migrations deleted and numbering starting at 1 again (§8).
 
 Not decided here: the standard's proposed person model (`patterns/person.md`) puts names and addresses on
 `person` and `contact_point`. It is still a proposal, so this design keeps them on `account` and
