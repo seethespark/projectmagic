@@ -23,6 +23,13 @@
 	.fields {
 		display: contents;
 	}
+	/* One style for every filter's select, on the List and the Board (BUG8). */
+	.fields :global(select) {
+		border: 1px solid var(--line-strong);
+		background: var(--card);
+		border-radius: var(--radius);
+		padding: 0.2rem 0.4rem;
+	}
 	.toggle {
 		display: none;
 	}

@@ -6,7 +6,7 @@ Bugs found in this project, in the same format as `backlog.md`. Give each a `BUG
     **Status:** todo · **Type:** bug · **Found:** production · **Raised:** 2026-01-01 09:00
 
 ### BUG1 The unsaved edits bar runs the edit and its author together
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 Seen on 2026-10-19 while trying PM32: with batch edits on, the list of unsaved edits reads
 "comment on PT2by nickwhiteley", with no space before "by". It affects every pending edit's label.
@@ -14,7 +14,7 @@ The space at the start of `<span class="muted"> by {e.by}</span>` in `src/routes
 is dropped. Put the space outside the span, for example `{' '}<span class="muted">by {e.by}</span>`.
 
 ### BUG2 The Epics tab runs status counts together
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 Seen on 2026-10-19 while trying PM36: under an epic's bar, the counts read "0 of 2 done · 1 built,1
 todo", with no space after the comma. The `{#if i},{/if}` in the counts' `{#each}` in
@@ -73,7 +73,7 @@ plain member: a project that exists but isn't yours gives the same page and head
 `src/error.html` is styled too, for when the database is down.
 
 ### BUG6 A stray scrollbar at the end of the project tabs
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 Seen in Chrome on Linux at 1280px: a small vertical scrollbar at the right-hand end of the tabs. `.tabs`
 in `src/routes/p/[repo]/+layout.svelte` sets `overflow-x: auto`, which lets it scroll vertically too, and
@@ -81,21 +81,21 @@ the links' `margin-bottom: -1px` is the likely cause of the overflow. Tabs must 
 on a phone. Check `.tabs` in `src/app.css` for the same fault.
 
 ### BUG7 Labels spill over the edge of Board cards
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 With a long **For** value, such as `agent.claude.opus`, the labels at the top of a card run past its
 right-hand edge. Let `.top` and `.tags` in `src/routes/p/[repo]/board/+page.svelte` wrap. Check a card
 with a star, a bug label, a long For, an epic and a size.
 
 ### BUG8 Some filters are styled and others are browser defaults
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 On the List, Status, Job and Type have the app's style, while Epic and For don't; on the Board none do.
 The style is in the List page's own `<style>`, which doesn't reach `EpicFilter.svelte` and
 `AssigneeFilter.svelte`. Put one style where all of them get it, such as `FilterBar.svelte`.
 
 ### BUG9 On a phone, short pages spread the header down the screen
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 Found by PM78 at 390px. On any page shorter than the screen, such as Welcome, waiting for approval, or a new
 project's List, the logo, the project picker and the page drift apart with large gaps. A new person meets
@@ -103,7 +103,7 @@ this on every page of their first visit. `.shell` in `src/routes/+layout.svelte`
 `min-height: 100vh`, so its lines stretch to fill it. Add `align-content: flex-start` at 760px and below.
 
 ### BUG10 Some pages are wider than a phone
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 Found by PM78. At 390px these scroll sideways: Docs (200px too wide, so text runs off the screen), Audit
 (137), Installations (102), Branches (98), Members (95) and the add form (4). Let long names wrap, and
@@ -130,13 +130,13 @@ too. Such a refresh now checks first that the server answers, and otherwise leav
 read successfully was tried again by every Overview that loaded; now it is at most every ten minutes.
 
 ### BUG12 Activity can't be reached on a phone
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 Found by PM78. At 760px and below the header links to Overview and Search, and neither it nor the user menu
 links to Activity. Add it to the user menu at that width.
 
 ### BUG13 An item in a backlog without sections can't be moved from its Edit page
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 Found by PM70. Where `backlog.md` has no `##` headings, as a new project's doesn't, the *Move* menu offers only
 "Top of Bugs", and choosing it is refused. Dragging in the list works. The Add page has the same case and

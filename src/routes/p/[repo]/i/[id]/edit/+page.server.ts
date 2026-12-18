@@ -48,7 +48,14 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			.filter((t) => !t.superseded)
 			.map((t) => ({ number: t.number, title: t.title.replace(/[*`]/g, '').slice(0, 80) })),
 		items: s.items.map((i) => ({ id: i.id, title: i.titleText, section: i.section })),
-		sections: s.sections.map((x) => ({ index: x.index, title: x.titleText }))
+		// A backlog with no `##` sections has none to pick: offer the backlog itself, as the Add
+		// page does (BUG13).
+		sections: s.sections.some((x) => !x.file)
+			? s.sections.map((x) => ({ index: x.index, title: x.titleText }))
+			: [
+					{ index: -1, title: 'Backlog' },
+					...s.sections.map((x) => ({ index: x.index, title: x.titleText }))
+				]
 	};
 };
 

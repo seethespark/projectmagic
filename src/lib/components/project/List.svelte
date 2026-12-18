@@ -312,12 +312,6 @@
 		gap: 0.4rem;
 		align-items: center;
 	}
-	select {
-		border: 1px solid var(--line-strong);
-		background: var(--card);
-		border-radius: var(--radius);
-		padding: 0.2rem 0.4rem;
-	}
 	.small {
 		font-size: 12.5px;
 	}

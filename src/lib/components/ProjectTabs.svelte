@@ -56,6 +56,7 @@
 		border-bottom: 1px solid var(--line);
 		margin: 1rem 0 1.5rem;
 		overflow-x: auto;
+		overflow-y: hidden; /* x:auto would let it scroll vertically too (BUG6) */
 	}
 	.tabs a {
 		padding: 0.5rem 0.8rem;

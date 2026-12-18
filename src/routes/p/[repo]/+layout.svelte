@@ -10,6 +10,9 @@
 	import { sendInPlace } from '#lib/in-place.ts';
 	import type { LayoutProps } from './$types';
 
+	// A string so Svelte keeps the space (whitespace at a block edge is trimmed).
+	const SP = ' ';
+
 	let { children, data }: LayoutProps = $props();
 	const p = $derived(data.project);
 	const base = $derived(p.base);
@@ -163,7 +166,7 @@
 			{#each b.pending as e (e.id)}
 				<li class:conflict={e.conflict}>
 					<span>
-						{e.label}{#if e.by}<span class="muted"> by {e.by}</span>{/if}
+						{e.label}{#if e.by}{SP}<span class="muted">by {e.by}</span>{/if}
 						{#if e.conflict}<strong> — not saved: {e.conflict}.</strong>{:else}<span class="muted">
 								· unsaved</span
 							>{/if}
