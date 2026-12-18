@@ -1,5 +1,17 @@
 # Epics
 
+### EP4 Meet the See The Spark standards
+
+Agreed with Nick on 2026-12-18: before Project Magic is offered beyond a handful of friends, it meets the
+standards in `seethespark/standards` (`standards.md` v0.1.1 and `features.md`) in full. The expensive retrofits
+are fixes, not recorded departures: UUIDv7 keys named after their table, logical deletes and shadow logs,
+settings in the database, and every word from a message catalogue. It comes after EP3's current tranche
+(PM43, PM69, PM70).
+
+The data items need care. PM88's design is approved by Nick before PM89, PM90 or PM91 writes a migration, and
+each step is rehearsed on a Neon branch copied from production. PM92 comes before PM93 and PM99. PM96 is
+built on what PM55 already records.
+
 ### EP3 Ready for launch
 
 Agreed with Nick on 2026-12-16: make Project Magic more polished before planning a launch and asking

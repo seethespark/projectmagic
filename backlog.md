@@ -6,6 +6,166 @@ Magic can read its own backlog.
 
 ## After v0.1
 
+### PM86 The standard's repo files, Makefile targets and gitleaks
+**Status:** todo · **Size:** S · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+
+Standards §2 and §3 *Security*. Project Magic has `README.md`, `spec.md`, `PROGRESS.md`, the backlog files,
+`.projectmagic.yml` and `PR-REVIEW.md`. It is missing:
+- `standards.md`, pinned with the standards repo's `scripts/standards.sh`;
+- `AGENTS.md`, from the standard's template, starting `@standards.md`, with this repo's rules: the worktree
+  and branch habits, never `projectmagic` as a branch name, and the pointer to `specs/conventions.md`;
+- `CLAUDE.md`, holding only `@AGENTS.md`;
+- `graph.md`: what Project Magic provides (the backlog format, the GitHub App, the MCP server, the Insights API
+  once PM96 is built) and what it depends on (GitHub, Slack, Postmark, the inference provider, Neon, Vercel),
+  and the See The Spark repos it manages.
+
+**Makefile:** add `test-e2e`, `generate`, `seed` (a demo team, projects and people for a local database, which
+PM100's journeys also use) and `standards`.
+
+**gitleaks** runs as a pre-commit hook (installed by `make install`) and as a CI job.
+
+**Decisions to record in `PROGRESS.md`,** for Nick to confirm on the PR: Project Magic stays SvelteKit-only,
+with no Go API behind it, because it has no other clients and no engine to share. It runs SvelteKit 3, not 2.
+Postgres moves from 17 to 18 when Neon offers it for the project.
+
+### PM87 Write intent.md
+**Status:** todo · **Size:** S · **Type:** chore · **Epic:** EP4 · **For:** person.nickwhiteley
+
+Standards §1, stage 1: the problem, the first user and what is out of scope, written by a person. Agents
+never edit it. `spec.md` §1 has material to start from.
+
+### PM88 Data design for the standard's data rules
+**Status:** todo · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+
+Standards §3 *Data* and `features.md` *Identifiers*, *Shadow logs*, *Erasure*. The data design is reviewed by
+a person before any migration is written, so this item writes `docs/data-design.md` and nothing else. PM89,
+PM90 and PM91 build from it once Nick approves it.
+
+Where things stand: 47 tables. 11 have `created_at` and 1 has `deleted_at`. Code sets `updated_at` on 2.
+There are no shadow logs. Keys are integers, 17 of them named `id`. About 30 hard deletes are spread over
+20 server files. Some table names are abbreviated (`app_user`, `blob_parse`, `blob_text`, `doc_blob`,
+`user_pref`, `ref`, `ref_file`).
+
+The design covers, for every table:
+- its full-word name, and its key: a UUIDv7 named after the table (`project_id`), with its foreign keys;
+- `created_at`, `deleted_at` and, where the row can change, `updated_at` by trigger;
+- its PII classes, what deleting scrubs, and how an account becomes a tombstone;
+- its `<table>_log` shadow table, and how the trigger learns the actor (a per-transaction setting, made by the
+  one place that opens transactions);
+- which tables are logs or caches rather than entities, and why they get no shadow log;
+- the API prefix of each id the outside world sees (`prj_…`, Crockford base32), and which of today's ids
+  appear in URLs, cookies, Slack button values, GitHub App state and commit trailers, so none breaks.
+
+It also plans the move of live data on Neon: one migration per step, each tried on a Neon branch copied from
+production first, and what signs everyone out, if anything.
+
+### PM89 Timestamps and logical deletes
+**Status:** todo · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+
+Builds PM88's first step: `created_at` and `deleted_at` on every table, `updated_at` by a trigger, and code that
+sets it removed. Every hard delete becomes a logical one, every read leaves deleted rows out, and deleting a
+person scrubs their PII into a tombstone. Tests show a deleted row stays out of every list and lookup that
+used to miss it.
+
+### PM90 Shadow logs and an Audit page
+**Status:** todo · **Size:** M–L · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+
+Builds PM88's shadow logs: a `<table>_log` for every entity table, filled by trigger with the actor, the
+operation and the row. Erasure scrubs log rows too. The platform admin gains `features.md`'s Audit page: by
+table, row, actor and time, metadata only, never a tenant's content. `audit_log` and `edit_log` are folded in
+or kept, as PM88 decides.
+
+### PM91 UUIDv7 keys named after their table, and full-word table names
+**Status:** todo · **Size:** XL · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+
+Builds PM88's renames and new keys, following its plan for live data. Ids shown outside the app use the
+registered prefixes, and only the canonical form parses. Ids in URLs, cookies, Slack, GitHub state and commit
+trailers keep working, or are moved on purpose. This is the riskiest item in the epic. It ships in steps with
+a Neon branch rehearsal each time, never as one migration.
+
+### PM92 Error codes and the message catalogue
+**Status:** todo · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+
+Standards §3 *Code* and `features.md` *Errors and language*. Every error that crosses a boundary (form actions,
+API routes, the MCP server, Slack replies) gets a registered, dotted, lowercase code with parameters, never
+reused. User-facing words come from an en-GB message catalogue, rendered in the reader's locale. Dates, times
+and numbers go through `Intl`. A CI check refuses a code without an en-GB message, and a string literal in a
+component. This item builds the catalogue, the codes and the check, and moves the server's errors and a
+first few components over. PM93 moves the rest.
+
+### PM93 Every component's words from the catalogue, and a pseudo-locale pass
+**Status:** todo · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent
+
+After PM92. About 90 components still hold their own words. Move every one into the catalogue, with the CI
+check turned on for all of `src/`. Then run one Playwright pass in the `en-XA` pseudo-locale to find
+anything still hard-coded. The catalogue and the check say how, so this needs no design work.
+
+### PM94 Settings in the database, not the environment
+**Status:** todo · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+
+Standards §3 *Code* and `features.md` *Settings in data*. Project Magic reads 24 environment variables. The
+standard allows the environment name, the database URL and the settings key. Everything else becomes a
+setting: the GitHub App and OAuth values, the webhook, session and token secrets, inference, billing, Slack,
+Postmark and the cron secret. Each is declared in code with a kind, a default and message ids, and is
+reconciled into the database at boot, insert-only. Each is encrypted with AES-256-GCM under the settings key,
+and a secret shows only whether it is set. The running configuration is a snapshot, refreshed every three
+minutes, which keeps the last good one on failure. `platform_setting` and `/admin/settings` are the start.
+Turning a feature on is refused until its credentials are complete.
+
+Moving the secrets needs Nick at the Vercel and admin end. The PR lists each value to enter and when to
+remove its variable.
+
+### PM95 A STRIDE section in every feature spec
+**Status:** todo · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+
+Standards §3 *Security*. Only Slack's sections (§11.2b, §11.2c) have one. Write one for every feature section
+of `spec.md` and `specs/tenants.md`, checked against the code as it is. File what it finds as bugs. Add the
+section to `specs/conventions.md`'s list of what a feature spec holds, so new features come with one.
+
+### PM96 The Insights API
+**Status:** todo · **Size:** L · **Type:** feature · **Epic:** EP4 · **For:** agent.claude.opus
+
+Standards §6. A read-only `/insights/v1/` with `feedback`, `errors`, `events`, `jobs` and `deploys`, built on
+what is already recorded (`feedback`, `error_group`, `event`, `job_run`, `cron_run`, the build in the admin
+area). Only counts and metadata cross it: pseudonymous user ids, free text redacted, groups under 5
+suppressed. Every call is audited. Access is a service-account token holding `insights.read` and nothing else,
+one per agent, made by a platform admin and expiring after 90 days. Vercel's deploys and platform errors are
+fed in so they cross the same boundary. A weekly triage agent that reads it and files bugs comes after, as its
+own item.
+
+### PM97 A success signal for every feature
+**Status:** todo · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+
+Standards §6 and §7. Each feature section of the spec names the event or count that shows it worked: an item
+accepted from Slack, a project connected, an edit merged, a digest opened. The feature sends it, and it shows
+in PM96's `events`. Add it to the conventions' list of what a feature spec holds.
+
+### PM98 Help pages
+**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP4 · **For:** agent.claude.opus
+
+`features.md` *Help pages*. `/help/*` in Markdown from the repo, for visitors signed in or not, written as
+tasks ("Connect a repository", "Accept an item from Slack", "Let someone without GitHub comment"). Each screen
+links to its section. The error page shows the error's reference and opens Feedback with it filled in.
+Setup guides give the exact values to copy for the GitHub App, Slack and email. From then on, help ships in
+the same PR as the feature it describes, and the conventions say so.
+
+### PM99 A communication log for every email
+**Status:** todo · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+
+`features.md` *Email*. Every message is recorded in `communication_log` before it is sent. Each kind is
+declared with its category, which sets retention: operational 400 days, internal 90. A kind carrying a
+credential, such as a sign-in link, is marked, and its body is never stored. The words come from PM92's
+catalogue in the recipient's locale. Slack messages go in the same log. The platform admin's Support page
+lists it. With no Postmark token, the sender logs links instead of sending, as now.
+
+### PM100 Playwright for the main journeys
+**Status:** todo · **Size:** M–L · **Type:** chore · **Epic:** EP4 · **For:** agent
+
+Standards §3 *Testing*. The Playwright suite has four files and stays on signed-out pages. Cover the main
+journeys against a production build and a database filled by `make seed` (PM86), with GitHub stood in for as
+the walks do now: sign in, make a team, connect a project, add and edit an item, accept it, comment as someone
+without GitHub, and the admin's tenant view. CI runs them on every pull request.
+
 ### PM85 Epic name scope
 **Status:** todo · **For:** agent.claude.opus
 
