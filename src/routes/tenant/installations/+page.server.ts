@@ -12,6 +12,7 @@ import { db as database } from '#lib/server/db.ts';
 import { planOf } from '#lib/server/plans.ts';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { m, sayCode } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const t = locals.tenant!;
@@ -78,28 +79,30 @@ export const actions: Actions = {
 		await database()`update project set pinned = ${f.get('pinned') === '1'}
 			where id = ${id} and tenant_id = ${locals.tenant!.id}`;
 		await applyProjectLimit(database(), locals.tenant!.id);
-		return { done: 'Saved.' };
+		return { done: m.saved() };
 	},
 	disconnect: async ({ locals, request }) => {
 		const t = locals.tenant!;
 		const form = await request.formData();
 		const id = Number(form.get('installation'));
-		if (!Number.isInteger(id)) return fail(400, { reason: 'Choose an installation.' });
+		if (!Number.isInteger(id)) return fail(400, { reason: sayCode('installation.choose') });
 		if (!(await disconnect(t.id, id)))
-			return fail(404, { reason: 'That installation is not connected here.' });
+			return fail(404, { reason: sayCode('installation.not_here') });
 		await audit(t.id, locals.user!.id, 'installation.disconnected', `installation:${id}`);
-		let note = '';
+		let uninstalled: boolean | null = null;
 		if (form.get('uninstall') === 'on') {
 			const r = await asApp()
 				.send('DELETE', `/app/installations/${id}`)
 				.catch(() => null);
-			note =
-				r && r.status < 300
-					? ' and uninstalled from GitHub'
-					: ', but GitHub would not uninstall it';
+			uninstalled = !!r && r.status < 300;
 		}
 		return {
-			done: `Disconnected${note}. Its projects are kept and come back if you reconnect it.`
+			done:
+				uninstalled === null
+					? m.installation_disconnected()
+					: uninstalled
+						? m.installation_disconnected_uninstalled()
+						: m.installation_disconnected_kept()
 		};
 	}
 };

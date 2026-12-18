@@ -10,6 +10,7 @@ import { db } from '#lib/server/db.ts';
 import { planReport } from '#lib/server/plans.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { m, sayCode } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const t = locals.tenant!;
@@ -71,7 +72,7 @@ export const actions: Actions = {
 		const f = await request.formData();
 		const interval = String(f.get('interval')) as Interval;
 		if (!['month', 'year'].includes(interval))
-			return fail(400, { reason: 'Choose monthly or yearly.' });
+			return fail(400, { reason: sayCode('billing.choose_interval') });
 		const r = await startCheckout(
 			locals.tenant!.id,
 			locals.user!.id,
@@ -84,7 +85,7 @@ export const actions: Actions = {
 	cancel: async ({ locals }) => {
 		const ok = await cancelSubscription(locals.tenant!.id, locals.user!.id);
 		return ok
-			? { done: 'Your subscription will end at the close of the period you have paid for.' }
-			: fail(400, { reason: 'There is no subscription to cancel.' });
+			? { done: m.billing_cancelled() }
+			: fail(400, { reason: sayCode('billing.nothing_to_cancel') });
 	}
 };

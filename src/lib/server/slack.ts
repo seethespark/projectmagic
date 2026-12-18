@@ -18,6 +18,7 @@ import { DigestReads, whatWaitsOn } from './personal-digest.ts';
 import { tenantsOf } from './tenants.ts';
 import { can } from '#lib/core/access.ts';
 import { membershipsOf, userById } from './users.ts';
+import { m, sayCode } from '#lib/text.ts';
 
 /** What the bot may do: write to people, in its own direct messages. */
 const BOT_SCOPES = ['chat:write', 'im:write'];
@@ -122,13 +123,12 @@ export async function finishInstall(
 	origin: string,
 	now = Date.now()
 ): Promise<Done & { tenantId?: string }> {
-	if (q.get('error'))
-		return { ok: false, reason: 'Slack wasn’t connected: it was cancelled in Slack.' };
+	if (q.get('error')) return { ok: false, reason: sayCode('slack.connect_cancelled') };
 	const tenantId = readState('install', q.get('state') ?? '', userId, now);
 	if (!tenantId)
 		return {
 			ok: false,
-			reason: 'That link has expired or isn’t yours. Start again from Settings.'
+			reason: sayCode('slack.link_expired')
 		};
 	const [user, tenants, memberships] = await Promise.all([
 		userById(userId),
@@ -137,7 +137,7 @@ export async function finishInstall(
 	]);
 	const tenant = tenants.find((t) => t.id === tenantId) ?? null;
 	if (!can(user, 'tenant.settings', { tenant, memberships }))
-		return { ok: false, reason: 'Only an admin of the team can add Slack to it.' };
+		return { ok: false, reason: sayCode('slack.needs_admin') };
 	const r = await slackApi<{
 		access_token: string;
 		bot_user_id?: string;
@@ -148,7 +148,7 @@ export async function finishInstall(
 		code: q.get('code') ?? '',
 		redirect_uri: back(origin, 'install')
 	});
-	if (!r.team?.id) return { ok: false, reason: 'Slack didn’t say which workspace it was.' };
+	if (!r.team?.id) return { ok: false, reason: sayCode('slack.no_workspace') };
 	const sealed = encrypt(r.access_token, TOKEN_ENCRYPTION_KEY);
 	const [before] = await db()<{ slack_team_id: string; bot_token_enc: string }[]>`
 		select slack_team_id, bot_token_enc from slack_install where tenant_id = ${tenantId}`;
@@ -181,7 +181,7 @@ export async function finishInstall(
 	return {
 		ok: true,
 		tenantId,
-		done: `Slack is connected to ${r.team.name}. Each member links their own account in Settings.`
+		done: m.slack_connected({ workspace: r.team.name })
 	};
 }
 
@@ -235,12 +235,11 @@ export async function finishLink(
 	origin: string,
 	now = Date.now()
 ): Promise<Done> {
-	if (q.get('error'))
-		return { ok: false, reason: 'Slack wasn’t linked: it was cancelled in Slack.' };
+	if (q.get('error')) return { ok: false, reason: sayCode('slack.link_cancelled') };
 	if (!readState('link', q.get('state') ?? '', userId, now))
 		return {
 			ok: false,
-			reason: 'That link has expired or isn’t yours. Start again from Settings.'
+			reason: sayCode('slack.link_expired')
 		};
 	const t = await slackApi<{ access_token: string }>('openid.connect.token', {
 		client_id: SLACK_CLIENT_ID!,
@@ -255,7 +254,7 @@ export async function finishLink(
 	}>('openid.connect.userInfo', {}, t.access_token);
 	const slackUser = me['https://slack.com/user_id'];
 	const team = me['https://slack.com/team_id'];
-	if (!slackUser || !team) return { ok: false, reason: 'Slack didn’t say who you are there.' };
+	if (!slackUser || !team) return { ok: false, reason: sayCode('slack.no_user') };
 	const [user, tenants] = await Promise.all([userById(userId), tenantsOf(userId)]);
 	const connected = new Set(
 		(
@@ -269,7 +268,9 @@ export async function finishLink(
 	if (!inOne)
 		return {
 			ok: false,
-			reason: `None of your teams has added Project Magic to ${me['https://slack.com/team_name'] ?? 'that Slack workspace'}. Ask a team admin to connect it in Settings.`
+			reason: me['https://slack.com/team_name']
+				? sayCode('slack.no_team_here', { workspace: me['https://slack.com/team_name'] })
+				: sayCode('slack.no_team')
 		};
 	await db().begin(async (tx) => {
 		// A Slack account is one person's: linking it here unlinks it from anyone else.
@@ -280,7 +281,7 @@ export async function finishLink(
 			on conflict (user_id, slack_team_id) do update set slack_user_id = excluded.slack_user_id,
 				digest = true, linked_at = now()`;
 	});
-	return { ok: true, done: 'Your Slack account is linked. The daily message starts tomorrow.' };
+	return { ok: true, done: m.slack_linked() };
 }
 
 /** A person's linked Slack accounts, by workspace, for their Settings; null when Slack is off. */
@@ -386,14 +387,14 @@ export async function sendSlackDigests(
 				now,
 				tenants: new Set(installs.map((i) => String(i.tenant_id)))
 			});
-			const m = slackDigest(
+			const message = slackDigest(
 				projects,
 				notices,
 				`${by.origin}/settings#slack`,
 				!!SLACK_SIGNING_SECRET
 			);
-			if (m) {
-				await sendTo(decrypt(by.bot_token_enc, TOKEN_ENCRYPTION_KEY), r.slack_user, m);
+			if (message) {
+				await sendTo(decrypt(by.bot_token_enc, TOKEN_ENCRYPTION_KEY), r.slack_user, message);
 				out.sent++;
 			}
 			bad = 0;

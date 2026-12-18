@@ -65,7 +65,10 @@ describe('applyBatch', () => {
 			{ id: 2, op: status('A9', 'done'), base: null }
 		]);
 		expect(r.applied).toEqual([]);
-		expect(r.conflicts.map((c) => c.detail)).toEqual(['A9 is no longer there.', 'There is no item A9.']);
+		expect(r.conflicts.map((c) => c.detail)).toEqual([
+			'A9 is no longer there.',
+			'There is no item A9.'
+		]);
 	});
 
 	it('adds an item', () => {

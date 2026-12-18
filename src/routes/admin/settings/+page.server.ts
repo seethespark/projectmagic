@@ -6,7 +6,7 @@ import { errorText } from '#lib/core/ops.ts';
 import { slackWebhookProblem } from '#lib/core/evidence.ts';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { say } from '#lib/text.ts';
+import { m, say } from '#lib/text.ts';
 
 export const load: PageServerLoad = async () => {
 	const v = await tiersView();
@@ -53,13 +53,13 @@ export const actions: Actions = {
 		if (!SIGNUP_MODES.includes(raw as never))
 			return fail(400, { reason: 'Choose a sign-up mode.' });
 		await setSignup(parseSignup(raw), locals.user!.id);
-		return { done: 'Saved.' };
+		return { done: m.saved() };
 	},
 	tier: async ({ locals, request }) => {
 		const r = await setDefaultTier(
 			locals.user!.id,
 			String((await request.formData()).get('tier') ?? '')
 		);
-		return r.ok ? { done: 'Saved.' } : fail(400, { reason: r.reason });
+		return r.ok ? { done: m.saved() } : fail(400, { reason: r.reason });
 	}
 };

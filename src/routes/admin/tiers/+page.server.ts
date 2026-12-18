@@ -10,6 +10,7 @@ import {
 } from '#lib/server/tiers.ts';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { m } from '#lib/text.ts';
 
 export const load: PageServerLoad = async () => ({
 	view: await tiersView(),
@@ -17,7 +18,7 @@ export const load: PageServerLoad = async () => ({
 });
 
 const done = (r: { ok: true } | { ok: false; reason: string }) =>
-	r.ok ? { done: 'Saved.' } : fail(400, { reason: r.reason });
+	r.ok ? { done: m.saved() } : fail(400, { reason: r.reason });
 
 export const actions: Actions = {
 	create: async ({ locals, request }) =>
@@ -45,7 +46,7 @@ export const actions: Actions = {
 			const r = await setTierQuota(locals.user!.id, tier, q, String(f.get(q) ?? ''));
 			if (!r.ok) return fail(400, { reason: `${QUOTA_LABEL[q]}: ${r.reason}` });
 		}
-		return { done: 'Saved.' };
+		return { done: m.saved() };
 	},
 	price: async ({ locals, request }) => {
 		const f = await request.formData();
@@ -63,7 +64,7 @@ export const actions: Actions = {
 				raw === '' ? '' : String(Math.round(parseFloat(raw) * 100))
 			);
 		}
-		return { done: 'Saved.' };
+		return { done: m.saved() };
 	},
 	flag: async ({ locals, request }) => {
 		const f = await request.formData();

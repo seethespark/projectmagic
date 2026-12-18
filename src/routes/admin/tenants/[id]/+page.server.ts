@@ -14,7 +14,7 @@ import { attention } from '#lib/core/ops.ts';
 import { snapshot } from '#lib/server/ops-view.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { errorBody } from '#lib/text.ts';
+import { errorBody, m } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ params }) => {
 	const tenant = await tenantSummary(params.id);
@@ -120,4 +120,4 @@ export const actions: Actions = {
 };
 
 const done = (r: { ok: true } | { ok: false; reason: string }) =>
-	r.ok ? { done: 'Saved.' } : fail(400, { reason: r.reason });
+	r.ok ? { done: m.saved() } : fail(400, { reason: r.reason });

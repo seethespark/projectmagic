@@ -3,6 +3,7 @@ import { allProjects } from '#lib/server/projects.ts';
 import { projectAccess, setAccessMode, setProjectRole } from '#lib/server/project-access.ts';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { m, sayCode } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const t = locals.tenant!;
@@ -32,21 +33,21 @@ export const actions: Actions = {
 		const access = String(f.get('access')) as AccessMode;
 		const def = String(f.get('default') ?? 'none');
 		if (!['github', 'managed'].includes(access) || !['none', 'viewer', 'editor'].includes(def))
-			return fail(400, { reason: 'Choose how roles are decided.' });
+			return fail(400, { reason: sayCode('access.choose_mode') });
 		await setAccessMode(
 			locals.tenant!.id,
 			locals.user!.id,
 			access,
 			def as 'none' | 'viewer' | 'editor'
 		);
-		return { done: 'Saved.' };
+		return { done: m.saved() };
 	},
 	role: async ({ locals, request }) => {
 		const f = await request.formData();
 		// `editor+accept` is offered only for someone with no GitHub account (PM70).
 		const [role, extra] = String(f.get('role')).split('+');
 		if (![...PROJECT_ROLES, 'none', 'inherit'].includes(role))
-			return fail(400, { reason: 'Choose a role.' });
+			return fail(400, { reason: sayCode('form.choose_role') });
 		const res = await setProjectRole(
 			locals.tenant!.id,
 			locals.user!.id,
@@ -55,6 +56,6 @@ export const actions: Actions = {
 			role as ProjectRole | 'none' | 'inherit',
 			extra === 'accept'
 		);
-		return res.ok ? { done: 'Saved.' } : fail(400, { reason: res.reason });
+		return res.ok ? { done: m.saved() } : fail(400, { reason: res.reason });
 	}
 };

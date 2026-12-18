@@ -7,6 +7,7 @@ import { batchPref } from '#lib/server/batch.ts';
 import { linkUrl, setSlackDigest, slackLinks, slackOn, unlinkSlack } from '#lib/server/slack.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { m, sayCode } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ locals }) => ({
 	login: locals.user!.label,
@@ -21,7 +22,7 @@ export const actions: Actions = {
 	leave: async ({ locals, request }) => {
 		const id = String((await request.formData()).get('tenant'));
 		const res = await removeMember(id, locals.user!.id, locals.user!.id);
-		return res.ok ? { done: 'You left the team.' } : fail(400, { problem: res.problem });
+		return res.ok ? { done: m.settings_left_team() } : fail(400, { problem: res.problem });
 	},
 	// Their own address, for the daily email (PM44).
 	email: async ({ locals, request, url }) => {
@@ -32,26 +33,26 @@ export const actions: Actions = {
 	emailDigest: async ({ locals, request }) => {
 		const on = (await request.formData()).get('on') === '1';
 		await setEmailDigest(locals.user!.id, on);
-		return { emailDone: `The daily email is ${on ? 'on' : 'off'}.` };
+		return { emailDone: on ? m.settings_email_on() : m.settings_email_off() };
 	},
 	emailRemove: async ({ locals }) => {
 		await removeEmail(locals.user!.id);
-		return { emailDone: 'Your address is removed.' };
+		return { emailDone: m.settings_email_removed() };
 	},
 	// Their Slack account (PM43), linked by signing in with Slack.
 	slackLink: async ({ locals, url }) => {
-		if (!slackOn()) return fail(400, { slackReason: 'Slack isn’t set up on this server.' });
+		if (!slackOn()) return fail(400, { slackReason: sayCode('slack.not_set_up') });
 		redirect(303, linkUrl(locals.user!.id, url.origin), { external: ['https://slack.com'] });
 	},
 	slackDigest: async ({ locals, request }) => {
 		const form = await request.formData();
 		const on = form.get('on') === '1';
 		await setSlackDigest(locals.user!.id, String(form.get('team')), on);
-		return { slackDone: `The daily Slack message is ${on ? 'on' : 'off'}.` };
+		return { slackDone: on ? m.settings_slack_on() : m.settings_slack_off() };
 	},
 	slackUnlink: async ({ locals, request }) => {
 		await unlinkSlack(locals.user!.id, String((await request.formData()).get('team')));
-		return { slackDone: 'Your Slack account is unlinked.' };
+		return { slackDone: m.settings_slack_unlinked() };
 	},
 	delete: async ({ locals, request, cookies }) => {
 		const typed = String((await request.formData()).get('login') ?? '').trim();

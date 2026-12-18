@@ -7,6 +7,7 @@ import type { Notice } from '#lib/core/email.ts';
 import { db } from './db.ts';
 import { snapshot } from './ops-view.ts';
 import type { ProjectRow } from './projects.ts';
+import { m } from '#lib/text.ts';
 
 /** A sync that fails once usually works next time, so it is worth an email only after this long. */
 const FAILING_MS = 6 * 3_600_000;
@@ -55,8 +56,8 @@ export function heldNotice(held: { project: ProjectRow; n: number }[], origin: s
 	const n = held.reduce((sum, h) => sum + h.n, 0);
 	const where = held.map((h) => h.project.name).join(', ');
 	return {
-		title: `Sign in again to save your ${n === 1 ? 'edit' : `${n} edits`} in ${where}`,
-		text: 'Your GitHub sign-in has expired, so what you changed is held and not yet in the repository.',
+		title: n === 1 ? m.notice_held_one({ where }) : m.notice_held({ n, where }),
+		text: m.notice_held_text(),
 		url: `${origin}/auth/github?next=${encodeURIComponent(`/p/${held[0].project.param}`)}`
 	};
 }
@@ -75,8 +76,8 @@ export async function newInvitations(
 			and (${since}::date is null or i.created_at >= ${since}::date)
 		order by i.created_at`;
 	return rows.map((r) => ({
-		title: `You are invited to join ${r.name}`,
-		text: 'Accept it on the Welcome page.',
+		title: m.notice_invited({ team: r.name }),
+		text: m.notice_invited_text(),
 		url: `${origin}/welcome`
 	}));
 }

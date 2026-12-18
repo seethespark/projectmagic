@@ -2,6 +2,7 @@
 // list), and how a tenant decides project roles: from GitHub, or only as its admins set them.
 import { BY_EMAIL_ROLES, roleOn, type AccessMode, type ProjectRole } from '#lib/core/access.ts';
 import { db } from './db.ts';
+import { m, sayCode } from '#lib/text.ts';
 
 export type RoleSource = 'admin' | 'manual' | 'github' | 'default' | 'none';
 
@@ -99,14 +100,14 @@ export async function setProjectRole(
 		select u.github_id is null as by_email from project p join tenant_member m on m.tenant_id = p.tenant_id
 		join app_user u on u.id = m.user_id
 		where p.id = ${projectId} and p.tenant_id = ${tenantId} and m.user_id = ${userId}`;
-	if (!ok) return { ok: false, reason: 'That person or project is not in this team.' };
+	if (!ok) return { ok: false, reason: sayCode('access.not_in_team') };
 	if (ok.by_email && !['none', 'inherit', ...BY_EMAIL_ROLES].includes(role))
 		return {
 			ok: false,
-			reason: 'Someone with no GitHub account can only be a viewer or an editor.'
+			reason: sayCode('access.email_member_role')
 		};
 	if (mayAccept && !ok.by_email)
-		return { ok: false, reason: 'Someone with a GitHub account can accept items as an editor.' };
+		return { ok: false, reason: sayCode('access.accept_needs_editor') };
 	const [column] = ok.by_email
 		? await db()`select 1 from information_schema.columns where table_schema = current_schema()
 			and table_name = 'membership' and column_name = 'may_accept'`

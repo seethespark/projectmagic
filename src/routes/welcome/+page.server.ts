@@ -3,7 +3,7 @@ import { emailProblem } from '#lib/core/email.ts';
 import { emailDeclined, emailPrompt, setEmail } from '#lib/server/email.ts';
 import { getSignup } from '#lib/server/platform.ts';
 import { acceptInvitation, invitationsFor } from '#lib/server/members.ts';
-import { say } from '#lib/text.ts';
+import { say, sayCode } from '#lib/text.ts';
 import { createTenant } from '#lib/server/tenants.ts';
 import type { SessionUser } from '#lib/server/users.ts';
 import { fail, redirect } from '@sveltejs/kit';
@@ -44,8 +44,8 @@ export const actions: Actions = {
 		if (!canCreate(signup, locals.user!))
 			return fail(403, {
 				reason: locals.user!.githubId
-					? 'New teams are not being created at the moment.'
-					: 'Creating a team needs a GitHub account.'
+					? sayCode('team.signup_closed')
+					: sayCode('team.create_needs_github')
 			});
 		const form = await request.formData();
 		const name = String(form.get('name') ?? '');

@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { randomToken } from './crypto.ts';
 import { db } from './db.ts';
+import { sayCode } from '#lib/text.ts';
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -107,9 +108,9 @@ export async function claimInstallation(
 	gh: GitHubAccess
 ): Promise<ClaimResult> {
 	if (!(await gh.visibleInstallationIds()).includes(installationId))
-		return { ok: false, reason: 'Your GitHub sign-in cannot see that installation.' };
+		return { ok: false, reason: sayCode('installation.not_visible') };
 	if (!(await ensureRecorded(installationId, gh)))
-		return { ok: false, reason: 'GitHub does not know that installation.' };
+		return { ok: false, reason: sayCode('installation.unknown') };
 
 	const [inst] = await db()<
 		{
@@ -122,18 +123,16 @@ export async function claimInstallation(
 		}[]
 	>`select account_type, account_login, account_id, sender_github_id, tenant_id, removed_at
 		from installation where id = ${installationId}`;
-	if (inst.removed_at)
-		return { ok: false, reason: 'That installation has been removed from GitHub.' };
+	if (inst.removed_at) return { ok: false, reason: sayCode('installation.removed') };
 	if (inst.tenant_id && String(inst.tenant_id) !== tenantId)
 		return {
 			ok: false,
-			reason:
-				'This GitHub account is already connected to another Project Magic team. Ask its admin.'
+			reason: sayCode('installation.other_team')
 		};
 	if (!(await controls({ githubId: user.githubId }, inst, gh)))
 		return {
 			ok: false,
-			reason: `You are not an admin of ${inst.account_login} on GitHub, so you cannot connect it. Ask an owner to do it.`
+			reason: sayCode('installation.not_admin', { account: inst.account_login })
 		};
 
 	// One statement, so two people claiming at once can't both win.
@@ -144,8 +143,7 @@ export async function claimInstallation(
 	if (!won)
 		return {
 			ok: false,
-			reason:
-				'This GitHub account is already connected to another Project Magic team. Ask its admin.'
+			reason: sayCode('installation.other_team')
 		};
 	return { ok: true, installationId: String(installationId), accountLogin: inst.account_login };
 }
