@@ -116,6 +116,7 @@
 		display: flex;
 		gap: 1rem;
 		margin-top: 1rem;
+		flex-wrap: wrap;
 	}
 	.where label {
 		display: flex;

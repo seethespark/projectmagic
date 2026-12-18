@@ -391,3 +391,24 @@ select {
 	background: var(--warn-bg);
 	color: var(--warn);
 }
+
+@media (max-width: 760px) {
+	/* BUG10: no page wider than the screen — long words wrap, and a wide table scrolls in its
+	   own box instead of stretching the page. */
+	td,
+	th,
+	a,
+	code,
+	.mono,
+	.prose {
+		overflow-wrap: anywhere;
+	}
+	td,
+	th {
+		white-space: normal;
+	}
+	table {
+		display: block;
+		overflow-x: auto;
+	}
+}

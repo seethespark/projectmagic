@@ -44,8 +44,9 @@
 			</div>
 			<p class="muted small">
 				{done(e.counts)} of {e.total} done ·
-				{#each STATUS_ORDER.filter((st) => e.counts[st] && st !== 'done') as st, i (st)}{#if i},
-					{/if}{e.counts[st]}
+				{#each STATUS_ORDER.filter((st) => e.counts[st] && st !== 'done') as st, i (st)}{i
+						? ', '
+						: ''}{e.counts[st]}
 					{st}{/each}
 				· <a href="/p/{repo}?epic={e.id}&done=1">List</a> ·
 				<a href="/p/{repo}/board?epic={e.id}">Board</a>

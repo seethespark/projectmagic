@@ -319,6 +319,7 @@
 		display: flex;
 		align-items: flex-start;
 		gap: 0.3rem;
+		flex-wrap: wrap;
 	}
 	.id {
 		font: 500 12px var(--mono);
@@ -374,5 +375,10 @@
 	.source {
 		font-size: 11.5px;
 		color: var(--text-3);
+	}
+	@media (max-width: 760px) {
+		.tools p {
+			flex-basis: 100%; /* the introduction goes below, not beside, the tab picker (BUG10) */
+		}
 	}
 </style>

@@ -119,6 +119,12 @@
 							<div class="panel" role="menu">
 								<a
 									role="menuitem"
+									class="phone-only"
+									href="/activity"
+									aria-current={path === '/activity' ? 'page' : undefined}>Activity</a
+								>
+								<a
+									role="menuitem"
 									href="/settings"
 									aria-current={path === '/settings' ? 'page' : undefined}>Settings</a
 								>
@@ -188,6 +194,9 @@
 {/if}
 
 <style>
+	.phone-only {
+		display: none;
+	}
 	.shell {
 		display: grid;
 		grid-template-columns: var(--sidebar) minmax(0, 1fr);
@@ -440,6 +449,7 @@
 			display: flex;
 			flex-wrap: wrap;
 			align-items: center;
+			align-content: flex-start; /* short pages shouldn't stretch the header down (BUG9) */
 			gap: 0.4rem 0.5rem;
 			padding: 0.6rem 1rem 0;
 		}
@@ -459,6 +469,9 @@
 		.group,
 		header form[role='search'] {
 			display: none;
+		}
+		.phone-only {
+			display: block;
 		}
 		/* The picker takes what Feedback and the user menu leave, so the name stays on one line. */
 		.project-select {
