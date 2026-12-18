@@ -62,7 +62,8 @@ export function needsAccept(before: string, after: string): string | null {
 		if ((old?.change ?? null) !== (now.meta?.change ?? null))
 			return `Setting the kind of change of ${now.id} is for someone who can accept items`;
 		const waited = old?.waiting ?? null;
-		if (old && !routineCheck(waited, []) && routineCheck(now.meta?.waiting ?? null, 'anyone'))
+		const waits = now.meta?.waiting ?? null;
+		if (old && waits !== waited && !routineCheck(waited, []) && routineCheck(waits, 'anyone'))
 			return `${now.id} waits on ${waited}; only someone who can accept items can drop that`;
 		if (status !== 'done' && status !== 'built') continue;
 		if (old?.status !== status)
