@@ -8,8 +8,9 @@ are fixes, not recorded departures: UUIDv7 keys named after their table, logical
 settings in the database, and every word from a message catalogue. It comes after EP3's current tranche
 (PM43, PM69, PM70).
 
-The data items need care. PM88's design is approved by Nick before PM89, PM90 or PM91 writes a migration, and
-each step is rehearsed on a Neon branch copied from production. PM92 comes before PM93 and PM99. PM96 is
+The data items need care. Nick approved PM88's design (`docs/data-design.md`) on 2026-12-18. Production is
+rebuilt empty rather than migrated: PM91 deletes the old migrations and writes a new baseline from `001`,
+then PM89 and PM90 follow, in that order. PM92 comes before PM93 and PM99. PM96 is
 built on what PM55 already records.
 
 ### EP3 Ready for launch
