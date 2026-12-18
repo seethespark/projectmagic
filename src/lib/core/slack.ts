@@ -147,3 +147,83 @@ export function slackDigest(
 		blocks.splice(48, blocks.length - 49, section(link(settings, 'and more')));
 	return { text: [needs, waiting].filter(Boolean).join(', and ') + ' in Project Magic', blocks };
 }
+
+/** A form that only says something, such as why there is nothing to raise. */
+export function noticeView(title: string, text: string) {
+	return {
+		type: 'modal',
+		title: { type: 'plain_text', text: title },
+		close: { type: 'plain_text', text: 'Close' },
+		blocks: [section(esc(text))]
+	};
+}
+
+const option = (value: string, text: string) => ({
+	text: { type: 'plain_text', text: text.slice(0, 75) },
+	value
+});
+
+/** Raise an item (PM69): project, type, title and detail. Detail may start as a message's text. */
+export function raiseView(
+	projects: { value: string; label: string }[],
+	detail: string,
+	meta: string
+) {
+	return {
+		type: 'modal',
+		callback_id: 'raise',
+		private_metadata: meta,
+		title: { type: 'plain_text', text: 'Raise an item' },
+		submit: { type: 'plain_text', text: 'Raise it' },
+		close: { type: 'plain_text', text: 'Cancel' },
+		blocks: [
+			{
+				type: 'input',
+				block_id: 'project',
+				label: { type: 'plain_text', text: 'Project' },
+				element: {
+					type: 'static_select',
+					action_id: 'value',
+					options: projects.slice(0, 100).map((p) => option(p.value, p.label)),
+					...(projects.length === 1
+						? { initial_option: option(projects[0].value, projects[0].label) }
+						: {})
+				}
+			},
+			{
+				type: 'input',
+				block_id: 'type',
+				label: { type: 'plain_text', text: 'Type' },
+				element: {
+					type: 'static_select',
+					action_id: 'value',
+					initial_option: option('feature', 'Feature'),
+					options: [option('feature', 'Feature'), option('bug', 'Bug'), option('chore', 'Chore')]
+				}
+			},
+			{
+				type: 'input',
+				block_id: 'title',
+				label: { type: 'plain_text', text: 'Title' },
+				element: { type: 'plain_text_input', action_id: 'value', max_length: 120 }
+			},
+			{
+				type: 'input',
+				block_id: 'detail',
+				optional: true,
+				label: { type: 'plain_text', text: 'Detail' },
+				hint: {
+					type: 'plain_text',
+					text: 'Kept as a quote, with your name. A person places the item before an agent works on it.'
+				},
+				element: {
+					type: 'plain_text_input',
+					action_id: 'value',
+					multiline: true,
+					max_length: 3000,
+					...(detail ? { initial_value: detail.slice(0, 3000) } : {})
+				}
+			}
+		]
+	};
+}

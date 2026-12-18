@@ -1,4 +1,4 @@
-// Slack's interactivity endpoint (PM43): Accept and Send back. Only a request signed with the app's
+// Slack's interactivity endpoint (PM43): Accept and Send back, and raising an item (PM69). Only a request signed with the app's
 // signing secret, in the last five minutes, is read. Slack wants an answer within three seconds, so the
 // edit happens after the answer, and its outcome is posted back to the person.
 import {
@@ -11,12 +11,18 @@ import {
 	sendBackFromSlack
 } from '#lib/server/slack-actions.ts';
 import { failed } from '#lib/server/ops.ts';
+import { openRaise, raiseFromSlack, tell } from '#lib/server/slack-raise.ts';
+import { raiseProblem } from '#lib/core/raise.ts';
+import type { TypeValue } from '#lib/core/meta.ts';
 import { waitUntil } from '@vercel/functions';
 import { json, text } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
 interface Payload {
 	type: string;
+	callback_id?: string;
+	channel?: { id: string };
+	message?: { text?: string; ts?: string };
 	team?: { id: string };
 	user?: { id: string; team_id?: string };
 	trigger_id?: string;
@@ -25,7 +31,12 @@ interface Payload {
 	view?: {
 		callback_id?: string;
 		private_metadata?: string;
-		state?: { values?: Record<string, Record<string, { value?: string | null }>> };
+		state?: {
+			values?: Record<
+				string,
+				Record<string, { value?: string | null; selected_option?: { value: string } | null }>
+			>;
+		};
 	};
 }
 
@@ -73,6 +84,52 @@ export const POST: RequestHandler = async ({ request }) => {
 			);
 			return text('');
 		}
+		return text('');
+	}
+
+	// Raise an item (PM69): from the shortcut, or from a message's menu with its text and link.
+	if (
+		(p.type === 'shortcut' && p.callback_id === 'raise') ||
+		(p.type === 'message_action' && p.callback_id === 'raise_message')
+	) {
+		if (!p.trigger_id) return text('');
+		const from =
+			p.type === 'message_action' && p.channel?.id && p.message?.ts
+				? { text: p.message.text ?? '', channel: p.channel.id, ts: p.message.ts }
+				: undefined;
+		await openRaise(team, p.trigger_id, person, from).catch((e) =>
+			failed('slack', { trigger: 'raise form' }, e)
+		);
+		return text('');
+	}
+
+	if (p.type === 'view_submission' && p.view?.callback_id === 'raise') {
+		const v = p.view.state?.values ?? {};
+		const r = {
+			project: v.project?.value?.selected_option?.value ?? '',
+			type: (v.type?.value?.selected_option?.value ?? '') as TypeValue,
+			title: v.title?.value?.value ?? '',
+			detail: v.detail?.value?.value ?? ''
+		};
+		const bad = raiseProblem(r.title, r.detail, r.type);
+		if (bad)
+			return json({
+				response_action: 'errors',
+				errors: {
+					[bad.includes('title') ? 'title' : bad.includes('detail') ? 'detail' : 'type']: bad
+				}
+			});
+		if (!person || !p.user) return text('');
+		let link: string | null = null;
+		try {
+			link = (JSON.parse(p.view.private_metadata ?? '{}') as { link?: string | null }).link ?? null;
+		} catch {
+			// No link, then.
+		}
+		const slackUser = p.user.id;
+		later('raise', async () =>
+			tell(team, slackUser, await raiseFromSlack(person, { ...r, link }, await originFor(team)))
+		);
 		return text('');
 	}
 

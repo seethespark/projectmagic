@@ -1,0 +1,141 @@
+// Raising an item from Slack (PM69): a shortcut, or a message's menu, opens a form; the item is
+// committed as the person, by the Board's path (the GitHub App for someone with no GitHub account,
+// PM70), to the bugs file for a bug or else the backlog's Triage section, and a direct message links
+// to it. Only projects the person may edit now, in teams that connected the workspace, are offered.
+import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
+import { can } from '#lib/core/access.ts';
+import { bugsPosition } from '#lib/core/bugs.ts';
+import { writtenName } from '#lib/core/by-email.ts';
+import type { TypeValue } from '#lib/core/meta.ts';
+import { raisedItem } from '#lib/core/raise.ts';
+import { noticeView, raiseView } from '#lib/core/slack.ts';
+import { suggestId, type Op } from '#lib/core/splice.ts';
+import { decrypt } from './crypto.ts';
+import { db } from './db.ts';
+import { edits } from './edits.ts';
+import { loadProjectState } from './project-state.ts';
+import { allProjects } from './projects.ts';
+import { failure, mayAct, told } from './slack-actions.ts';
+import { slackApi } from './slack.ts';
+import { tenantsOf } from './tenants.ts';
+import { membershipsOf, userById } from './users.ts';
+
+/** The projects a person may raise an item in now, from this workspace. */
+export async function raisable(userId: string, team: string) {
+	const [user, tenants, memberships] = await Promise.all([
+		userById(userId),
+		tenantsOf(userId),
+		membershipsOf(userId)
+	]);
+	const connected = new Set(
+		(
+			await db()<{ tenant_id: string }[]>`
+				select tenant_id from slack_install where slack_team_id = ${team}`
+		).map((r) => String(r.tenant_id))
+	);
+	const teams = tenants.filter((t) => connected.has(t.id));
+	const out: { value: string; label: string }[] = [];
+	for (const tenant of teams)
+		for (const project of await allProjects(tenant.id))
+			if (can(user, 'edit', { tenant, project, memberships }))
+				out.push({
+					value: project.id,
+					label: teams.length > 1 ? `${tenant.name}: ${project.name}` : project.name
+				});
+	return out.sort((a, b) => a.label.localeCompare(b.label));
+}
+
+async function token(team: string): Promise<string | null> {
+	const [r] = await db()<{ bot_token_enc: string }[]>`
+		select bot_token_enc from slack_install where slack_team_id = ${team} limit 1`;
+	return r ? decrypt(r.bot_token_enc, TOKEN_ENCRYPTION_KEY) : null;
+}
+
+/** Opens the form, or says why there is none. Slack allows three seconds for it. */
+export async function openRaise(
+	team: string,
+	triggerId: string,
+	person: string | null,
+	from?: { text: string; channel: string; ts: string }
+): Promise<void> {
+	const bot = await token(team);
+	if (!bot) return;
+	const open = (view: unknown) => slackApi('views.open', { trigger_id: triggerId, view }, bot);
+	if (!person)
+		return void (await open(
+			noticeView(
+				'Raise an item',
+				'Link your Slack account in your Project Magic settings first, then try again.'
+			)
+		));
+	const projects = await raisable(person, team);
+	if (!projects.length)
+		return void (await open(
+			noticeView(
+				'Raise an item',
+				'You can’t add items to any project connected to this workspace. Ask a team admin.'
+			)
+		));
+	let link: string | null = null;
+	if (from)
+		link = await slackApi<{ permalink: string }>(
+			'chat.getPermalink',
+			{ channel: from.channel, message_ts: from.ts },
+			bot
+		)
+			.then((r) => r.permalink)
+			.catch(() => null);
+	await open(raiseView(projects, from?.text ?? '', JSON.stringify({ link })));
+}
+
+export async function raiseFromSlack(
+	userId: string,
+	r: { project: string; type: TypeValue; title: string; detail: string; link: string | null },
+	origin: string,
+	now = new Date()
+): Promise<string> {
+	const may = await mayAct(userId, r.project, 'edit');
+	if (!may.ok) return may.text;
+	const { user, project } = may;
+	const s = await loadProjectState(project.id, { pending: await edits.batching(user, project) });
+	if (!s.hasBacklog) return `${project.name} has no backlog to raise an item in.`;
+	const inBugs = r.type === 'bug' && !!s.bugsFile;
+	const id = suggestId(inBugs ? s.bugPrefix : s.newIdPrefix, s.usedIds);
+	const item = raisedItem({
+		id,
+		title: r.title,
+		type: r.type,
+		detail: r.detail,
+		by: user.byEmail ? `${writtenName(user.name)} (no GitHub account)` : `@${user.label}`,
+		link: r.link && /^https:\/\/[a-z0-9-]+\.slack\.com\//.test(r.link) ? r.link : null,
+		date: now.toISOString().slice(0, 10),
+		inBugsFile: inBugs
+	});
+	const op: Op = {
+		op: 'add',
+		item,
+		to: inBugs ? (bugsPosition(s.items, 'end') ?? { section: 0, at: 'end' }) : { triage: true }
+	};
+	try {
+		const result = await edits.edit(user, project, op, null, inBugs ? s.bugsFile : null);
+		const url = `${origin}/p/${project.param}/i/${encodeURIComponent(id)}`;
+		const said = told(id, 'Raised', result, origin);
+		return result.kind === 'merged' || result.kind === 'queued' || result.kind === 'pending'
+			? `${said} ${url}`
+			: said;
+	} catch (e) {
+		return failure(e, origin);
+	}
+}
+
+/** A direct message from the app, for answers with no message to reply under. */
+export async function tell(team: string, slackUser: string, text: string): Promise<void> {
+	const bot = await token(team);
+	if (!bot) return;
+	const { channel } = await slackApi<{ channel: { id: string } }>(
+		'conversations.open',
+		{ users: slackUser },
+		bot
+	);
+	await slackApi('chat.postMessage', { channel: channel.id, text, unfurl_links: false }, bot);
+}

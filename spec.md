@@ -1632,6 +1632,32 @@ press's `response_url`, which must be on `hooks.slack.com`, seen only by the per
 - *Elevation of privilege:* the press can do no more than the person could on the Board, checked by the same
   `can()`, and the App writes only within §11.2a's limits.
 
+### 11.2c Raising an item from Slack (PM69)
+
+Two Slack shortcuts open the same form: *Raise an item* (global, `callback_id` `raise`) and *Raise an
+item from this message* (a message's menu, `raise_message`), which starts the detail with the message's
+text and keeps its link (`chat.getPermalink`). Both come through `/api/slack/interact` (§11.2b). The form
+asks for the project, offering those where `can()` lets the person `edit` now, in teams that connected the
+workspace; the type (feature, bug or chore); a title, at most 120 characters; and the detail, at most
+3,000. Someone not linked, or with no such project, is told why instead.
+
+On submit, `can()` is asked again, and the item is added as the person, by the Board's path: a bug to the
+bugs file, after its bugs, when there is one; anything else to the end of the backlog's `## Triage`
+section, made at the end of the file with a line saying what it is for if there is none. The id is the
+next free one (`suggestId`). The item is `todo`, with `Raised:` today and `For: person`, so no agent takes
+it (`specs/conventions.md`). Its body says who raised it (`@login`, or the name of someone with no GitHub
+account) and links the message when there is one, only if the link is on `*.slack.com`. Below that comes
+the detail as a quote. A direct message from the app then links to the item, or says why it wasn't made.
+
+**Threats (STRIDE).** As §11.2b for the request, the person and their rights. In addition:
+- *Tampering:* the title is one line with markdown, control characters and `#` taken out. The detail is
+  quoted line by line, so it can't make an item, a meta line or a heading (`needsAccept` sees nothing in
+  it), and `@agent` mentions in it are quoted.
+- *Elevation of privilege:* what someone typed can steer an agent only after a person moves the item out of
+  Triage. The App writes for someone with no GitHub account under §11.2a's limits.
+- *Information disclosure:* the project list is only what the person may edit, and the answer is a direct
+  message to them.
+
 ### 11.3 GitHub and transport
 
 - **App permissions**: contents read and write, pull requests read and write, metadata read,

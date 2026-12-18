@@ -62,7 +62,11 @@ async function botToken(team: string): Promise<string | null> {
 type Act = { user: SessionUser; project: ProjectRow; ok: true } | { ok: false; text: string };
 
 /** The person and the project, if they may still do this there. */
-async function mayAct(userId: string, projectId: string, action: 'accept' | 'edit'): Promise<Act> {
+export async function mayAct(
+	userId: string,
+	projectId: string,
+	action: 'accept' | 'edit'
+): Promise<Act> {
 	const [user, project] = await Promise.all([userById(userId), projectById(projectId)]);
 	if (!user || !project) return { ok: false, text: 'That project is no longer in Project Magic.' };
 	const tenant = (await tenantsOf(userId)).find((t) => t.id === project.tenantId) ?? null;
@@ -103,7 +107,7 @@ export function told(id: string, did: string, result: EditResult, origin: string
 	}
 }
 
-function failure(e: unknown, origin: string): string {
+export function failure(e: unknown, origin: string): string {
 	if (e instanceof ReauthRequired)
 		return `Your GitHub sign-in has expired. Sign in to Project Magic again, then try once more: ${origin}/signin`;
 	if (e instanceof WriteError || e instanceof SpliceError) return e.message;
