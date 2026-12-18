@@ -13,6 +13,6 @@ export const actions: Actions = {
 		const id = String(f.get('user'));
 		if (id === locals.user!.id) return fail(400, { reason: 'You cannot disable yourself.' });
 		const r = await setUserDisabled(id, locals.user!.id, f.get('disable') === '1');
-		return r.ok ? { done: 'Saved.' } : fail(400, { reason: r.reason });
+		return r.ok ? { done: 'Saved.' } : fail(400, { problem: r.problem });
 	}
 };

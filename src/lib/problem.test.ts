@@ -1,0 +1,38 @@
+// The catalogue and the codes agree (PM92): CI fails on a code with no en-GB message, a message for no
+// code, or a message whose parameters aren't all filled.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { CODE_FORM, CODES, messageId, problem } from '#lib/core/problem.ts';
+import { say } from '#lib/text.ts';
+
+const catalogue: Record<string, string> = JSON.parse(readFileSync('messages/en-GB.json', 'utf8'));
+const paramsOf = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+
+describe('error codes and their messages', () => {
+	it('are well formed and registered once', () => {
+		for (const code of CODES) expect(code, code).toMatch(CODE_FORM);
+		expect(new Set(CODES).size).toBe(CODES.length);
+	});
+
+	it('have an en-GB message for every code, and no error message without a code', () => {
+		for (const code of CODES) expect(catalogue[messageId(code)], code).toBeTypeOf('string');
+		const ids = new Set(CODES.map(messageId));
+		const orphans = Object.keys(catalogue).filter(
+			(k) => k.startsWith('error_') && k !== 'error_unknown' && !ids.has(k)
+		);
+		expect(orphans).toEqual([]);
+	});
+
+	it('fill in every parameter a message names', () => {
+		for (const code of CODES) {
+			const names = paramsOf(catalogue[messageId(code)]);
+			const text = say(problem(code, Object.fromEntries(names.map((n) => [n, `<${n}>`]))));
+			for (const n of names) expect(text, code).toContain(`<${n}>`);
+			expect(text, code).not.toMatch(/\{\w+\}|undefined/);
+		}
+	});
+
+	it('says something for a code it doesn’t know', () => {
+		expect(say({ code: 'no.such' as never })).toBe(catalogue.error_unknown);
+	});
+});

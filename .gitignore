@@ -1,6 +1,8 @@
 node_modules/
 
 # Output
+# Paraglide's message functions, compiled from messages/ (npm run i18n)
+/src/lib/paraglide
 .output
 .vercel/
 /.svelte-kit
@@ -24,3 +26,6 @@ spikes/*/out/
 
 # The GitHub App private key
 *.pem
+
+# inlang's plugin cache
+/project.inlang/cache

@@ -3,7 +3,7 @@
 // before migration 016 the tables aren't there (spec §2, "degrade, don't fail"). Each record is also
 // one JSON line in the function's log, with the same id, for a log search or a log drain.
 import { randomBytes } from 'node:crypto';
-import { errorText, fingerprint } from '#lib/core/ops.ts';
+import { errorText, fingerprint, redact } from '#lib/core/ops.ts';
 import { db } from './db.ts';
 import { setReporter } from './report.ts';
 
@@ -68,7 +68,8 @@ export interface ErrorRecord {
 /** Records an error and returns its reference. Never throws. A resolved group that recurs reopens. */
 export async function recordError(r: ErrorRecord): Promise<string> {
 	const ref = newRef();
-	const message = r.message.slice(0, 2000) || 'Error';
+	const message = redact(r.message).slice(0, 2000) || 'Error';
+	const stack = r.stack ? redact(r.stack) : null;
 	const fp = fingerprint(r.source, r.route, message);
 	log('error', `${r.source} error`, {
 		ref,
@@ -77,7 +78,7 @@ export async function recordError(r: ErrorRecord): Promise<string> {
 		method: r.method,
 		status: r.status,
 		message,
-		stack: r.stack?.slice(0, 4000)
+		stack: stack?.slice(0, 4000)
 	});
 	try {
 		await db().begin(async (tx) => {
@@ -91,7 +92,7 @@ export async function recordError(r: ErrorRecord): Promise<string> {
 				insert into app_error (ref, fingerprint, source, route, method, status, message, stack,
 					user_id, tenant_id, project_id, version)
 				values (${ref}, ${fp}, ${r.source}, ${r.route}, ${r.method ?? null}, ${r.status ?? null},
-					${message}, ${r.stack?.slice(0, 8000) ?? null}, ${r.userId ?? null}, ${r.tenantId ?? null},
+					${message}, ${stack?.slice(0, 8000) ?? null}, ${r.userId ?? null}, ${r.tenantId ?? null},
 					${r.projectId ?? null}, ${version()})`;
 		});
 	} catch (e) {
@@ -130,7 +131,7 @@ export async function startJob(kind: string, scope: JobScope = {}): Promise<Job>
 	return {
 		id,
 		async end(outcome, error, detail) {
-			const text = error === undefined ? null : errorText(error);
+			const text = error === undefined ? null : redact(errorText(error));
 			if (outcome !== 'ok' && outcome !== 'skipped')
 				log(outcome === 'failed' ? 'error' : 'warn', `${kind} ${outcome}`, {
 					job: id,
@@ -177,6 +178,44 @@ export async function failed(
 	detail?: Record<string, unknown>
 ): Promise<void> {
 	await (await startJob(kind, scope)).end('failed', error, detail);
+}
+
+/** Browser reports kept in an hour, across every instance (BUG17): past it, a flood is dropped, not stored. */
+export const CLIENT_ERRORS_AN_HOUR = 300;
+
+/** Whether the hour's browser reports are used up. */
+export async function clientErrorsFull(): Promise<boolean> {
+	try {
+		const [r] = await db()<{ n: number }[]>`select count(*)::int as n from app_error
+			where source = 'client' and at > now() - interval '1 hour'`;
+		return r.n >= CLIENT_ERRORS_AN_HOUR;
+	} catch (e) {
+		// Never throws, as nothing here does: a failed lookup keeps the report.
+		if (!missingSchema(e)) log('warn', 'could not count browser reports', { error: errorText(e) });
+		return false;
+	}
+}
+
+/** Records a failure at most once in `every` for its kind (BUG16): for refusals anyone can cause, such as a
+ * badly signed webhook, where one record shows the fault and a thousand only fill the list. */
+export async function failedAtMost(
+	kind: string,
+	scope: JobScope,
+	error: unknown,
+	detail?: Record<string, unknown>,
+	every = '1 hour'
+): Promise<void> {
+	try {
+		const [seen] = await db()`select 1 from job_run where kind = ${kind} and outcome = 'failed'
+			and started_at > now() - ${every}::interval limit 1`;
+		if (seen)
+			return log('warn', `${kind} failed again`, { ...detail, error: redact(errorText(error)) });
+	} catch (e) {
+		// Never throws: a failed lookup records the failure, as failed() would.
+		if (!missingSchema(e))
+			log('warn', 'could not look for an earlier failure', { kind, error: errorText(e) });
+	}
+	await failed(kind, scope, error, detail);
 }
 
 /** Records work that was skipped and why, at most once a day per kind and scope (a missing table,

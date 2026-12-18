@@ -137,6 +137,42 @@ describe.skipIf(!sql)('observability on a database', () => {
 			expect(d!.occurrences.map((o) => o.user)).toContain('sam');
 		});
 
+		it('keeps values out of what it records (BUG20)', async () => {
+			await ops.recordError({
+				source: 'server',
+				route: '/invite/[token]',
+				message: 'Key (lower(login_email))=(pat@x.test) already exists.',
+				stack: 'Error: for pat@x.test\n    at accept'
+			});
+			const rows = await sql!`select message, stack from app_error where route = '/invite/[token]'`;
+			expect(rows).toEqual([
+				{
+					message: 'Key (lower(login_email))=(…) already exists.',
+					stack: 'Error: for …@…\n    at accept'
+				}
+			]);
+			await ops.failed('email', {}, new Error('Postmark refused pat@x.test'));
+			const [job] = await sql!`select error from job_run where kind = 'email'`;
+			expect(job.error).toBe('Postmark refused …@…');
+		});
+
+		it('records a refusal anyone can cause at most once an hour (BUG16)', async () => {
+			for (let i = 0; i < 5; i++)
+				await ops.failedAtMost('webhook signature', {}, 'The signature doesn’t match');
+			const [r] =
+				await sql!`select count(*)::int as n from job_run where kind = 'webhook signature'`;
+			expect(r.n).toBe(1);
+		});
+
+		it('stops keeping browser reports when the hour’s are used up (BUG17)', async () => {
+			expect(await ops.clientErrorsFull()).toBe(false);
+			await sql!`insert into error_group (fingerprint, source, message) values ('flood', 'client', 'm')`;
+			await sql!`insert into app_error (ref, fingerprint, source, message)
+				select 'r' || g, 'flood', 'client', 'm' from generate_series(1, ${ops.CLIENT_ERRORS_AN_HOUR}) g`;
+			expect(await ops.clientErrorsFull()).toBe(true);
+			await sql!`delete from error_group where fingerprint = 'flood'`;
+		});
+
 		it('records background work, and rethrows from track', async () => {
 			await expect(
 				ops.track('digest', { tenantId: ids.tenant }, async () => {

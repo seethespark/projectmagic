@@ -326,6 +326,20 @@ describe.skipIf(!sql)('tenancy', () => {
 			]);
 		});
 
+		it('says when GitHub will not tell the App whether the person is an admin', async () => {
+			const r = await inst.claimInstallation(
+				me,
+				ids.t1,
+				70,
+				gh({ orgRole: async () => 'unknown' })
+			);
+			expect(r).toMatchObject({ ok: false, reason: expect.stringContaining('accept') });
+			expect(r).not.toMatchObject({ reason: expect.stringContaining('not an admin') });
+			expect(await sql!`select tenant_id from installation where id = 70`).toEqual([
+				{ tenant_id: null }
+			]);
+		});
+
 		it('connects an organisation to an admin of it', async () => {
 			const r = await inst.claimInstallation(me, ids.t1, 70, gh({ orgRole: async () => 'admin' }));
 			expect(r).toMatchObject({ ok: true, accountLogin: 'strangers' });
@@ -606,7 +620,7 @@ describe.skipIf(!sql)('tenancy', () => {
 		it('keeps an active admin: the service says why, and the database refuses every other path', async () => {
 			expect(await members.setMemberRole(team, boss, boss, 'member')).toMatchObject({
 				ok: false,
-				reason: expect.stringContaining('at least one active admin')
+				problem: { code: 'team.last_admin' }
 			});
 			expect(await members.removeMember(team, boss, boss)).toMatchObject({ ok: false });
 			await expect(
@@ -712,7 +726,7 @@ describe.skipIf(!sql)('tenancy', () => {
 				const [inv] = await members.invitationsFor({ githubId: '1102', loginEmail: null });
 				expect(inv.tenantName).toBe('Team');
 				expect(await members.acceptInvitation({ id: dev, githubId: '1101' }, inv.id)).toMatchObject(
-					{ ok: false, reason: expect.stringContaining('different GitHub account') }
+					{ ok: false, problem: { code: 'invitation.other_github_account' } }
 				);
 				expect(
 					await members.acceptInvitation({ id: other, githubId: '1102' }, inv.id)
@@ -970,9 +984,12 @@ describe.skipIf(!sql)('tenancy', () => {
 				);
 				expect(await users.setUserDisabled(boss, '1', true)).toMatchObject({
 					ok: false,
-					reason: expect.stringContaining('Team')
+					problem: { code: 'team.only_admin_of', params: { teams: 'Team' } }
 				});
-				expect(await users.lastAdminProblem(boss)).toContain('Team');
+				expect(await users.lastAdminProblem(boss)).toEqual({
+					code: 'team.only_admin_of',
+					params: { teams: 'Team' }
+				});
 			});
 
 			it('disables and enables someone who is not the last admin', async () => {
@@ -1164,7 +1181,10 @@ describe.skipIf(!sql)('tenancy', () => {
 				await sql!`insert into tenant_member (tenant_id, user_id, role) values (${pt}, ${m2}, 'member')`;
 				expect(
 					await members.createInvitation(pt, admin, { id: 2002, login: 'm3' }, 'member')
-				).toMatchObject({ ok: false, reason: expect.stringContaining('allows 2 members') });
+				).toMatchObject({
+					ok: false,
+					problem: { code: 'plan.member_limit', params: { limit: 2 } }
+				});
 				await sql!`delete from invitation where tenant_id = ${pt}`;
 				const g = {
 					visibleInstallationIds: async () => [400],

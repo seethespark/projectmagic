@@ -4,6 +4,7 @@ import {
 	alertMessage,
 	attention,
 	errorText,
+	redact,
 	fingerprint,
 	migrationDrift,
 	normaliseMessage,
@@ -409,5 +410,42 @@ describe('syncRemedy', () => {
 		expect(syncRemedy('GitHub 401 /x: Bad credentials')).toMatch(/refused the App/);
 		expect(syncRemedy('GraphQL: Could not resolve to a Repository')).toMatch(/can’t find/);
 		expect(syncRemedy('GitHub timed out after 30s')).toMatch(/slow or down/);
+	});
+});
+
+// The tokens are built here, so that the secret scan doesn't take them for real ones.
+describe('redact (BUG20)', () => {
+	it.each([
+		[
+			'duplicate key value violates unique constraint "app_user_login_email" Key (lower(login_email))=(pat@x.test) already exists.',
+			'duplicate key value violates unique constraint "app_user_login_email" Key (lower(login_email))=(…) already exists.'
+		],
+		[
+			'new row for relation "tenant" violates check constraint "tenant_slug_check" Failing row contains (7, Bad Slug, Acme, active).',
+			'new row for relation "tenant" violates check constraint "tenant_slug_check" Failing row contains (…).'
+		],
+		['invalid input syntax for type bigint: "abc"', 'invalid input syntax for type bigint: "…"'],
+		[
+			`GitHub said Bad credentials for ghs_${'a1'.repeat(18)}`,
+			'GitHub said Bad credentials for ghs_…'
+		],
+		[`Slack refused xoxb-${'1234567890-'.repeat(2)}abc`, 'Slack refused xox…'],
+		[`Anthropic 401 for sk-ant-api03-${'Ab1_'.repeat(6)}`, 'Anthropic 401 for sk-…'],
+		[`fetch failed: api_key=${'q9'.repeat(10)}&x=1`, 'fetch failed: api_key=…&x=1'],
+		[`sent Authorization: Bearer ${'ab12'.repeat(6)}`, 'sent Authorization: Bearer …'],
+		['Postmark 406 for pat.lee+pm@example.co.uk', 'Postmark 406 for …@…'],
+		['blob 3f786850e387550fdab836ed7e6dc881de23001b missing', 'blob 3f78685… missing']
+	])('%s', (raw, want) => expect(redact(raw)).toBe(want));
+
+	it('cuts a huge input before it looks, so it stays quick', () => {
+		const t0 = Date.now();
+		const out = redact(`Key (${'('.repeat(200_000)}`);
+		expect(out.length).toBe(16_000);
+		expect(Date.now() - t0).toBeLessThan(500);
+	});
+
+	it('keeps what says where it went wrong', () => {
+		const plain = "Cannot read properties of undefined (reading 'id') at /p/[repo] on PR 12";
+		expect(redact(plain)).toBe(plain);
 	});
 });

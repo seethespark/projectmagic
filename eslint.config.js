@@ -5,6 +5,7 @@ import svelte from 'eslint-plugin-svelte';
 import { defineConfig, includeIgnoreFile } from 'eslint/config';
 import globals from 'globals';
 import ts from 'typescript-eslint';
+import projectmagic from './eslint-rules/no-raw-text.js';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
@@ -57,5 +58,12 @@ export default defineConfig(
 				}
 			]
 		}
+	},
+	{
+		// Components hold no user-facing words: they come from messages/ (standards.md §3; PM92). On for the
+		// components moved so far; PM93 moves the rest and turns it on for all of src/.
+		files: ['src/routes/tenant/members/+page.svelte'],
+		plugins: { projectmagic },
+		rules: { 'projectmagic/no-raw-text': 'error' }
 	}
 );

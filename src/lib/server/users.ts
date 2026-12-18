@@ -7,6 +7,7 @@ import { encrypt } from './crypto.ts';
 import { db } from './db.ts';
 import type { GitHubUser, UserTokens } from './github-app.ts';
 import type { SignupMode } from '#lib/core/tenants.ts';
+import { problem, type Problem } from '#lib/core/problem.ts';
 
 export interface SessionUser extends User {
 	/** Null for someone who signs in by email (PM70), with githubId. */
@@ -195,11 +196,10 @@ async function lastPlatformAdmin(userId: string): Promise<boolean> {
 }
 
 /** Why a person can't be disabled or deleted (the last admin of a tenant, or of the service), or null. */
-export async function lastAdminProblem(userId: string): Promise<string | null> {
+export async function lastAdminProblem(userId: string): Promise<Problem | null> {
 	const sole = await soleAdminOf(userId);
-	if (sole.length)
-		return `They are the only admin of ${sole.join(', ')}. Make someone else an admin first.`;
-	if (await lastPlatformAdmin(userId)) return 'They are the only platform admin.';
+	if (sole.length) return problem('team.only_admin_of', { teams: sole.join(', ') });
+	if (await lastPlatformAdmin(userId)) return problem('team.only_platform_admin');
 	return null;
 }
 
@@ -207,10 +207,10 @@ export async function setUserDisabled(
 	userId: string,
 	actorId: string,
 	disabled: boolean
-): Promise<{ ok: true } | { ok: false; reason: string }> {
+): Promise<{ ok: true } | { ok: false; problem: Problem }> {
 	if (disabled) {
-		const problem = await lastAdminProblem(userId);
-		if (problem) return { ok: false, reason: problem };
+		const why = await lastAdminProblem(userId);
+		if (why) return { ok: false, problem: why };
 	}
 	try {
 		await db().begin(async (tx) => {
@@ -220,7 +220,7 @@ export async function setUserDisabled(
 		});
 	} catch (e) {
 		if ((e as { code?: string }).code === '23514')
-			return { ok: false, reason: 'They are the last admin of a tenant or of the service.' };
+			return { ok: false, problem: problem('team.last_admin_anywhere') };
 		throw e;
 	}
 	return { ok: true };

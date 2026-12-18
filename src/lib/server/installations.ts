@@ -13,7 +13,8 @@ const STATE_TTL = '1 hour';
 export interface GitHubAccess {
 	/** `GET /user/installations`: the installations the person's own token can see. */
 	visibleInstallationIds(): Promise<number[]>;
-	/** `GET /user/memberships/orgs/{org}`: their role in the organisation, or null. */
+	/** `GET /user/memberships/orgs/{org}`: their role in the organisation, null if none, or
+	 * `unknown` when GitHub will not tell the App (it lacks the Organization members permission). */
 	orgRole(org: string): Promise<string | null>;
 	/** `GET /app/installations/{id}` as the App, for an installation no webhook has announced yet. */
 	fetchInstallation(id: number): Promise<InstallationInfo | null>;
@@ -80,7 +81,8 @@ async function ensureRecorded(id: number, gh: GitHubAccess): Promise<boolean> {
 }
 
 /** Whether the person controls the GitHub account an installation is on: it is their own
- * account, they administer the organisation, or they are the one who installed it. */
+ * account, they administer the organisation, or they are the one who installed it. `unknown` when
+ * GitHub will not say whether they administer the organisation. */
 async function controls(
 	user: { githubId: string },
 	inst: {
@@ -90,11 +92,13 @@ async function controls(
 		sender_github_id: string | null;
 	},
 	gh: GitHubAccess
-): Promise<boolean> {
+): Promise<boolean | 'unknown'> {
 	if (inst.sender_github_id && inst.sender_github_id === user.githubId) return true;
 	if (inst.account_type === 'User') return inst.account_id === user.githubId;
-	if (inst.account_type === 'Organization')
-		return (await gh.orgRole(inst.account_login)) === 'admin';
+	if (inst.account_type === 'Organization') {
+		const role = await gh.orgRole(inst.account_login);
+		return role === 'unknown' ? 'unknown' : role === 'admin';
+	}
 	return false;
 }
 
@@ -130,7 +134,13 @@ export async function claimInstallation(
 			reason:
 				'This GitHub account is already connected to another Project Magic team. Ask its admin.'
 		};
-	if (!(await controls({ githubId: user.githubId }, inst, gh)))
+	const control = await controls({ githubId: user.githubId }, inst, gh);
+	if (control === 'unknown')
+		return {
+			ok: false,
+			reason: `GitHub will not tell Project Magic whether you are an admin of ${inst.account_login}. An owner of ${inst.account_login} needs to accept the App's updated permissions on GitHub, then try again.`
+		};
+	if (!control)
 		return {
 			ok: false,
 			reason: `You are not an admin of ${inst.account_login} on GitHub, so you cannot connect it. Ask an owner to do it.`
@@ -169,7 +179,8 @@ export async function claimable(
 		where tenant_id is null and removed_at is null and id in ${db()(visible)} order by lower(account_login)`;
 	const out = [];
 	for (const r of rows)
-		if (await controls(user, r, gh)) out.push({ id: String(r.id), accountLogin: r.account_login });
+		if ((await controls(user, r, gh)) === true)
+			out.push({ id: String(r.id), accountLogin: r.account_login });
 	return out;
 }
 

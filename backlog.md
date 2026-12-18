@@ -99,7 +99,7 @@ empty, so old ids in cookies, emails and Slack fail as expired ones do (§5.3). 
 again from the baseline on. Comes first of the data items.
 
 ### PM92 Error codes and the message catalogue
-**Status:** todo · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** in progress · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus · **Branch:** `feat/pm92-message-catalogue`
 
 Standards §3 *Code* and `features.md` *Errors and language*. Every error that crosses a boundary (form actions,
 API routes, the MCP server, Slack replies) gets a registered, dotted, lowercase code with parameters, never
@@ -107,6 +107,12 @@ reused. User-facing words come from an en-GB message catalogue, rendered in the 
 and numbers go through `Intl`. A CI check refuses a code without an en-GB message, and a string literal in a
 component. This item builds the catalogue, the codes and the check, and moves the server's errors and a
 first few components over. PM93 moves the rest.
+
+**Phase 1** (this branch): Paraglide with `messages/en-GB.json`; the code registry and `say()`; the locale from
+a cookie or the browser, in `<html lang>`; `ago()` through `Intl`; the lint rule and the CI check; and team
+members and invitations moved, with the Members page. **Phase 2:** the rest of the server's errors (about 150
+sites in form actions, endpoints and `Result` reasons), and Slack replies.
+
 
 ### PM93 Every component's words from the catalogue, and a pseudo-locale pass
 **Status:** todo · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent
@@ -131,11 +137,17 @@ Moving the secrets needs Nick at the Vercel and admin end. The PR lists each val
 remove its variable.
 
 ### PM95 A STRIDE section in every feature spec
-**Status:** todo · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `docs/pm95-stride` · **Change:** routine
 
 Standards §3 *Security*. Only Slack's sections (§11.2b, §11.2c) have one. Write one for every feature section
 of `spec.md` and `specs/tenants.md`, checked against the code as it is. File what it finds as bugs. Add the
 section to `specs/conventions.md`'s list of what a feature spec holds, so new features come with one.
+
+**Built:** a STRIDE section at the end of each feature section of `spec.md`: sync, views, editing, sign-in,
+roles, inference and Ask, delivery, tenants, feedback and observability. §11.2b and §11.2c had theirs.
+Each was checked against the code, and six findings are filed as BUG15 to BUG20. `AGENTS.md` now asks every
+new feature section for one.
+
 
 ### PM96 The Insights API
 **Status:** todo · **Size:** L · **Type:** feature · **Epic:** EP4 · **For:** agent.claude.opus

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { say } from '#lib/text.ts';
 	import { page } from '$app/state';
 
 	let { data, form } = $props();
@@ -9,7 +10,7 @@
 <div class="admin">
 	<h1>Your settings</h1>
 	{#if form?.done}<p class="flash" role="status">{form.done}</p>{/if}
-	{#if form?.reason}<p class="flash error" role="alert">{form.reason}</p>{/if}
+	{#if form?.problem}<p class="flash error" role="alert">{say(form.problem)}</p>{/if}
 
 	<section>
 		<h2>Your account</h2>
