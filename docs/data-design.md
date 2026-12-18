@@ -141,8 +141,8 @@ The new name is given where it changes. Old names are on the left.
 
 ### 5.1 In the database
 
-- Keys are `uuid` with the default `uuidv7()`, built into Postgres 18. Production runs on a self-hosted
-  Postgres 18, not Neon, so no stand-in function is needed (decision 4).
+- Keys are `uuid` with the default `uuidv7()`, built into Postgres 18. The schema needs Postgres 18 or later
+  and nothing else from the host, so no stand-in function is needed (decision 4).
 - Every foreign key is named after the key it points to (`account_id`, `tenant_id`), except where the role
   needs saying: `invited_by_account_id`, `resolved_by_account_id`, `created_by_account_id`.
 
@@ -222,7 +222,7 @@ caches refill from git. This is recorded in `PROGRESS.md`.
 - **PM90** adds the shadow logs, roles and views as the next migrations, `002` onwards.
 - **From the rebuild on, migrations are forward-only again**, as the standard says. The baseline is not
   edited after it ships.
-- **The switch:** a new empty database on the self-hosted Postgres 18, `make migrate`, then deploy PM91's
+- **The switch:** a new empty Postgres 18 database, `make migrate`, then deploy PM91's
   build pointing at it. Every local and test database is rebuilt the same way. There is no data move, no rehearsal against a copy of production and no maintenance window.
 - Nick is the only user, so the rebuild costs one sign-up, one team and connecting GitHub again.
 
@@ -238,8 +238,8 @@ caches refill from git. This is recorded in `PROGRESS.md`.
 1. Caches in their own `cache` schema, outside the entity rules, recorded as a departure (§2).
 2. A committed or discarded pending edit is logically deleted (§3).
 3. `doc_blob` and `blob_text` merge into one cache (§3).
-4. Postgres 18 before PM91, for its built-in `uuidv7()` (§5.1). Settled: production is now a self-hosted
-   Postgres 18, not Neon.
+4. Postgres 18 before PM91, for its built-in `uuidv7()` (§5.1). Settled: production is on Postgres 18.
+   The design assumes nothing about who hosts it.
 5. Everyone signs in again once at the key switch (§5.3). With the empty rebuild there is no alternative.
 6. Build the shadow logs, roles and extract views now, and the `/data/v1` HTTP API when something reads it
    (§6).
