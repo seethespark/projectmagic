@@ -87,7 +87,8 @@ export const PROJECT_ACTIONS = {
 } as const satisfies Record<string, ProjectRole>;
 export type ProjectAction = keyof typeof PROJECT_ACTIONS;
 
-/** What a tenant role allows. */
+/** What a tenant role allows. The Slack app (PM43) asks `tenant.settings` and `tenant.view` of the team
+ * named in a trip's signed state, not the session's (`server/slack.ts`). */
 export const TENANT_ACTIONS = {
 	'tenant.view': 'member',
 	'tenant.members': 'admin',
