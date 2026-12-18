@@ -63,7 +63,8 @@ describe('what needs permission to accept (PM70)', () => {
 		expect(needsAccept(blocked, B)).toContain('AA1');
 		expect(needsAccept(blocked, as('the new supplier'))).toBeNull();
 		expect(needsAccept(as("Dr Patel's review"), as('a check'))).toContain('AA1');
-		expect(needsAccept(as("Dr Patel's review"), as("Sam's check"))).toBeNull();
+		expect(needsAccept(as("Dr Patel's review"), as("Sam's check"))).toContain('AA1');
+		expect(needsAccept(as("Dr Patel's review"), as("Dr Patel's second review"))).toBeNull();
 		expect(needsAccept(B, blocked)).toBeNull();
 	});
 

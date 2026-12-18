@@ -1561,7 +1561,7 @@ Off until a tenant admin turns on *Members → People without a GitHub account*
 - **Accepting is given apart from editing**, per project, on *Access* (`membership.may_accept`, migration 022;
   changing the role takes it away). Without it they can't make an item `done` or `built`, set any item's
   `Change:` (a new one's included), turn what any item waits on from something specific, or one person's check,
-  into a routine check or nothing, or change a built item's `Waiting:`, `Comment:` or `Reply:`, as a rule could then accept it
+  into anyone's check, a routine check or nothing, or change a built item's `Waiting:`, `Comment:` or `Reply:`, as a rule could then accept it
   once it is built (§10.1a). Their comment reopens a built item but keeps a specific `Waiting:`. This is
   checked by comparing the file before and after (`src/lib/core/by-email.ts`), so it doesn't matter how the
   edit was made.
