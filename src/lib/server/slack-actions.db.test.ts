@@ -375,15 +375,19 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 		});
 
 		it('refuses a project whose team no longer connects the workspace', async () => {
-			await sql!`update slack_install set slack_team_id = 'T9'`;
 			const { raiseFromSlack } = await import('./slack-raise.ts');
-			const said = await raiseFromSlack(
-				ids.bo,
-				'T1',
-				{ project: ids.web, type: 'feature', title: 'T', detail: '', link: null },
-				O
-			);
-			await sql!`update slack_install set slack_team_id = 'T1'`;
+			await sql!`update slack_install set slack_team_id = 'T9'`;
+			let said: string;
+			try {
+				said = await raiseFromSlack(
+					ids.bo,
+					'T1',
+					{ project: ids.web, type: 'feature', title: 'T', detail: '', link: null },
+					O
+				);
+			} finally {
+				await sql!`update slack_install set slack_team_id = 'T1'`;
+			}
 			expect(said).toBe('web’s team no longer connects this Slack workspace.');
 			expect(made).toEqual([]);
 		});

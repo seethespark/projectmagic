@@ -1,7 +1,8 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ROUTES } from './routes.ts';
+import { SIGNED_FORM_ROUTES } from '#lib/core/csrf.ts';
 
 const ROOT = 'src/routes';
 const ENTRY = /^\+(page(\.server)?\.(ts|js|svelte)|server\.(ts|js))$/;
@@ -36,5 +37,15 @@ describe('every route has an access rule (spec §11.2)', () => {
 				})
 			)
 		).toMatchSnapshot();
+	});
+});
+
+describe('routes exempt from the cross-site form check (BUG14)', () => {
+	it('are machine routes that check a signature over the whole request', () => {
+		for (const id of SIGNED_FORM_ROUTES) {
+			expect(ROUTES[id]).toEqual({ kind: 'machine' });
+			const src = readFileSync(join(ROOT, id, '+server.ts'), 'utf8');
+			expect(src).toMatch(/verify\w*Signature|signature/i);
+		}
 	});
 });
