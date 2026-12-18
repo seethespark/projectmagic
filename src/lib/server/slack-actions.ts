@@ -22,6 +22,7 @@ import { tenantsOf } from './tenants.ts';
 import { membershipsOf, userById, type SessionUser } from './users.ts';
 import { ReauthRequired } from './user-token.ts';
 import { WriteError } from './write.ts';
+import { sayCode } from '#lib/text.ts';
 
 /** How old a signed request may be: older ones are refused, so one can't be replayed later. */
 const SKEW_S = 300;
@@ -109,7 +110,7 @@ export function told(id: string, did: string, result: EditResult, origin: string
 
 export function failure(e: unknown, origin: string): string {
 	if (e instanceof ReauthRequired)
-		return `Your GitHub sign-in has expired. Sign in to Project Magic again, then try once more: ${origin}/signin`;
+		return sayCode('slack.signin_expired', { url: `${origin}/signin` });
 	if (e instanceof WriteError || e instanceof SpliceError) return e.message;
 	throw e;
 }

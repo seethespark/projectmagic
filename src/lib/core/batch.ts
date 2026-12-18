@@ -3,6 +3,7 @@
 // is left out and reported, and the others still apply.
 import { parseBacklog } from './backlog.ts';
 import { describe, itemSource, splice, SpliceError, type Op } from './splice.ts';
+import { m, sayCode } from '#lib/text.ts';
 
 export interface PendingOp {
 	id: number;
@@ -38,7 +39,9 @@ export function applyBatch<E extends PendingOp>(
 				conflicts.push({
 					id: e.id,
 					detail:
-						now === null ? `${item} is no longer there` : `${item} has changed since this edit`
+						now === null
+							? sayCode('edit.item_gone', { id: item })
+							: sayCode('edit.item_changed', { id: item })
 				});
 				continue;
 			}

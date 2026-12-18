@@ -8,7 +8,7 @@ import { edits } from '#lib/server/edits.ts';
 import { loadProjectState } from '#lib/server/project-state.ts';
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { errorBody } from '#lib/text.ts';
+import { errorBody, sayCode } from '#lib/text.ts';
 
 const MAX_DOC_BYTES = 1_000_000;
 
@@ -45,7 +45,7 @@ export const actions: Actions = {
 			return fail(400, {
 				text,
 				base,
-				message: 'The document is too large to edit here.',
+				message: sayCode('doc.too_large'),
 				reauth: false
 			});
 		const { project, s } = await document(locals, params.path);

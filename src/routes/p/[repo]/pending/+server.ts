@@ -5,6 +5,7 @@ import { edits } from '#lib/server/edits.ts';
 import { done } from '#lib/server/in-place.ts';
 import { ReauthRequired } from '#lib/server/user-token.ts';
 import type { RequestHandler } from './$types';
+import { m, sayCode } from '#lib/text.ts';
 
 export const POST: RequestHandler = async ({ locals, params, request }) => {
 	const form = await request.formData();
@@ -13,15 +14,19 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 	try {
 		if (form.get('do') === 'discard') {
 			note = (await discard(locals.project!.id, Number(form.get('id'))))
-				? 'Discarded.'
-				: 'That edit is being saved right now, so it can’t be discarded. Reload in a moment.';
+				? m.pending_discarded()
+				: sayCode('pending.saving_now');
 		} else {
 			const r = await edits.savePending(locals.project!, locals.user!);
 			note =
 				r.detail ??
 				(r.saved || r.conflicts
-					? `Saved ${r.saved} edit${r.saved === 1 ? '' : 's'}${r.conflicts ? `; ${r.conflicts} left pending because the item changed` : ''}.`
-					: 'Nothing to save.');
+					? r.conflicts
+						? m.pending_saved_some({ saved: r.saved, left: r.conflicts })
+						: r.saved === 1
+							? m.pending_saved_one()
+							: m.pending_saved({ saved: r.saved })
+					: m.pending_nothing());
 		}
 	} catch (e) {
 		if (!(e instanceof ReauthRequired)) throw e;

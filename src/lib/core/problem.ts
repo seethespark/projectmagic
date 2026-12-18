@@ -77,7 +77,36 @@ export const CODES = [
 	'raise.type',
 	'slack.say_why',
 	'slack.not_linked',
-	'slack.webhook_form'
+	'slack.webhook_form',
+	// Editing
+	'edit.triage_only_new',
+	'edit.no_section',
+	'edit.id_in_use',
+	'edit.item_gone',
+	'edit.item_changed',
+	'edit.no_longer_editor',
+	'edit.file_needs_github',
+	'edit.path_needs_github',
+	'edit.backlog_changed',
+	'accept.change_kind',
+	'accept.drop_wait',
+	'accept.set_status',
+	'accept.built_wait',
+	'accept.ask_admin',
+	'accept.none_ticked',
+	'accept.items_changed',
+	'accept.partly',
+	'plan.bad_status',
+	'plan.no_task',
+	'plan.task_changed',
+	'doc.too_large',
+	'approve.merge_refused',
+	'comment.empty',
+	'comment.too_long',
+	'form.tick_to_confirm',
+	'pending.saving_now',
+	'github.signin_expired',
+	'slack.signin_expired'
 ] as const;
 
 export type Code = (typeof CODES)[number];

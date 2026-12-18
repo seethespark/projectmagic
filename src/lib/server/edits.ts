@@ -27,6 +27,7 @@ import {
 	type WriteResult,
 	type WriteTarget
 } from './write.ts';
+import { say, sayCode } from '#lib/text.ts';
 
 /** A config cached before a key existed lacks it: the defaults fill in (as the views do). */
 function withDefaults(cached: Config | null, repo: string): Config {
@@ -98,7 +99,7 @@ export async function edit(
 	const mayAccept = !user.byEmail || (await mayNow(user.id, project, 'accept'));
 	if (!mayAccept) {
 		const why = opNeedsAccept(op, seen);
-		if (why) throw new WriteError(`${why}.`);
+		if (why) throw new WriteError(say(why));
 	}
 	// Batch mode (PM25): the project allows it and this person chose it.
 	if (t.batchEdits && batching)
@@ -110,7 +111,7 @@ export async function edit(
 		change.apply = (text) => {
 			const next = apply(text);
 			const why = needsAccept(text, next);
-			if (why) throw new SpliceError(`${why}.`);
+			if (why) throw new SpliceError(why);
 			return next;
 		};
 	return perform(user, project, t, (gh, t) => applyChange(gh, t, change, base), {
@@ -132,8 +133,7 @@ export async function editFile(
 	log: { op: string; item: string }
 ): Promise<WriteResult> {
 	// The App writes only the backlog and bugs for someone (PM70): the rest can steer agents.
-	if (user.byEmail)
-		throw new WriteError('Changing this file needs a GitHub account. You can edit the backlog.');
+	if (user.byEmail) throw new WriteError(sayCode('edit.file_needs_github'));
 	const t = await targetAt(project, path);
 	return perform(user, project, t, (gh, t) => applyChange(gh, t, change, base), log);
 }
@@ -179,7 +179,7 @@ async function perform(
 	log: LogEntry | (() => LogEntry[])
 ): Promise<WriteResult & { lagging?: boolean }> {
 	if (user?.byEmail && steering(t.path))
-		throw new WriteError(`Changing ${t.path} needs a GitHub account.`);
+		throw new WriteError(sayCode('edit.path_needs_github', { path: t.path }));
 	const gh =
 		user && !user.byEmail ? userClient(user.id) : installationClient(project.installationId);
 	const entries = () => {
@@ -418,8 +418,9 @@ export async function savePending(
 	const refuse = (e: Held, before: string, after: string): string | null => {
 		const m = may.get(e.user);
 		if (!m) return null;
-		if (!m.edit) return 'the person who made it can no longer edit this project';
-		return m.accept ? null : needsAccept(before, after);
+		if (!m.edit) return sayCode('edit.no_longer_editor');
+		const why = m.accept ? null : needsAccept(before, after);
+		return why && say(why);
 	};
 
 	for (const file of new Set(edits.map((e) => e.file))) {
@@ -516,7 +517,7 @@ export async function accept(
 	picks: { item: EditableItem & { source: string; file: string | null }; rule: string | null }[]
 ): Promise<SaveResult & { lagging: boolean; pending: boolean }> {
 	if (by?.byEmail && !(await mayNow(by.id, project, 'accept')))
-		throw new WriteError('Ask a team admin to let you accept items in this project.');
+		throw new WriteError(sayCode('accept.ask_admin'));
 	const out = {
 		saved: 0,
 		conflicts: 0,

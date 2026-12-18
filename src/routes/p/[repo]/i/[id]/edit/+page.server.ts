@@ -13,7 +13,7 @@ import { epicChoices } from '#lib/server/cross.ts';
 import { loadProjectState, neighbours } from '#lib/server/project-state.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { errorBody, say } from '#lib/text.ts';
+import { errorBody, say, sayCode } from '#lib/text.ts';
 
 /**
  * The item as this person edits it: with the pending batch edits when theirs are batched too, and
@@ -183,9 +183,13 @@ export const actions: Actions = {
 			.trim();
 		const back = `/p/${params.repo}/i/${encodeURIComponent(params.id)}`;
 		if (!text)
-			return fail(400, { comment: text, message: 'Write a comment first.', reauth: false });
+			return fail(400, { comment: text, message: sayCode('comment.empty'), reauth: false });
 		if (text.length > 4000)
-			return fail(400, { comment: text, message: 'Keep it under 4000 characters.', reauth: false });
+			return fail(400, {
+				comment: text,
+				message: sayCode('comment.too_long', { most: 4000 }),
+				reauth: false
+			});
 		// Who it is for afterwards (PM45): absent leaves `For:` alone, and '' is anyone's.
 		const raw = form.get('for');
 		const assignee = raw === null ? undefined : String(raw).trim();
@@ -237,7 +241,7 @@ export const actions: Actions = {
 	remove: async ({ locals, params, request }) => {
 		const form = await request.formData();
 		if (form.get('confirm') !== 'yes')
-			return fail(400, { message: 'Tick the box to confirm.', reauth: false });
+			return fail(400, { message: sayCode('form.tick_to_confirm'), reauth: false });
 		const mode = form.get('mode');
 		const { it } = await context(locals, params.id);
 		const op: Op =

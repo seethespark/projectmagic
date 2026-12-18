@@ -4,6 +4,8 @@
 import { routineCheck } from './accept.ts';
 import { parseBacklog, type Backlog, type Item } from './backlog.ts';
 import { formatMeta, LETTER_ID, TASK_ID, updateMeta, type MetaEntry } from './meta.ts';
+import { say } from '#lib/text.ts';
+import { problem, type Problem } from './problem.ts';
 
 export type Position =
 	| { before: string }
@@ -61,11 +63,16 @@ export type Op =
 			assignee?: string;
 	  };
 
-export class SpliceError extends Error {}
+/** An edit that can't be applied, with its code; the message is the reader's words for it (PM92). */
+export class SpliceError extends Error {
+	constructor(readonly problem: Problem) {
+		super(say(problem));
+	}
+}
 
 function find(b: Backlog, id: string): Item {
 	const it = b.items.find((x) => x.id === id);
-	if (!it) throw new SpliceError(`no item ${id}`);
+	if (!it) throw new SpliceError(problem('item.not_found', { id }));
 	return it;
 }
 
@@ -177,7 +184,7 @@ function insertionPoint(
 ): { at: number; after: boolean } {
 	if ('before' in to) return { at: find(b, to.before).start, after: false };
 	if ('after' in to) return { at: find(b, to.after).end, after: true };
-	if ('triage' in to) throw new SpliceError('Only a new item goes to triage.');
+	if ('triage' in to) throw new SpliceError(problem('edit.triage_only_new'));
 	// A backlog with no `##` sections (a new repository's) takes its items after the preamble.
 	if (!b.sections.length && to.section === 0) {
 		const items = b.items.filter((i) => i.id !== exclude);
@@ -187,7 +194,7 @@ function insertionPoint(
 			: { at: items[items.length - 1].end, after: true };
 	}
 	const section = b.sections[to.section];
-	if (!section) throw new SpliceError(`no section ${to.section}`);
+	if (!section) throw new SpliceError(problem('edit.no_section', { section: to.section }));
 	const items = b.items.filter((i) => i.section === to.section && i.id !== exclude);
 	if (items.length)
 		return to.at === 'start'
@@ -229,12 +236,12 @@ export function splice(text: string, op: Op, parsed?: Backlog): string {
 		case 'edit': {
 			const newId = op.change.id;
 			if (newId && newId !== op.id && b.items.some((i) => i.id === newId))
-				throw new SpliceError(`${newId} is already in use`);
+				throw new SpliceError(problem('edit.id_in_use', { id: newId }));
 			return editItem(text, find(b, op.id), op.change);
 		}
 		case 'add': {
 			if (b.items.some((i) => i.id === op.item.id))
-				throw new SpliceError(`${op.item.id} is already in use`);
+				throw new SpliceError(problem('edit.id_in_use', { id: op.item.id }));
 			if ('triage' in op.to) {
 				const has = b.sections.find(isTriage);
 				if (has)

@@ -3,6 +3,7 @@
 import { mayApprove, reviewFreePaths, wantsReview, type PullFacts } from '#lib/core/approve.ts';
 import { parseConfig } from '#lib/core/config.ts';
 import type { GitHubClient } from './github-client.ts';
+import { sayCode } from '#lib/text.ts';
 
 /** Also how our approval is recognised when it has to be withdrawn. */
 export const APPROVAL_BODY =
@@ -51,7 +52,7 @@ export async function withdraw(app: GitHubClient, repo: string, pr: number): Pro
 	for (const r of reviews)
 		if (r.state === 'APPROVED' && r.user?.type === 'Bot' && r.body === APPROVAL_BODY) {
 			const res = await app.send('PUT', `${repo}/pulls/${pr}/reviews/${r.id}/dismissals`, {
-				message: 'GitHub refused the merge, so Project Magic withdrew its approval.',
+				message: sayCode('approve.merge_refused'),
 				event: 'DISMISS'
 			});
 			gone &&= ok(res.status);
