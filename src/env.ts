@@ -36,6 +36,11 @@ export const variables = defineEnvVars({
 		}
 	},
 	BOOTSTRAP_ADMIN_GITHUB_LOGIN: { schema: optional },
+	SLACK_CLIENT_ID: {
+		schema: optional,
+		description: 'The Slack app (PM43), from its Basic Information page; unset, the app is off'
+	},
+	SLACK_CLIENT_SECRET: { schema: optional, description: 'The Slack app’s client secret' },
 	INFERENCE_PROVIDER: {
 		schema: (value) => {
 			const v = optional(value);

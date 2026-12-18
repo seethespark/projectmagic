@@ -67,6 +67,8 @@ exports[`every route has an access rule (spec §11.2) > lists what each route ch
   "/settings/batch": "signed-in",
   "/signin": "public",
   "/signin/email/[token]": "public",
+  "/slack/installed": "signed-in",
+  "/slack/linked": "signed-in",
   "/tenant": "tenant: tenant.settings",
   "/tenant/access": "tenant: tenant.members",
   "/tenant/audit": "tenant: tenant.audit",

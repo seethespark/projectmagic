@@ -636,7 +636,12 @@ set up. `scripts/sync.ts` (§12) never sets up repositories.
   link to sign in, in projects they can still open; for an admin of an active tenant, its Health list (§22)
   less other people's held edits, projects over the plan, and a sync failing for under six hours; and
   each open invitation created since the day of their last run, so once, or twice for one made that day
-  before the run. It answers `{ok: true, result:
+  before the run. Then it sends the **daily Slack message** (PM43, `slack.ts`): the same content, by the
+  same rules, to each person who linked a Slack account and has it on, not sent today, for the active
+  teams they are in that connected that workspace, from the bot of the first of them, to their direct
+  messages with the app. Slack refusing with `invalid_auth`, `account_inactive`, `token_revoked`,
+  `not_authed` or `team_access_not_granted` disconnects every team from that workspace, audited as
+  `tenant.slack_app.removed` by Slack; any other refusal is kept as the team's `last_error`. It answers `{ok: true, result:
   {"<owner>/<repo>": "ran" | "queued" | "deferred"}, digests: {sent, failed}}`. Each later step
   catches its own failure, so one doesn't stop the rest.
 - **A Refresh button** on every project page (`POST /p/{repo}/sync`) syncs now. It and the
@@ -785,7 +790,7 @@ installations, audit log, `project.tenant_id` and `over_limit`, `membership.sour
 (`edit_commit`, and `project.approve_edits_*` and `approving_*`, §10.2a); `019_email`
 (`user_email`, PM44); `020_email_asked` (`user_email.asked_at`, PM82); `021_email_people`
 (`app_user.login_email`, with `github_id` and `github_login` now nullable; `tenant_setting.email_members`,
-`invitation.email` and `by_email`, `sign_in_link`; PM70); `022_may_accept` (`membership.may_accept`, PM70).
+`invitation.email` and `by_email`, `sign_in_link`; PM70); `022_may_accept` (`membership.may_accept`, PM70); `023_slack_app` (`slack_install`, `slack_link`, PM43).
 
 ## 9. The views
 
@@ -1650,6 +1655,7 @@ and install it on the chosen repositories (*Only select repositories*).
 | `BILLING_STUB` | set, the stub is allowed on a production deploy too |
 | `VERCEL_ENV` | set by Vercel: `production`, `preview` or `development` |
 | `POSTMARK_SERVER_TOKEN` | the Postmark server that sends email (PM44); unset, email is off |
+| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | the Slack app (PM43); either unset, it is off |
 | `EMAIL_FROM` | the sender; default `Project Magic <notifications@projectmagic.work>` |
 | `CRON_SECRET` | set by Vercel; the daily cron route checks it |
 | `TEST_DATABASE_URL` | tests only: the Postgres the tenancy tests run against (§12) |
@@ -2362,6 +2368,12 @@ units, GBP); a blank price takes it off sale and moves nobody.
   `/email/confirm/[token]` (three days) and `/email/unsubscribe/[token]` (no limit), are public: the token is
   signed, names the person and a hash of the address, and fails once the address changes. Opening one
   changes nothing, as mail scanners open links; its button does;
+  *Slack* (PM43, `#slack`; shown while the app is on and one of their teams connected a workspace, or
+  they have a link): *Link your Slack account* signs in with Slack (OpenID Connect, scope `openid`,
+  back to `/slack/linked`), and links the Slack user it names if one of their teams connected that
+  workspace; a Slack account is one person's, so linking it unlinks anyone else; per workspace, *Turn it
+  off/on* and *Unlink*. The trip's state is signed with its own key, names the person, and lasts 15
+  minutes;
   *Inferred statuses* (when AI is available: "For an item with no meta line, a model can propose a
   status. They are **shown/hidden** in your views. This is your choice alone." and *Hide/Show
   inferred statuses*); their tenants with their role and *Leave* ("You left the tenant."), or "You
@@ -2378,7 +2390,12 @@ units, GBP); a blank price takes it off sale and moves nobody.
   *Installations* (each connected account, its repositories and whether each is synced or over the
   plan, pin, connect another, disconnect), *Plan & billing* (the tier, its limits, the subscription and
   its period, change tier, cancel), *Settings* (name, AI on or off, batch edits on by default for new
-  members; and the **daily digest to Slack**, PM39: an incoming webhook URL, which must start
+  members; **Slack** (PM43, while the app is on and after migration 023): *Connect Slack* adds the app
+  to a workspace the admin chooses in Slack (OAuth v2, bot scopes `chat:write` and `im:write`, back to
+  `/slack/installed`, admins only), keeping its bot token encrypted with `TOKEN_ENCRYPTION_KEY` and the
+  admin's origin for links; it shows the workspace, how many members linked their account, and the last
+  refusal; *Connect again*; *Disconnect*, which revokes the token unless another team connected the same
+  workspace; and the **daily digest to Slack**, PM39: an incoming webhook URL, which must start
   `https://hooks.slack.com/services/` and is stored encrypted with `TOKEN_ENCRYPTION_KEY`, with the
   admin's origin for links; *Send now*; *Remove*), *Audit* (admin actions and support sessions, newest first), *Delete tenant* (typing the
   slug).
@@ -2395,7 +2412,7 @@ units, GBP); a blank price takes it off sale and moves nobody.
 
 Every admin action is written to `audit_log` with who, what, the target and the before and after.
 The actions: `tenant.created`, `tenant.migrated`, `tenant.settings`, `tenant.slack.set`,
-`tenant.slack.removed`, `tenant.join_by_github`,
+`tenant.slack.removed`, `tenant.slack_app.added`, `tenant.slack_app.removed`, `tenant.join_by_github`,
 `tenant.approve|suspend|restore|delete|undelete`, `member.role`, `member.left`, `member.removed`,
 `member.joined` (`via` invitation or github), `invitation.sent`, `invitation.revoked`,
 `access.mode`, `access.role`, `installation.connected`, `installation.disconnected`,

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { ago } from '#lib/format.ts';
 	let { data, form } = $props();
 </script>
@@ -24,9 +25,55 @@
 	<button class="button primary">Save</button>
 </form>
 
+{#if data.slackApp}
+	<section class="panel form" id="slack-app">
+		<h2>Slack</h2>
+		{#if form?.appDone}<p class="flash" role="status">{form.appDone}</p>{/if}
+		{#if form?.appReason}<p class="flash error" role="alert">{form.appReason}</p>{/if}
+		{#if page.url.searchParams.get('slack') === 'added' && data.slackApp.workspace}
+			<p class="flash" role="status">
+				Slack is connected to {data.slackApp.workspace}. Each member links their own account in
+				their settings.
+			</p>
+		{/if}
+		<p class="muted small">
+			Each member who links their Slack account gets a direct message each morning: what waits on
+			them in the projects they can open, and anything that needs them themselves. Nothing is sent
+			when nothing waits. Only that person sees it.
+		</p>
+		{#if data.slackApp.workspace}
+			<p>
+				Connected to <b>{data.slackApp.workspace}</b>. {data.slackApp.linked === 1
+					? '1 member has'
+					: `${data.slackApp.linked} members have`} linked their account.
+			</p>
+			{#if data.slackApp.lastError}
+				<p class="flash error" role="alert">
+					Slack refused the last message: <code>{data.slackApp.lastError}</code>. Connecting Slack
+					again usually fixes it.
+				</p>
+			{/if}
+			<div class="row">
+				<form method="POST" action="?/slackApp"><button class="button">Connect again</button></form>
+				<form method="POST" action="?/slackAppRemove">
+					<button class="button">Disconnect</button>
+				</form>
+			</div>
+		{:else}
+			<form method="POST" action="?/slackApp">
+				<button class="button primary">Connect Slack</button>
+			</form>
+			<p class="muted small">
+				You choose the workspace in Slack. The app can only send messages, to the people who link
+				their own account.
+			</p>
+		{/if}
+	</section>
+{/if}
+
 {#if data.slack}
 	<section class="panel form" id="slack">
-		<h2>Daily digest to Slack</h2>
+		<h2>Daily digest to a Slack channel</h2>
 		{#if form?.slackDone}<p class="flash" role="status">{form.slackDone}</p>{/if}
 		{#if form?.slackReason}<p class="flash error" role="alert">{form.slackReason}</p>{/if}
 		<p class="muted small">

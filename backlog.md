@@ -940,7 +940,7 @@ cache with the caller's permissions. Writes keep going through git, so the files
 whether to allow them is PM38's question.
 
 ### PM43 A Slack app: digest to each person, and Accept from Slack
-**Status:** todo · **Size:** M–L · **Type:** feature · **For:** agent
+**Status:** in progress · **Size:** M–L · **Type:** feature · **For:** agent.claude.opus · **Branch:** `feat/pm43-slack`
 
 Follows PM39's webhook digest. A Slack app installed per tenant by OAuth, with its bot token
 stored encrypted, sends each person a direct message with what waits on them. Each built item
@@ -948,6 +948,11 @@ gets **Accept** and **Send back** buttons. Needs: a link between a Slack user an
 user, and an interactivity endpoint that checks Slack's request signature. That endpoint makes
 the edit with the person's own stored GitHub token, the same path as the Board. Distribution to
 other workspaces is unlisted at first; a Slack Marketplace listing needs Slack's review.
+
+**Phase 1, built:** a team admin connects a workspace on *Settings*; each person links their own Slack
+account by signing in with Slack; each morning the app sends them a direct message with the daily
+email's content. Needs migration 023, and the Slack app made at api.slack.com/apps (see the pull request).
+**Phase 2:** the **Accept** and **Send back** buttons, through a signed interactivity endpoint.
 
 ### PM30 Alternate Git suppliers
 **Status:** todo · **Size:** M–L

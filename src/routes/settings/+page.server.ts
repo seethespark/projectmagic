@@ -3,6 +3,7 @@ import { emailSetting, removeEmail, setEmail, setEmailDigest } from '#lib/server
 import { clearSession } from '#lib/server/session.ts';
 import { lastAdminProblem } from '#lib/server/users.ts';
 import { batchPref } from '#lib/server/batch.ts';
+import { linkUrl, setSlackDigest, slackLinks, slackOn, unlinkSlack } from '#lib/server/slack.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -10,6 +11,7 @@ export const load: PageServerLoad = async ({ locals }) => ({
 	login: locals.user!.label,
 	loginEmail: locals.user!.loginEmail,
 	email: await emailSetting(locals.user!.id),
+	slack: await slackLinks(locals.user!.id),
 	batchEdits: await batchPref(locals.user!.id),
 	tenants: locals.tenants.map((t) => ({ id: t.id, name: t.name, role: t.role, status: t.status }))
 });
@@ -34,6 +36,21 @@ export const actions: Actions = {
 	emailRemove: async ({ locals }) => {
 		await removeEmail(locals.user!.id);
 		return { emailDone: 'Your address is removed.' };
+	},
+	// Their Slack account (PM43), linked by signing in with Slack.
+	slackLink: async ({ locals, url }) => {
+		if (!slackOn()) return fail(400, { slackReason: 'Slack isn’t set up on this server.' });
+		redirect(303, linkUrl(locals.user!.id, url.origin), { external: ['https://slack.com'] });
+	},
+	slackDigest: async ({ locals, request }) => {
+		const form = await request.formData();
+		const on = form.get('on') === '1';
+		await setSlackDigest(locals.user!.id, String(form.get('team')), on);
+		return { slackDone: `The daily Slack message is ${on ? 'on' : 'off'}.` };
+	},
+	slackUnlink: async ({ locals, request }) => {
+		await unlinkSlack(locals.user!.id, String((await request.formData()).get('team')));
+		return { slackDone: 'Your Slack account is unlinked.' };
 	},
 	delete: async ({ locals, request, cookies }) => {
 		const typed = String((await request.formData()).get('login') ?? '').trim();
