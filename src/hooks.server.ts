@@ -26,6 +26,7 @@ import { sessionUser } from '#lib/server/users.ts';
 import { error, redirect } from '@sveltejs/kit';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { errorText } from '#lib/core/ops.ts';
+import { crossSiteForm } from '#lib/core/csrf.ts';
 import { failed, recordError } from '#lib/server/ops.ts';
 // Registers the alerts' check after a recorded failure (PM55).
 import '#lib/server/alerts.ts';
@@ -39,6 +40,20 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.states = new Map();
 
 	const id = event.route.id;
+	if (
+		crossSiteForm({
+			method: event.request.method,
+			contentType: event.request.headers.get('content-type'),
+			origin: event.request.headers.get('origin'),
+			selfOrigin: event.url.origin,
+			routeId: id
+		})
+	) {
+		const message = `Cross-site ${event.request.method} form submissions are forbidden`;
+		return event.request.headers.get('accept') === 'application/json'
+			? Response.json({ message }, { status: 403 })
+			: new Response(message, { status: 403 });
+	}
 	const access = id === null ? null : ROUTES[id];
 	if (id !== null && !access) error(500, `Route ${id} has no access rule`);
 

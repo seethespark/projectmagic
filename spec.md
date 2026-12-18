@@ -1600,6 +1600,11 @@ Off until a tenant admin turns on *Members → People without a GitHub account*
 
 ### 11.2b Accept and Send back from Slack (PM43)
 
+SvelteKit's cross-site form check is off (`csrf.trustedOrigins: ['*']`), and `hooks.server.ts` makes it
+instead, before anything else (`core/csrf.ts`, BUG14): a `POST`, `PUT`, `PATCH` or `DELETE` with a form
+content type, or none, whose `Origin` isn't the app's own, is a 403. The one exception is a route that checks
+a signature over the whole request, which is only `/api/slack/interact`: Slack posts a form, with no `Origin`.
+
 Slack posts each press to `POST /api/slack/interact` (a `machine` route). Only a request whose
 `X-Slack-Signature` is `v0=` and the HMAC-SHA256, with the signing secret, of `v0:<timestamp>:<body>`, and
 whose timestamp is within five minutes, is read; anything else is 401. The press is the Project Magic person
