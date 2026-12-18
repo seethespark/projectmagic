@@ -72,6 +72,23 @@ describe('what needs permission to accept (PM70)', () => {
 		expect(needsAccept(B, blocked)).toBeNull();
 	});
 
+	it('lets them edit or comment on an item that waits on a named check', () => {
+		const built = to('**Status:** todo', "**Status:** built · **Waiting:** Sam's check");
+		const retitled = splice(built, { op: 'edit', id: 'AA1', change: { title: 'Renamed' } });
+		expect(needsAccept(built, retitled)).toBeNull();
+		const comment: Op = {
+			op: 'comment',
+			id: 'AA1',
+			by: 'Pat Lee',
+			named: true,
+			date: '2026-12-18',
+			text: 'Not yet.'
+		};
+		const commented = splice(built, comment);
+		expect(commented).toContain("**Status:** todo · **Waiting:** Sam's check");
+		expect(needsAccept(built, commented)).toBeNull();
+	});
+
 	it.each([
 		['text of a todo item', to('Text.', 'Other text.')],
 		['starting or blocking', to('**Status:** todo', '**Status:** blocked · **Waiting:** us')],
