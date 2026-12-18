@@ -1,0 +1,20 @@
+#!/bin/sh
+# gitleaks checks what is staged before every commit (standards.md §3, PM86). `make install` turns
+# this on with core.hooksPath. It uses gitleaks if it is installed, and otherwise its Docker image,
+# with the repository at the same path inside, so a worktree's link to its git directory still works.
+set -eu
+GITLEAKS_IMAGE=ghcr.io/gitleaks/gitleaks:v8.30.1
+top=$(git rev-parse --show-toplevel)
+if command -v gitleaks >/dev/null 2>&1; then
+	exec gitleaks git --pre-commit --staged --redact --no-banner "$top"
+elif command -v docker >/dev/null 2>&1; then
+	common=$(cd "$top" && cd "$(git rev-parse --git-common-dir)" && pwd)
+	exec docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+		-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+		-v "$top:$top:ro" -v "$common:$common:ro" -w "$top" \
+		"$GITLEAKS_IMAGE" git --pre-commit --staged --redact --no-banner "$top"
+else
+	echo 'pre-commit: gitleaks checks every commit for secrets. Install it (https://github.com/gitleaks/gitleaks)'
+	echo 'or Docker, then commit again.'
+	exit 1
+fi

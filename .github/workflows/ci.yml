@@ -3,8 +3,8 @@
 # Not on the push a merge makes to main: the same code already passed on the pull request, and
 # running it again only spends Actions minutes. Run it by hand from the Actions tab if needed.
 #
-# Two jobs, independent and in parallel: the unit tests, type check, lint and build, and the
-# Playwright suite, so a vitest failure doesn't hide a browser one or wait on it.
+# Three jobs, independent and in parallel: the unit tests, type check, lint and build; the
+# Playwright suite; and gitleaks. So a vitest failure doesn't hide a browser one or wait on it.
 name: CI
 
 on:
@@ -110,3 +110,20 @@ jobs:
             playwright-report
             test-results
           retention-days: 7
+
+  # Secrets (standards.md §3, PM86): the whole history, as the pre-commit hook only sees one
+  # machine's commits. Runs on Project Magic's own backlog edits too, as people type those.
+  # The image, not gitleaks-action, which needs a licence for an organisation's repositories.
+  secrets:
+    name: Secrets (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: gitleaks
+        run: >-
+          docker run --rm -v "$PWD:/repo" -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory
+          -e GIT_CONFIG_VALUE_0='*' ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
