@@ -23,6 +23,8 @@ export function githubAccessWith(gh: GitHubClient): GitHubAccess {
 				'GET',
 				`/user/memberships/orgs/${encodeURIComponent(org)}`
 			);
+			// 403: the App lacks Organization members (read), or an owner has not accepted it yet.
+			if (r.status === 403) return 'unknown';
 			return r.status === 200 && r.body.state !== 'pending' ? (r.body.role ?? null) : null;
 		},
 		async fetchInstallation(id) {

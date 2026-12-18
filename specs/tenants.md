@@ -105,8 +105,9 @@ exists. It no longer creates a tenant by itself (§11 covers a self-hosted copy'
 4. **Claim.** The installation is connected to the tenant if every check passes:
    - the person's own token can see the installation (`GET /user/installations` lists it);
    - **the person controls the account it is on**: it is their own user account, or they are an
-     admin of the organisation (`GET /user/memberships/orgs/{org}`, `role: admin`), or they are
-     the `sender` of the `installation` webhook that created it;
+     admin of the organisation (`GET /user/memberships/orgs/{org}`, `role: admin`, which needs
+     the App's *organization members read* permission; a 403 is reported as GitHub not saying,
+     not as "not an admin"), or they are the `sender` of the `installation` webhook that created it;
    - it isn't already connected to a tenant.
 
    A claim that fails says why. An installation connected to another tenant says so, and names no

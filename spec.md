@@ -1729,7 +1729,8 @@ the detail as a quote. A direct message from the app then links to the item, or 
 ### 11.3 GitHub and transport
 
 - **App permissions**: contents read and write, pull requests read and write, metadata read,
-  and, for PM9's delivery measures (§16), deployments read and actions read. Nothing else.
+  for PM9's delivery measures (§16) deployments read and actions read, and, so a claim can tell an
+  organisation's admins (§17.3, BUG21), organization members read. Nothing else.
 - Webhooks are verified against `GITHUB_WEBHOOK_SECRET`.
 - Rendered markdown is sanitised (`rehype-sanitize`'s default schema, plus `class` `language-*` on
   `code`). The documents come from repositories you own, but a branch can contain anything an agent
@@ -2325,6 +2326,11 @@ every check passes:
 - **the person controls its account**: they are the webhook's sender, it is their own user account,
   or they are an `admin` of the organisation (`GET /user/memberships/orgs/{org}`, not pending); else
   "You are not an admin of <account> on GitHub, so you cannot connect it. Ask an owner to do it."
+  GitHub answers that call only when the App has *organization members read* and the organisation
+  has accepted it; a 403 says "GitHub will not tell Project Magic whether you are an admin of
+  <account>. An owner of <account> needs to accept the App's updated permissions on GitHub, then
+  try again.", never "not an admin". An installation recorded on the redirect has no sender, so
+  without this check only its installer could ever claim it (BUG21).
 
 The claim itself is one conditional update (only while unclaimed or already this tenant's), so two
 people claiming at once can't both win; it sets `claimed_by` and, the first time, `claimed_at`, and
@@ -2619,7 +2625,8 @@ copy keeps `signup: closed`, billing off, and its tenant on a tier with no limit
   sees another's projects, people or audit. Platform admins see metadata, never content (§17.8).
 - *Denial of service:* plans cap members and projects (§17.6), and emailed invitations are limited per day.
 - *Elevation of privilege:* the last admin of a team can't be removed or demoted, which a database trigger
-  enforces as well as the code. A GitHub permission can raise a project role only where the team leaves
+  enforces as well as the code. Connecting an organisation needs its installer or one of its GitHub admins
+  (§17.3); a role GitHub won't disclose is refused, not assumed. A GitHub permission can raise a project role only where the team leaves
   roles to GitHub (§17.5).
 
 ## 18. Stack and build
