@@ -231,6 +231,32 @@ describe.skipIf(!url)('edits by someone with no GitHub account', () => {
 		expect(await edit('pat', wait('the new lawyer’s read'))).toMatchObject({ kind: 'merged' });
 	});
 
+	it('comment on a built item without dropping what it waits on', async () => {
+		const comment: Op = {
+			op: 'comment',
+			id: 'AA2',
+			by: 'Pat Lee',
+			named: true,
+			date: '2026-12-18',
+			text: 'Not yet.'
+		};
+		await sql!`update membership set may_accept = true where user_id = ${ids.sam}`;
+		await edit('sam', {
+			op: 'edit',
+			id: 'AA2',
+			change: {
+				meta: [
+					{ key: 'Status', value: 'built' },
+					{ key: 'Waiting', value: 'Dr Patel’s review' }
+				]
+			}
+		});
+		expect(await edit('pat', comment)).toMatchObject({ kind: 'merged' });
+		expect(hub.s.main).toMatch(
+			/### AA2[^\n]*\n\*\*Status:\*\* todo · \*\*Waiting:\*\* Dr Patel’s review/
+		);
+	});
+
 	it('write no title GitHub would act on into a commit', async () => {
 		const add: Op = {
 			op: 'add',

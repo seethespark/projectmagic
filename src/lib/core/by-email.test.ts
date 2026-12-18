@@ -8,6 +8,7 @@ import {
 	writtenName
 } from './by-email.ts';
 import { applyBatch } from './batch.ts';
+import { splice, type Op } from './splice.ts';
 
 const B = `# Backlog
 
@@ -59,11 +60,34 @@ describe('what needs permission to accept (PM70)', () => {
 			'**Status:** blocked · **Waiting:** the supplier’s quote'
 		);
 		const as = (w: string) => blocked.replace('the supplier’s quote', w);
-		expect(needsAccept(blocked, as("Sam's check"))).toContain('AA1');
+		expect(needsAccept(blocked, as('a check'))).toContain('AA1');
 		expect(needsAccept(blocked, B)).toContain('AA1');
 		expect(needsAccept(blocked, as('the new supplier'))).toBeNull();
-		expect(needsAccept(as("Sam's check"), as('a check'))).toBeNull();
+		expect(needsAccept(as("Dr Patel's review"), as('a check'))).toContain('AA1');
+		expect(needsAccept(as("Dr Patel's review"), as("Sam's check"))).toContain('AA1');
+		expect(needsAccept(as("the lawyer's read"), as("Sam's check"))).toContain('AA1');
+		expect(needsAccept(as("the lawyer's read"), as("the new lawyer's read"))).toBeNull();
+		expect(needsAccept(as("Sam's check"), as("Sam's check").replace('Text.', 'More.'))).toBeNull();
+		expect(needsAccept(as("Sam's check"), as('a check'))).toContain('AA1');
+		expect(needsAccept(as("Dr Patel's review"), as("Dr Patel's second review"))).toBeNull();
 		expect(needsAccept(B, blocked)).toBeNull();
+	});
+
+	it('lets them edit or comment on an item that waits on a named check', () => {
+		const built = to('**Status:** todo', "**Status:** built · **Waiting:** Sam's check");
+		const retitled = splice(built, { op: 'edit', id: 'AA1', change: { title: 'Renamed' } });
+		expect(needsAccept(built, retitled)).toBeNull();
+		const comment: Op = {
+			op: 'comment',
+			id: 'AA1',
+			by: 'Pat Lee',
+			named: true,
+			date: '2026-12-18',
+			text: 'Not yet.'
+		};
+		const commented = splice(built, comment);
+		expect(commented).toContain("**Status:** todo · **Waiting:** Sam's check");
+		expect(needsAccept(built, commented)).toBeNull();
 	});
 
 	it.each([
