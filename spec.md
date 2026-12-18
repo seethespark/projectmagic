@@ -617,7 +617,8 @@ set up. `scripts/sync.ts` (§12) never sets up repositories.
   re-synced in the background (stale-while-revalidate). The page always shows its sync time.
 - **After each sync** that ran, inference (§13) runs in the background for the project.
 - **A daily Vercel Cron run** (`GET /api/cron/sync`, `0 5 * * *`, `maxDuration` 300 s, with
-  `Authorization: Bearer <CRON_SECRET>`; 503 if the secret isn't set, 401 if it is wrong) does, in
+  `Authorization: Bearer <CRON_SECRET>`; 503 if the secret isn't set, 401 if it is wrong, compared in constant
+  time, BUG18) does, in
   order: re-list installations and projects; sync every active tenant's live, in-plan projects,
   longest since last synced first, until 40 s have been spent, the rest reported `deferred`; save
   every due batch (§10.5); delete `blob_text` older than 14 days; reconcile billing (§17.7); purge
@@ -646,7 +647,9 @@ set up. `scripts/sync.ts` (§12) never sets up repositories.
   accept, carry **Accept** and **Send back** (§11.2b). It answers `{ok: true, result:
   {"<owner>/<repo>": "ran" | "queued" | "deferred"}, digests: {sent, failed}}`. Each later step
   catches its own failure, so one doesn't stop the rest.
-- **A Refresh button** on every project page (`POST /p/{repo}/sync`) syncs now. It and the
+- **A Refresh button** on every project page (`POST /p/{repo}/sync`) syncs now, unless the last sync
+  was under a minute ago: anyone who can view the project can press it, and each sync spends the
+  installation's rate limit, so then it says so and doesn't (BUG19). It and the
   project header's other buttons (*Merge*, *Save now*, *Discard*, *Batch edits*) are sent from the
   page (`lib/in-place.ts`, asking for JSON), which then reloads its data where it is: the person may
   have opened another page, set filters or be typing by the time the answer comes (BUG4). Without
@@ -667,15 +670,15 @@ A sync is a few GraphQL calls and a few parses, so it fits comfortably in a func
 
 **Threats (STRIDE, PM95).**
 - *Spoofing:* a webhook is accepted only with GitHub's HMAC signature over the body, compared in constant
-  time (`webhook.ts`). The cron needs `CRON_SECRET` as a bearer token, compared as a plain string (BUG18).
+  time (`webhook.ts`). The cron needs `CRON_SECRET` as a bearer token, also compared in constant time (BUG18).
 - *Tampering:* what a repository holds is untrusted. It is parsed, never run, and its markdown is rendered
   through rehype-sanitize (`core/render.ts`). A delivery is acted on once (`webhook_delivery`).
 - *Repudiation:* every delivery is recorded with its outcome (PM52), and the sync's own runs in `job_run`.
 - *Information disclosure:* a sync reads only repositories the App is installed on, and a project's state
   goes only to those `can()` lets view it (§17.4).
-- *Denial of service:* syncs coalesce per project (§7.4). A bad signature is recorded as an error each time,
-  so anyone can fill the error list (BUG16). Any viewer can press refresh as often as they like, and each
-  press spends the installation's GitHub budget (BUG19).
+- *Denial of service:* syncs coalesce per project (§7.4). A bad signature is recorded at most once an hour,
+  so a stranger can't fill the error list (BUG16). Refresh is skipped within a minute of the last sync, so a
+  viewer can't spend the installation's GitHub budget by pressing it (BUG19).
 - *Elevation of privilege:* nothing in a repository changes who may do what. Roles come from GitHub's
   permissions or the team's own settings (§17.5), never from a file.
 
@@ -1085,8 +1088,8 @@ project and the item, linking to both. With nothing: "Nothing in the last 14 day
   the route's rule before anything loads (§11.2, `routes.ts`).
 - *Tampering:* item text, titles and documents come from repositories and are rendered through
   rehype-sanitize. An SVG from a branch is served with `content-security-policy: sandbox` and `nosniff`
-  (`image.ts`). The pages themselves send no Content-Security-Policy, so the sanitiser is the only guard
-  (BUG15).
+  (`image.ts`). Every page sends a Content-Security-Policy (§11.3, BUG15), so script that gets past the
+  sanitiser still doesn't run.
 - *Repudiation:* views change nothing.
 - *Information disclosure:* a project a person can't view is a 404, not a 403, so its name isn't confirmed.
   The demo reads no database (`demo.test.ts`).
@@ -1787,6 +1790,14 @@ and install it on the chosen repositories (*Only select repositories*).
 | `EMAIL_FROM` | the sender; default `Project Magic <notifications@projectmagic.work>` |
 | `CRON_SECRET` | set by Vercel; the daily cron route checks it |
 | `TEST_DATABASE_URL` | tests only: the Postgres the tenancy tests run against (§12) |
+
+- **What a page may load and run** (BUG15): every page sends a Content-Security-Policy (`kit.csp` in
+  `vite.config.ts`). Scripts come from this site, and the inline ones SvelteKit writes carry the
+  request's nonce. The one inline handler Svelte puts on images, `this.__e=event`, is allowed by its
+  hash, and no other. Styles may be inline, as Svelte writes style attributes, and fonts come from Google
+  Fonts. Images may come from any `https:` address, as a repository's docs show badges. A page can't be
+  framed. A form can lead only to this site, GitHub or Slack. `csp.e2e.ts` checks it against the
+  production build.
 
 ## 12. Code layout and testing
 
@@ -2730,7 +2741,11 @@ and records nothing before migration 016 (§2, *degrade, don't fail*).
   URL, which can name items), method, status, message, stack, user, tenant, project and build. The
   browser's uncaught errors and rejections, and a navigation's errors, are posted to
   `/api/client-error` (at most five a page load, each message once; extensions' errors and the
-  ResizeObserver warning ignored; 30 a minute per caller) and recorded the same way as `client`.
+  ResizeObserver warning ignored; 30 a minute per caller on each instance, and 300 an hour in all,
+  past which they are dropped, as a flood would otherwise grow the table, BUG17) and recorded the
+  same way as `client`. A message and stack are kept with their values taken out (BUG20,
+  `redact()`): the values a Postgres error quotes, tokens, long hashes and email addresses. So is a
+  job's error.
   Occurrences group by fingerprint: source, route and the message with numbers, shas, ids and quoted
   values taken out. A group can be resolved, and reopens when it happens again. The error page
   (`+error.svelte`) shows the reference and opens Feedback with it filled in.
@@ -2753,7 +2768,8 @@ and records nothing before migration 016 (§2, *degrade, don't fail*).
   (`edit catch-up`), and the page it returns to says it may be a few seconds behind (`?lag=1`).
 - **Webhook deliveries** (PM52) record their outcome (`sync started`, `projects listed`, `ignored`
   and why, including a repository with no project), detail and time. A bad signature is a
-  `webhook signature` failure; a body that isn't JSON answers 400 and is recorded.
+  `webhook signature` failure, recorded at most once an hour, as anyone can send one, and logged
+  each time (BUG16); a body that isn't JSON answers 400 and is recorded.
 - **The cron** (PM47) is a `cron_run` with each step's outcome, time and counts, saved after each
   step. Steps run on their own, so one that throws doesn't stop the rest: `sync` (ran, failed,
   queued, deferred, and the deferred ids), `pending edits`, `tidy`, `billing`, `purge tenants`,
@@ -2846,12 +2862,12 @@ listed at build time (`import.meta.glob`), as the files aren't deployed.
 - *Spoofing:* `/api/client-error` takes reports from anyone, signed in or not.
 - *Tampering:* reports are cut to size and their route checked against the form of ours.
 - *Repudiation:* errors, jobs and the cron are recorded with build and actor.
-- *Information disclosure:* records keep the route, never the full URL. But an error's message is stored as
-  thrown, so a database error can carry a value from the row, such as an email address (BUG20).
+- *Information disclosure:* records keep the route, never the full URL, and an error's message and stack
+  have their values taken out (BUG20, §22.1).
   `/api/health` is public and says the build and which settings are present, never their values. That is
   accepted, as an uptime check needs it.
-- *Denial of service:* `/api/client-error` limits each address to 30 a minute, but only per running instance
-  and in memory (BUG17). Records are kept 90 days.
+- *Denial of service:* `/api/client-error` limits each address to 30 a minute on each instance, and keeps
+  at most 300 reports an hour in all (BUG17). Records are kept 90 days.
 - *Elevation of privilege:* the ops pages need a platform admin.
 
 ## Appendix A. Routes

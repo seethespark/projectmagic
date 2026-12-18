@@ -154,7 +154,7 @@ signature over the whole request, and a Playwright test against the production b
 
 
 ### BUG15 The pages send no Content-Security-Policy
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** customer
 
 Found by PM95's STRIDE review (`spec.md` §9). Repository text is rendered through rehype-sanitize, and that is
 the only guard: a gap in the sanitiser, or a `{@html}` that skips it, would run script on the page. SvelteKit's
@@ -163,34 +163,34 @@ no framing, and forms posting only back to it, as Datamunger's web app does. Che
 the feedback dialog and the Slack and GitHub redirects still work under it.
 
 ### BUG16 Anyone can fill the error list with badly signed webhooks
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** agent
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** routine
 
 Found by PM95 (`spec.md` §7). `/api/github/webhook` records an error for every delivery whose signature is
 wrong, so a stranger posting in a loop fills `app_error` and can raise the alert. A wrong secret matters, but
 one record a run of them is enough: count refusals, and record one error per hour while they go on.
 
 ### BUG17 The browser's error reports are limited only per running instance
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** agent
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** routine
 
 Found by PM95 (`spec.md` §22). `/api/client-error` allows 30 reports a minute from one address, counted in
 memory, so each new serverless instance starts again and the limit barely holds. Count in the database, or
 cap the stored reports per error group, so a flood can't grow the table.
 
 ### BUG18 The cron secret is compared as a plain string
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** agent
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** routine
 
 Found by PM95 (`spec.md` §7). `/api/cron/sync` compares the bearer token with `!==`. Every other secret is
 compared in constant time (`crypto.ts`, `webhook.ts`): do the same here.
 
 ### BUG19 Any viewer can spend a team's GitHub budget by pressing refresh
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** agent
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** customer
 
 Found by PM95 (`spec.md` §7). `/p/[repo]/sync` needs only `view`, and syncs as often as it is posted. Syncs
 coalesce, but one after another they use the installation's rate limit, which the whole team shares. Skip
 a refresh within a minute of the last sync, and say so.
 
 ### BUG20 A recorded error can keep a value from the database, such as an email address
-**Status:** todo · **Size:** S–M · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check · **Size:** S–M · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** routine
 
 Found by PM95 (`spec.md` §22). `errorText` stores a message as thrown. Postgres puts the row's values in some
 messages (`Key (lower(login_email))=(pat@x.test) already exists`), and GitHub's can quote a path or a title.

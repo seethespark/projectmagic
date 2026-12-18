@@ -16,6 +16,7 @@ describe('ago', () => {
 		expect(ago('2026-08-01T12:00:00Z', now, 'en-US')).toBe('Aug 1, 2026');
 	});
 	it('says never for nothing', () => expect(ago(null)).toBe('never'));
+	it('shows a value that isn’t a date as it came', () => expect(ago('soon', now)).toBe('soon'));
 });
 
 describe('plural', () => {

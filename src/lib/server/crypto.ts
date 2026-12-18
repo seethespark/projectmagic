@@ -7,6 +7,13 @@ import {
 	timingSafeEqual
 } from 'node:crypto';
 
+/** Whether two secrets are the same, in constant time (BUG18). */
+export function sameSecret(a: string, b: string): boolean {
+	const x = createHmac('sha256', 'compare').update(a).digest();
+	const y = createHmac('sha256', 'compare').update(b).digest();
+	return timingSafeEqual(x, y);
+}
+
 /** `value.signature`, with an HMAC-SHA256 over the value. */
 export function sign(value: string, secret: string): string {
 	return `${value}.${createHmac('sha256', secret).update(value).digest('base64url')}`;

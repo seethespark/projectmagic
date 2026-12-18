@@ -26,3 +26,6 @@ spikes/*/out/
 
 # The GitHub App private key
 *.pem
+
+# inlang's plugin cache
+/project.inlang/cache

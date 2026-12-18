@@ -5,7 +5,10 @@ import { locale, m } from '#lib/text.ts';
 /** How long ago, in the reader's locale: "now", "12 min ago", "3 hr ago", "yesterday", then a date (PM92). */
 export function ago(iso: string | null | undefined, now = Date.now(), lang = locale()): string {
 	if (!iso) return m.time_never();
-	const s = Math.max(0, (now - Date.parse(iso)) / 1000);
+	const at = Date.parse(iso);
+	// Not a date: shown as it came, as before, rather than thrown.
+	if (Number.isNaN(at)) return iso;
+	const s = Math.max(0, (now - at) / 1000);
 	const rel = new Intl.RelativeTimeFormat(lang, { numeric: 'auto', style: 'short' });
 	if (s < 60) return rel.format(0, 'second');
 	if (s < 3600) return rel.format(-Math.floor(s / 60), 'minute');
