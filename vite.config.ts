@@ -29,7 +29,32 @@ export default defineConfig({
 			paths: { relative: false },
 			// '*' turns SvelteKit's cross-site form check off: hooks.server.ts does it instead, so that Slack's
 			// signed form posts get through (BUG14). Never list real origins here.
-			csrf: { trustedOrigins: ['*'] }
+			csrf: { trustedOrigins: ['*'] },
+			// What a page may load and run (BUG15). Scripts only with SvelteKit's nonce, so script that gets
+			// into a page some other way, past rehype-sanitize, doesn't run. Styles allow inline, as Svelte
+			// writes style attributes; images may come from anywhere, as a repository's docs show badges.
+			// Forms may lead on to GitHub and Slack, where sign-in and connecting go.
+			csp: {
+				mode: 'auto',
+				directives: {
+					'default-src': ['self'],
+					// Svelte renders `onload` and `onerror="this.__e=event"` on images, to replay events from before
+					// hydration: that exact text, and no other inline handler, may run.
+					'script-src': [
+						'self',
+						'unsafe-hashes',
+						'sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I='
+					],
+					'style-src': ['self', 'unsafe-inline', 'https://fonts.googleapis.com'],
+					'font-src': ['self', 'https://fonts.gstatic.com'],
+					'img-src': ['self', 'data:', 'https:'],
+					'connect-src': ['self'],
+					'object-src': ['none'],
+					'base-uri': ['self'],
+					'frame-ancestors': ['none'],
+					'form-action': ['self', 'https://github.com', 'https://slack.com']
+				}
+			}
 		})
 	],
 	test: {

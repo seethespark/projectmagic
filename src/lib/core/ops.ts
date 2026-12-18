@@ -214,6 +214,10 @@ const HOUR = 3_600_000;
 export const CRON_LATE_MS = 26 * HOUR;
 /** A sync claimed for longer than this is presumed dead (sync-runner's STUCK_MS). */
 export const STUCK_MS = 5 * 60_000;
+
+/** A refresh this soon after the last sync is skipped (BUG19): any viewer can press it, and each sync
+ * spends the installation's GitHub rate limit, which the whole team shares. */
+export const REFRESH_GAP_MS = 60_000;
 const age = (iso: string | null | undefined, now: number) =>
 	iso ? now - Date.parse(iso) : Infinity;
 

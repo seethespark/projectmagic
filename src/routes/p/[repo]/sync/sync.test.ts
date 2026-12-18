@@ -6,7 +6,8 @@ vi.mock('#lib/server/sync-runner.ts', () => ({
 	syncNow: async (id: string) => void synced.push(id)
 }));
 
-const { POST, REFRESH_GAP_MS } = await import('./+server.ts');
+const { POST } = await import('./+server.ts');
+const { REFRESH_GAP_MS } = await import('#lib/core/ops.ts');
 
 const press = (lastSyncAt: string | null) =>
 	POST({
