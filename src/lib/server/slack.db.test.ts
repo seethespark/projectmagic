@@ -105,9 +105,11 @@ describe.skipIf(!sql)('the Slack app', () => {
 			const method = to.replace('https://slack.com/api/', '');
 			const auth = new Headers(init.headers).get('authorization');
 			const body = String(init.body);
-			const params = auth
-				? (JSON.parse(body) as Record<string, unknown>)
-				: Object.fromEntries(new URLSearchParams(body));
+			expect(new Headers(init.headers).get('content-type')).toBe(
+				'application/x-www-form-urlencoded'
+			);
+			const params: Record<string, unknown> = Object.fromEntries(new URLSearchParams(body));
+			if (typeof params.blocks === 'string') params.blocks = JSON.parse(params.blocks);
 			const c = { method, token: auth?.replace('Bearer ', '') ?? null, params };
 			calls.push(c);
 			const answer = slack[method];
@@ -233,6 +235,18 @@ describe.skipIf(!sql)('the Slack app', () => {
 		const [a] =
 			await sql!`select data_json from audit_log where action = 'tenant.slack_app.removed'`;
 		expect(a.data_json).toMatchObject({ by: 'Slack' });
+	});
+
+	it('takes the app out of the old workspace when a team moves to another', async () => {
+		await install('ana');
+		slack['oauth.v2.access'] = () => ({
+			access_token: 'xoxb-2',
+			team: { id: 'T2', name: 'Other Slack' }
+		});
+		await install('ana');
+		const revoked = calls.filter((c) => c.method === 'auth.revoke');
+		expect(revoked.map((c) => c.token)).toEqual(['xoxb-1']);
+		expect((await S.slackApp(ids.acme))!.workspace).toBe('Other Slack');
 	});
 
 	it('keeps the token of another team in the same workspace when one disconnects', async () => {

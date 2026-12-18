@@ -15,6 +15,8 @@ import { db } from './db.ts';
 import { failed, missingSchema } from './ops.ts';
 import { DigestReads, whatWaitsOn } from './personal-digest.ts';
 import { tenantsOf } from './tenants.ts';
+import { can } from '#lib/core/access.ts';
+import { membershipsOf, userById } from './users.ts';
 
 /** What the bot may do: write to people, in its own direct messages. */
 const BOT_SCOPES = ['chat:write', 'im:write'];
@@ -50,18 +52,17 @@ export async function slackApi<T>(
 	params: Record<string, unknown>,
 	token?: string
 ): Promise<T & { ok: true }> {
-	const form = !token;
+	// Form posts, which every method takes (some take nothing else); blocks go as JSON text.
+	const body = new URLSearchParams();
+	for (const [k, v] of Object.entries(params))
+		body.set(k, typeof v === 'string' ? v : JSON.stringify(v));
 	const res = await fetch(`https://slack.com/api/${method}`, {
 		method: 'POST',
 		headers: {
-			'content-type': form
-				? 'application/x-www-form-urlencoded'
-				: 'application/json; charset=utf-8',
+			'content-type': 'application/x-www-form-urlencoded',
 			...(token ? { authorization: `Bearer ${token}` } : {})
 		},
-		body: form
-			? new URLSearchParams(params as Record<string, string>).toString()
-			: JSON.stringify(params),
+		body: body.toString(),
 		signal: AbortSignal.timeout(10_000)
 	});
 	if (!res.ok) throw new SlackRefused(method, `http_${res.status}`);
@@ -128,8 +129,13 @@ export async function finishInstall(
 			ok: false,
 			reason: 'That link has expired or isn’t yours. Start again from Settings.'
 		};
-	const team = (await tenantsOf(userId)).find((t) => t.id === tenantId);
-	if (team?.role !== 'admin')
+	const [user, tenants, memberships] = await Promise.all([
+		userById(userId),
+		tenantsOf(userId),
+		membershipsOf(userId)
+	]);
+	const tenant = tenants.find((t) => t.id === tenantId) ?? null;
+	if (!can(user, 'tenant.settings', { tenant, memberships }))
 		return { ok: false, reason: 'Only an admin of the team can add Slack to it.' };
 	const r = await slackApi<{
 		access_token: string;
@@ -143,6 +149,8 @@ export async function finishInstall(
 	});
 	if (!r.team?.id) return { ok: false, reason: 'Slack didn’t say which workspace it was.' };
 	const sealed = encrypt(r.access_token, TOKEN_ENCRYPTION_KEY);
+	const [before] = await db()<{ slack_team_id: string; bot_token_enc: string }[]>`
+		select slack_team_id, bot_token_enc from slack_install where tenant_id = ${tenantId}`;
 	await db().begin(async (tx) => {
 		await tx`insert into slack_install (tenant_id, slack_team_id, slack_team_name, bot_token_enc,
 				bot_user_id, origin, installed_by)
@@ -160,6 +168,15 @@ export async function finishInstall(
 			values (${tenantId}, ${userId}, 'tenant.slack_app.added', ${`tenant:${tenantId}`},
 				${tx.json({ workspace: r.team!.name })})`;
 	});
+	// Moving to another workspace takes the app out of the old one, unless another team uses it.
+	if (before && before.slack_team_id !== r.team.id) {
+		const [shared] =
+			await db()`select 1 from slack_install where slack_team_id = ${before.slack_team_id}`;
+		if (!shared)
+			await slackApi('auth.revoke', {}, decrypt(before.bot_token_enc, TOKEN_ENCRYPTION_KEY)).catch(
+				() => {}
+			);
+	}
 	return {
 		ok: true,
 		tenantId,
@@ -238,10 +255,17 @@ export async function finishLink(
 	const slackUser = me['https://slack.com/user_id'];
 	const team = me['https://slack.com/team_id'];
 	if (!slackUser || !team) return { ok: false, reason: 'Slack didn’t say who you are there.' };
-	const mine = new Set((await tenantsOf(userId)).map((x) => x.id));
-	const teams = await db()<{ tenant_id: string }[]>`
-		select tenant_id from slack_install where slack_team_id = ${team}`;
-	if (!teams.some((x) => mine.has(String(x.tenant_id))))
+	const [user, tenants] = await Promise.all([userById(userId), tenantsOf(userId)]);
+	const connected = new Set(
+		(
+			await db()<{ tenant_id: string }[]>`
+				select tenant_id from slack_install where slack_team_id = ${team}`
+		).map((x) => String(x.tenant_id))
+	);
+	const inOne = tenants.some(
+		(tenant) => connected.has(tenant.id) && can(user, 'tenant.view', { tenant, memberships: [] })
+	);
+	if (!inOne)
 		return {
 			ok: false,
 			reason: `None of your teams has added Project Magic to ${me['https://slack.com/team_name'] ?? 'that Slack workspace'}. Ask a team admin to connect it in Settings.`
