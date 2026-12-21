@@ -10,3 +10,4 @@ docs:
   - design/README.md
   - spikes/*/RESULT.md
 new_id_prefix: PM
+accept: all
