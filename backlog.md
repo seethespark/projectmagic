@@ -72,7 +72,7 @@ migrations are deleted and numbering starts at 1 again. The order becomes PM91, 
 
 
 ### PM89 Timestamps and logical deletes
-**Status:** built · **Waiting:** Nick's check, with PM91 · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `chore/pm91-schema-rebuild` · **Change:** customer
+**Status:** done · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `chore/pm91-schema-rebuild` · **Change:** customer
 
 Builds PM88's code for logical deletes, after PM91's new baseline has added `created_at`, `deleted_at` and
 `updated_at` by a trigger to every table (`docs/data-design.md` §4, §8). Code that sets `updated_at` is
