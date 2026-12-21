@@ -7,7 +7,7 @@ Magic can read its own backlog.
 ## After v0.1
 
 ### PM86 The standard's repo files, Makefile targets and gitleaks
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `chore/pm86-standard-files` · **Change:** routine
+**Status:** done · **Size:** S · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `chore/pm86-standard-files` · **Change:** routine
 
 Standards §2 and §3 *Security*. Project Magic has `README.md`, `spec.md`, `PROGRESS.md`, the backlog files,
 `.projectmagic.yml` and `PR-REVIEW.md`. It is missing:
@@ -41,7 +41,7 @@ Standards §1, stage 1: the problem, the first user and what is out of scope, wr
 never edit it. `spec.md` §1 has material to start from.
 
 ### PM88 Data design for the standard's data rules
-**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** person.nickwhiteley · **Branch:** `docs/pm88-data-design` · **Change:** routine
+**Status:** done · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** person.nickwhiteley · **Branch:** `docs/pm88-data-design` · **Change:** routine
 
 Standards §3 *Data* and `features.md` *Identifiers*, *Shadow logs*, *Erasure*. The data design is reviewed by
 a person before any migration is written, so this item writes `docs/data-design.md` and nothing else. PM89,
@@ -206,7 +206,7 @@ For review by Opus then assignment to Mistral
 PR #163 has instructions for setting up a new Slack app.  THis would be better stored as a repo artefact as a Slack manifest.  Create the manifest which can then be added into Slack. A person can then add the generated keys to settings or env vars.
 
 ### PM73 Say "team", not "tenant", to the people who use it
-**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm73-team-not-tenant` · **Change:** routine
+**Status:** done · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm73-team-not-tenant` · **Change:** routine
 
 The first thing a new person is asked to do is "Create a tenant". Say **team** in every sentence, label,
 button, page title, email and Slack message that a customer reads: the welcome and sign-in pages, the
@@ -255,7 +255,7 @@ Project Magic adds, which is reading it all. The overview card stays in the firs
 preferred; the board and item pictures are gone, and the founder's words are back.
 
 ### PM76 The batch edits switch moves to Settings
-**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm76-batch-switch-settings` · **Change:** routine
+**Status:** done · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm76-batch-switch-settings` · **Change:** routine
 
 "Batch edits are available" takes a bar on every project page, even with nothing to save. Move the
 on/off switch to `/settings`, with a sentence on what it does, and show the bar in
@@ -266,7 +266,7 @@ doesn't change.
 switch works from Settings, with and without JavaScript; and the checks pass.
 
 ### PM77 The List stops saying "the backlog" under every row
-**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm77-list-source-line` · **Change:** routine
+**Status:** done · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm77-list-source-line` · **Change:** routine
 
 The line under a row says where its status came from. "the backlog" is the usual answer, so it says
 nothing. Leave it out of List rows and Board cards when it is exactly that, and keep every other source
@@ -292,7 +292,7 @@ first: PM79, BUG11, BUG9, BUG10, BUG12 and PM81, and PM80 before launch. BUG1, B
 Not looked at: an answer from Ask, as no model was connected; joining by invitation; a real GitHub.
 
 ### PM79 A new project says what to do first
-**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
+**Status:** done · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus
 
 Found by PM78. After connecting, the List is where a new person first meets the product, and it is a dead
 end: a closed "Preamble" and "Drag a row onto another", with no rows. Other empty pages are no better:
@@ -326,7 +326,7 @@ their wording by themselves. When it is switched:
   promises 3 members and 3 projects, and a fresh database has no limit on either.
 
 ### PM82 Ask for an email address, and offer Slack, at sign-up
-**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `feat/pm82-ask-email` · **Change:** customer
+**Status:** done · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `feat/pm82-ask-email` · **Change:** customer
 
 Raised by Nick on 2026-12-17: Project Magic can't reach anyone outside its own pages. A GitHub
 sign-in gives no email address, and a team's Slack digest is set up by hand in its settings. Anyone who
@@ -358,7 +358,7 @@ the Slack digest. It needs migration 020 (`make migrate`). Only the daily email 
 reasons above are PM83.
 
 ### PM83 Tell people when something needs them, not only what waits
-**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `feat/pm83-email-problems` · **Change:** customer
+**Status:** done · **Size:** M · **Type:** feature · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `feat/pm83-email-problems` · **Change:** customer
 
 Follows PM44 and PM82, and proposed by Claude from PM82's list. The daily email says what is built or
 blocked. It doesn't yet say:
@@ -410,7 +410,7 @@ Found by PM78. Change words only, except for the address:
 - **Epics**, when empty, explains `### EP1 Title` before what an epic is for.
 
 ### PM22 Make the item form explain itself, and add Type
-**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm22-form-hints-type` · **Change:** routine
+**Status:** done · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm22-form-hints-type` · **Change:** routine
 
 Raised by Nick on 2026-10-15: the add item screen has no **Type**, and **Job** and **Plan tasks**
 don't say what they are.
@@ -432,7 +432,7 @@ don't say what they are.
 written in the file, a trailing ` — WORD`, doesn't change.
 
 ### PM72 Read the acceptance setting and each item's kind of change
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Change:** routine
+**Status:** done · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Change:** routine
 
 The first step of PM68, split out because it only reads and shows two values. Nothing is accepted by
 this item: no button, no edit and no change to how a status is worked out.
@@ -565,7 +565,7 @@ An acceptance made by rule (PM68) is never approved, so on a protected main it
 still waits for a person, along with any edit made after it on the same pull request.
 
 ### PM70 Members without a GitHub account can edit and reorder the backlog
-**Status:** built · **Waiting:** Nick's check · **Size:** L · **Type:** feature · **For:** agent.claude.opus · **Branch:** `feat/pm70-editing` · **Change:** customer
+**Status:** done · **Size:** L · **Type:** feature · **For:** agent.claude.opus · **Branch:** `feat/pm70-editing` · **Change:** customer
 
 Raised by Nick on 2026-12-16. Project managers and business analysts often have no GitHub account,
 and they are the people most likely to write items and set their order. Today signing in, being
@@ -601,7 +601,7 @@ Two limits: their comments aren't posted on an item's pull requests, and where m
 request that began with one of their edits waits for a person, because GitHub won't let the App approve its own.
 
 ### PM69 Raise an item from Slack
-**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **For:** person · **Branch:** `feat/pm69-slack-raise` · **Change:** customer
+**Status:** done · **Size:** M · **Type:** feature · **For:** person · **Branch:** `feat/pm69-slack-raise` · **Change:** customer
 
 Raised by Nick on 2026-12-16. Follows PM43, whose Slack app it needs, and PM70. Product managers, business
 analysts and support raise bugs, chores and ideas, and many of them have no GitHub account. From
@@ -1066,7 +1066,7 @@ Bloomprint today: BP12 and BP14 merged but still in review; F9 and C2 in progres
 with no branch.
 
 ### PM49 Background failures are recorded, not only logged
-**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **Epic:** EP2 · **For:** person
+**Status:** done · **Size:** M · **Type:** feature · **Epic:** EP2 · **For:** person
 
 Most work happens after the response, in `waitUntil` or the cron, and about 30 of its failures
 are only `console.error` lines. A `job_run` table records each background task: its kind (sync,
@@ -1095,7 +1095,7 @@ still there. Shown by PM51.
 Built, with `report.ts` for the sync's own modules (they run from `scripts/sync.ts` too, where a report is a log line). Also recorded: `github access`, `edit catch-up`, `webhook`. Records are kept 90 days.
 
 ### PM47 The daily cron can fail without anyone knowing
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Epic:** EP2 · **For:** person
+**Status:** done · **Size:** S · **Type:** bug · **Epic:** EP2 · **For:** person
 
 The cron (`api/cron/sync`) is the backstop for missed webhooks, and three things hide its
 failures. `syncNow()` returns `'ran'` when the sync failed (`runOnce` returns null, and
@@ -1497,7 +1497,7 @@ sync runs, it says the repositories are being added. A member is told to ask a t
 tenant awaiting approval says so. On Installations, *Nothing is connected yet* points to *Connect GitHub*.
 
 ### PM48 Errors get a reference, a record and a page
-**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
+**Status:** done · **Size:** M · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
 
 An unexpected error in a request is a bare 500 today, recorded only in Vercel's logs, and the
 person who hit it can't say which one it was. There is no `handleError` hook and no
@@ -1519,7 +1519,7 @@ Kept for 90 days. Shown by PM51.
 Built as written. Only SvelteKit's *unknown* errors are recorded: `error(403, …)` and 404s aren't faults. The Operations tab finds an error by the reference a person quotes.
 
 ### PM50 Sync history, and how long a project has been failing
-**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
+**Status:** done · **Size:** M · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
 
 `project.last_error` is one string that the next good sync clears, so a project that fails every
 other sync looks healthy half the time, and nobody can tell when it started.
@@ -1541,7 +1541,7 @@ Built: the history opens from *synced … ago* in each project's header rather t
 which is about the backlog's data; the Operations tab's project page has the full list.
 
 ### PM51 An Operations tab for platform admins
-**Status:** built · **Waiting:** Nick's check · **Size:** M–L · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
+**Status:** done · **Size:** M–L · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
 
 The one place a support engineer looks first. The admin overview counts tenants and nothing
 else today. `/admin/ops`, metadata only, each line linking to the tenant or project and to its
@@ -1564,7 +1564,7 @@ tenant page (`/admin/tenants/[id]`) shows the same lists for that tenant.
 Built, with fixes: *Sync now*, *Clear and sync*, *Release*, *Send it again*, *Run the cron now*, *Resolve*, *Check again* (a token), *List installations again* and *Check now* (alerts), each audited as `platform.ops.<action>`. A project on an installation whose token is refused is listed once, under the installation.
 
 ### PM52 Webhook deliveries say what happened to them
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
+**Status:** done · **Size:** S · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
 
 `webhook_delivery` records that a delivery arrived, not what came of it. Add its outcome (sync
 started, duplicate, ignored and why, failed and the error), how long it took, and the sync run it
@@ -1582,7 +1582,7 @@ Shown by PM51, with the last delivery per project on its Health panel.
 Built as written. A missed webhook is counted when a cron sync finds main moved and no delivery came since the last sync.
 
 ### PM53 GitHub calls: timeouts, retries and the API budget
-**Status:** built · **Waiting:** Nick's check · **Size:** S–M · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
+**Status:** done · **Size:** S–M · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
 
 `github-client.ts` has no timeout on any call (the model client has one, `models.ts`), never reads
 GitHub's rate-limit headers, and fails the whole sync on one 5xx. A hung call holds the project's
@@ -1604,7 +1604,7 @@ seconds per token, at once when under 20%; a refused token cleared by the next g
 again*.
 
 ### PM54 Tenants see their own integration health
-**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
+**Status:** done · **Size:** M · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
 
 Much of what goes wrong is put right by the tenant, not support, if they are told. A *Health*
 section on the tenant's settings lists, for its own projects, each problem and what to do:
@@ -1628,7 +1628,7 @@ Built: the Health section is on the tenant's Overview (`/tenant`), the digest's 
 Slack settings, and held edits are named on the project's pages too.
 
 ### PM55 Tell support when something breaks
-**Status:** built · **Waiting:** Nick's check · **Size:** S–M · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
+**Status:** done · **Size:** S–M · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
 
 Nothing above helps if nobody opens the screen. A platform setting holds a Slack webhook (stored
 encrypted, sent with the digest's code) and/or an email address for alerts. A check, run by the
@@ -1649,7 +1649,7 @@ when it is, so silence isn't mistaken for health.
 Built for Slack only: email waits for a sender (PM44). "No webhooks at all for six hours" became *missing webhooks* (PM52), as a quiet night isn't a fault. Alerts are set and tested under *Admin → Settings → Alerts*; conditions are tracked with no webhook set, so the Operations tab shows what is open.
 
 ### PM56 A health check, migration drift and the deployed version
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
+**Status:** done · **Size:** S · **Type:** feature · **Epic:** EP2 · **For:** person.nickwhiteley
 
 Seven places treat a missing table or column (`42P01`, `42703`) as "no data": `sync.ts`,
 `digest.ts`, `delivery-sync.ts`, `project-state.ts`, `batch.ts` and `delivery.ts`. That suits the
@@ -1668,7 +1668,7 @@ Built: `/api/health` is 503 when the database is down, a migration isn't applied
 stopped. The migrations a build ships are listed at build time, as the files aren't deployed.
 
 ### PM60 CI: tests and an automated review on every pull request
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** chore · **For:** agent
+**Status:** done · **Size:** S · **Type:** chore · **For:** agent
 
 Nothing runs the tests but the person who remembers to. Add GitHub Actions, as bloomprint has:
 
@@ -1688,7 +1688,7 @@ and server imports all validate them; none reaches a real service. With Postgres
 all 606 unit tests run and none skip.
 
 ### PM61 The sign-in page says Project Magic is in preview
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** feature · **For:** agent
+**Status:** done · **Size:** S · **Type:** feature · **For:** agent
 
 Asked for on 2026-10-27. The sign-in page reads the same whether anyone can start a team (`open`) or
 a new team waits for approval (`approval`), so someone signing in to the hosted service isn't told
@@ -1701,7 +1701,7 @@ copy (`closed`) and an `open` service read as before. Seen in light, dark and at
 a database at each mode.
 
 ### PM63 The major dependency updates
-**Status:** built · **Waiting:** Nick's check · **Size:** S–M · **Type:** chore · **For:** agent
+**Status:** done · **Size:** S–M · **Type:** chore · **For:** agent
 
 Asked for on 2026-10-27. With pr-reviewer v0.1.15 the PR review's H003 check reads versions
 correctly, and four packages are a major version behind: TypeScript 7, vitest 5, mermaid 12 and
@@ -1726,7 +1726,7 @@ Left from PM63; until they move, the PR review's H003 check fails on them.
   would let code use APIs that production doesn't have. Moving means running on Node 26: the
   project's Node version in Vercel, `node-version` in CI, then the types.
 ### PM62 A Feedback button in the header
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** feature · **For:** agent
+**Status:** done · **Size:** S · **Type:** feature · **For:** agent
 
 Asked for on 2026-10-27, as part of pre-launch. Feedback sits in the user menu, where nobody will
 find it. A *Feedback* button goes in the header, beside the user menu, opening the same dialog;
@@ -1748,7 +1748,7 @@ only when the query changes (`?bug`, `?epic`) or a refused form is reopened — 
 edit page already used.
 
 ### PM67 A backlog page crashes on duplicate list keys
-**Status:** built · **Waiting:** Nick's check · **Type:** bug · **For:** agent
+**Status:** done · **Type:** bug · **For:** agent
 
 Seen in production on 2026-11-27: one project's backlog page fails with Svelte's
 `each_key_duplicate` error while other projects open fine. Lists on the project pages were keyed
