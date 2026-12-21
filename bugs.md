@@ -6,7 +6,7 @@ Bugs found in this project, in the same format as `backlog.md`. Give each a `BUG
     **Status:** todo · **Type:** bug · **Found:** production · **Raised:** 2026-01-01 09:00
 
 ### BUG1 The unsaved edits bar runs the edit and its author together
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
+**Status:** done · **Size:** S · **Type:** bug · **Found:** development · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 Seen on 2026-10-19 while trying PM32: with batch edits on, the list of unsaved edits reads
 "comment on PT2by nickwhiteley", with no space before "by". It affects every pending edit's label.
@@ -14,7 +14,7 @@ The space at the start of `<span class="muted"> by {e.by}</span>` in `src/routes
 is dropped. Put the space outside the span, for example `{' '}<span class="muted">by {e.by}</span>`.
 
 ### BUG2 The Epics tab runs status counts together
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
+**Status:** done · **Size:** S · **Type:** bug · **Found:** development · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 Seen on 2026-10-19 while trying PM36: under an epic's bar, the counts read "0 of 2 done · 1 built,1
 todo", with no space after the comma. The `{#if i},{/if}` in the counts' `{#each}` in
@@ -33,7 +33,7 @@ still had it cached. The user client treated any 401 as fatal. Now `userClient` 
 fresh one. If GitHub refuses that one as well, it asks the person to sign in again instead of returning a 500.
 
 ### BUG4 Refreshing a project clears the filters and loses a half-written item
-**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **For:** agent
+**Status:** done · **Size:** M · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **For:** agent
 
 Reported by Nick on 2026-12-16: when the backlog syncs, the page redraws, filters are removed and
 what was typed into a new item can be lost. PM66 fixed one cause, the batch timer's reload, and is
@@ -59,7 +59,7 @@ Not covered: *Accept* on the Overview is still a plain post, and saving an item 
 it finishes still takes you to the saved item. There is no warning on leaving a half-written item.
 
 ### BUG5 A project address that doesn't exist shows a plain "404 Not found"
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent.claude.opus
+**Status:** done · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent.claude.opus
 
 `/p/<a name that isn't a project>` shows SvelteKit's bare fallback page, with no way back, instead of
 `src/routes/+error.svelte`. The access check in `src/hooks.server.ts` throws the 404 in the `handle`
@@ -73,7 +73,7 @@ plain member: a project that exists but isn't yours gives the same page and head
 `src/error.html` is styled too, for when the database is down.
 
 ### BUG6 A stray scrollbar at the end of the project tabs
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
+**Status:** done · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 Seen in Chrome on Linux at 1280px: a small vertical scrollbar at the right-hand end of the tabs. `.tabs`
 in `src/routes/p/[repo]/+layout.svelte` sets `overflow-x: auto`, which lets it scroll vertically too, and
@@ -81,21 +81,21 @@ the links' `margin-bottom: -1px` is the likely cause of the overflow. Tabs must 
 on a phone. Check `.tabs` in `src/app.css` for the same fault.
 
 ### BUG7 Labels spill over the edge of Board cards
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
+**Status:** done · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 With a long **For** value, such as `agent.claude.opus`, the labels at the top of a card run past its
 right-hand edge. Let `.top` and `.tags` in `src/routes/p/[repo]/board/+page.svelte` wrap. Check a card
 with a star, a bug label, a long For, an epic and a size.
 
 ### BUG8 Some filters are styled and others are browser defaults
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
+**Status:** done · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-16 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 On the List, Status, Job and Type have the app's style, while Epic and For don't; on the Board none do.
 The style is in the List page's own `<style>`, which doesn't reach `EpicFilter.svelte` and
 `AssigneeFilter.svelte`. Put one style where all of them get it, such as `FilterBar.svelte`.
 
 ### BUG9 On a phone, short pages spread the header down the screen
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
+**Status:** done · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 Found by PM78 at 390px. On any page shorter than the screen, such as Welcome, waiting for approval, or a new
 project's List, the logo, the project picker and the page drift apart with large gaps. A new person meets
@@ -103,7 +103,7 @@ this on every page of their first visit. `.shell` in `src/routes/+layout.svelte`
 `min-height: 100vh`, so its lines stretch to fill it. Add `align-content: flex-start` at 760px and below.
 
 ### BUG10 Some pages are wider than a phone
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
+**Status:** done · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 Found by PM78. At 390px these scroll sideways: Docs (200px too wide, so text runs off the screen), Audit
 (137), Installations (102), Branches (98), Members (95) and the add form (4). Let long names wrap, and
@@ -113,7 +113,7 @@ beside the tab picker: put it below.
 **Done when:** no page is wider than the screen at 390px.
 
 ### BUG11 A project still on its first sync is listed as "without a backlog"
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.claude.opus
+**Status:** done · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent.claude.opus
 
 Found by PM78. Straight after connecting GitHub, the Overview says "Also installed, without a backlog:
 projectmagic" of a repository that has one but hasn't been read yet. It stays until the page is loaded
@@ -130,13 +130,13 @@ too. Such a refresh now checks first that the server answers, and otherwise leav
 read successfully was tried again by every Overview that loaded; now it is at most every ten minutes.
 
 ### BUG12 Activity can't be reached on a phone
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
+**Status:** done · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 Found by PM78. At 760px and below the header links to Overview and Search, and neither it nor the user menu
 links to Activity. Add it to the user menu at that width.
 
 ### BUG13 An item in a backlog without sections can't be moved from its Edit page
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
+**Status:** done · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-17 · **Epic:** EP3 · **For:** agent · **Branch:** `fix/ep3-bugs`
 
 Found by PM70. Where `backlog.md` has no `##` headings, as a new project's doesn't, the *Move* menu offers only
 "Top of Bugs", and choosing it is refused. Dragging in the list works. The Add page has the same case and
@@ -145,7 +145,7 @@ offers the backlog itself, as section -1.
 **Done when:** the menu offers the top of the backlog and a place after each of its items.
 
 ### BUG14 Slack's button presses are refused before they reach Project Magic
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-18 · **Epic:** EP3 · **For:** person · **Branch:** `fix/slack-csrf` · **Change:** customer
+**Status:** done · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-18 · **Epic:** EP3 · **For:** person · **Branch:** `fix/slack-csrf` · **Change:** customer
 
 Found by Nick on #166. Slack posts presses to `/api/slack/interact` as a form, with no `Origin`, and
 SvelteKit's cross-site form check refused every one with a 403. It is off in dev, so the tests and the walk
@@ -154,7 +154,7 @@ signature over the whole request, and a Playwright test against the production b
 
 
 ### BUG15 The pages send no Content-Security-Policy
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** customer
+**Status:** done · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** customer
 
 Found by PM95's STRIDE review (`spec.md` §9). Repository text is rendered through rehype-sanitize, and that is
 the only guard: a gap in the sanitiser, or a `{@html}` that skips it, would run script on the page. SvelteKit's
@@ -163,34 +163,34 @@ no framing, and forms posting only back to it, as Datamunger's web app does. Che
 the feedback dialog and the Slack and GitHub redirects still work under it.
 
 ### BUG16 Anyone can fill the error list with badly signed webhooks
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** routine
+**Status:** done · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** routine
 
 Found by PM95 (`spec.md` §7). `/api/github/webhook` records an error for every delivery whose signature is
 wrong, so a stranger posting in a loop fills `app_error` and can raise the alert. A wrong secret matters, but
 one record a run of them is enough: count refusals, and record one error per hour while they go on.
 
 ### BUG17 The browser's error reports are limited only per running instance
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** routine
+**Status:** done · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** routine
 
 Found by PM95 (`spec.md` §22). `/api/client-error` allows 30 reports a minute from one address, counted in
 memory, so each new serverless instance starts again and the limit barely holds. Count in the database, or
 cap the stored reports per error group, so a flood can't grow the table.
 
 ### BUG18 The cron secret is compared as a plain string
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** routine
+**Status:** done · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** routine
 
 Found by PM95 (`spec.md` §7). `/api/cron/sync` compares the bearer token with `!==`. Every other secret is
 compared in constant time (`crypto.ts`, `webhook.ts`): do the same here.
 
 ### BUG19 Any viewer can spend a team's GitHub budget by pressing refresh
-**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** customer
+**Status:** done · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** customer
 
 Found by PM95 (`spec.md` §7). `/p/[repo]/sync` needs only `view`, and syncs as often as it is posted. Syncs
 coalesce, but one after another they use the installation's rate limit, which the whole team shares. Skip
 a refresh within a minute of the last sync, and say so.
 
 ### BUG20 A recorded error can keep a value from the database, such as an email address
-**Status:** built · **Waiting:** Nick's check · **Size:** S–M · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** routine
+**Status:** done · **Size:** S–M · **Type:** bug · **Found:** development · **Raised:** 2026-12-18 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug16-20-hardening` · **Change:** routine
 
 Found by PM95 (`spec.md` §22). `errorText` stores a message as thrown. Postgres puts the row's values in some
 messages (`Key (lower(login_email))=(pat@x.test) already exists`), and GitHub's can quote a path or a title.
