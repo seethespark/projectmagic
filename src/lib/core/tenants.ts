@@ -22,6 +22,20 @@ export function slugify(name: string): string {
 		.replace(/-+$/, '');
 }
 
+/** A slug that works for any valid name (PM81): the name's own slug, or `team` when that is too
+ * short or a reserved word, then `-2`, `-3`, …, always within 40 characters, skipping any `taken`. */
+export function chooseSlug(name: string, taken: (slug: string) => boolean): string {
+	const base = slugify(name);
+	const first = base.length >= 3 && !RESERVED.has(base) ? base : 'team';
+	if (!taken(first)) return first;
+	for (let n = 2; n < 1000; n++) {
+		const suffix = `-${n}`;
+		const candidate = `${first.slice(0, 40 - suffix.length).replace(/-+$/, '')}${suffix}`;
+		if (!taken(candidate)) return candidate;
+	}
+	return first;
+}
+
 const SLUG = /^[a-z0-9-]{3,40}$/;
 /** Slugs that would collide with the app's own addresses or read as the service itself. */
 const RESERVED = new Set([

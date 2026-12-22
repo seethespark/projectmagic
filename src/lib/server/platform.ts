@@ -221,6 +221,62 @@ export interface AuditRow {
 	data: unknown;
 }
 
+/**
+ * Audit targets in words, for one team's page (PM81): `user:<id>` to the member's login or name,
+ * `project:<id>` to the project's name, `installation:<id>` to its GitHub account, `github:<login>`
+ * to the login. Only things inside this team are looked up; anything else, and an emailed
+ * invitation's address, stays unlisted (the key is absent, so the page leaves the target blank).
+ */
+export async function auditTargets(
+	tenantId: string,
+	rows: { target: string | null }[]
+): Promise<Record<string, string>> {
+	const users = new Set<string>();
+	const projects = new Set<string>();
+	const installations = new Set<string>();
+	const logins = new Set<string>();
+	for (const r of rows) {
+		const t = r.target ?? '';
+		const i = t.indexOf(':');
+		if (i <= 0) continue;
+		const kind = t.slice(0, i);
+		const id = t.slice(i + 1);
+		if (kind === 'user' && isUuid(id)) users.add(id);
+		else if (kind === 'project' && isUuid(id)) projects.add(id);
+		else if (kind === 'installation' && isUuid(id)) installations.add(id);
+		else if (kind === 'github' && id) logins.add(id);
+	}
+	const out: Record<string, string> = {};
+	for (const login of logins) out[`github:${login}`] = login;
+	if (users.size) {
+		const found = await db()<{ id: string; label: string }[]>`
+			select a.account_id::text as id, coalesce(a.github_login, a.name) as label
+			from account a
+			where a.account_id = any(${[...users]}::uuid[]) and a.deleted_at is null
+			and exists (
+				select 1 from tenant_membership m
+				where m.tenant_id = ${tenantId} and m.account_id = a.account_id and m.deleted_at is null
+			)`;
+		for (const f of found) out[`user:${f.id}`] = f.label;
+	}
+	if (projects.size) {
+		const found = await db()<{ id: string; label: string }[]>`
+			select p.project_id::text as id, coalesce(p.config_json->>'name', p.repo) as label
+			from project p
+			where p.tenant_id = ${tenantId} and p.project_id = any(${[...projects]}::uuid[])
+			and p.deleted_at is null`;
+		for (const f of found) out[`project:${f.id}`] = f.label;
+	}
+	if (installations.size) {
+		const found = await db()<{ id: string; label: string }[]>`
+			select i.installation_id::text as id, i.github_account_login as label
+			from installation i
+			where i.tenant_id = ${tenantId} and i.installation_id = any(${[...installations]}::uuid[])`;
+		for (const f of found) out[`installation:${f.id}`] = f.label;
+	}
+	return out;
+}
+
 /** Newest first; a tenant's own, or the whole service's. */
 export async function auditLog(tenantId: string | null, limit = 200): Promise<AuditRow[]> {
 	const rows = await db()<

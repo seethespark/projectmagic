@@ -2,6 +2,7 @@
 	import Words from '#lib/components/Words.svelte';
 	import { m } from '#lib/text.ts';
 	import { ago } from '#lib/format.ts';
+	import { auditAction } from '#lib/audit-words.ts';
 
 	let { data } = $props();
 </script>
@@ -61,8 +62,11 @@
 		<table class="data">
 			<tbody>
 				{#each data.recent as a (a.at + a.action)}
+					{@const words = auditAction(a.action)}
 					<tr>
-						<td><code>{a.action}</code></td>
+						<td
+							>{#if words === a.action}<code>{a.action}</code>{:else}{words}{/if}</td
+						>
 						<td>{a.actor ?? m.words_the_service()}</td>
 						<td class="muted">{ago(a.at, Date.now())}</td>
 					</tr>

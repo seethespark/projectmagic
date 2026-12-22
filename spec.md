@@ -2458,10 +2458,11 @@ otherwise). The creator is its first `admin` (source `signup`), it starts on the
 becomes their current tenant. With sign-up `approval` (and not a platform admin) it is created
 `pending` ("New tenants wait for approval before they can connect GitHub. You will see a notice here
 until it is approved.") and they go to `/`; otherwise `active`, and they go to *Installations*. The
-form has **Name** only; the address is made from the name (lower-case letters, numbers and hyphens,
-at most 40, apostrophes dropped first, so "Ana's Bakery" is `anas-bakery`). Problems:
-"Give the tenant a name.", "Keep the name under 80 characters.", "That name is reserved.", "That
-address is taken." The page opens "Welcome to Project Magic" with either "You already
+form has **Name** only; the address is made from the name in the server, so a valid name always
+works (lower-case letters, numbers and hyphens, at most 40, apostrophes dropped first, so "Ana's
+Bakery" is `anas-bakery`; `team` when the name gives too little or a reserved word; `acme-2` when
+the address is taken, retrying on the unique violation). Problems: "Give the tenant a name.",
+"Keep the name under 80 characters." The page opens "Welcome to Project Magic" with either "You already
 belong to <tenants>. Go to it, or create another tenant here." or "You are not in a tenant yet. A
 tenant is your team: its people, its GitHub accounts and its settings. Create one, or ask a colleague
 to invite you to theirs.", then the full-tenant notice (from `?full=`), "You have been invited"
@@ -2786,8 +2787,12 @@ The actions: `tenant.created`, `tenant.migrated`, `tenant.settings`, `tenant.sla
 written `tenant:<id>`, `user:<id>`, `project:<id>`, `installation:<id>`, `github:<login>`,
 `tier:<id>` or `platform_setting:<key>`. The audit pages list the newest 300 (a tenant's overview
 the newest 8, a tenant's admin page the newest 20) with when, who, action, target and detail; the
-tenant admin's page says each action in plain words ("Created the team", not `tenant.created`), with
-the team itself as its target, and no raw JSON (PM81).
+tenant admin's page and the team overview's recent actions say each action in plain words ("Created
+the team", not `tenant.created` — `src/lib/audit-words.ts`, tested against this list), a support
+session with its reason, and each target in words where it can be looked up inside the team (the
+team itself, a member's login or name, a project's name, an installation's GitHub account, a
+`github:` login); anything else, and an emailed invitation's address, is left blank, and there is
+no raw JSON (PM81).
 
 ### 17.10 Migrating an existing deployment, and self-hosting
 
