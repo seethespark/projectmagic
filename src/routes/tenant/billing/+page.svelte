@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Words from '#lib/components/Words.svelte';
 	import { locale, m } from '#lib/text.ts';
 	import { formatId } from '#lib/core/ids.ts';
 	import { formatMoney } from '#lib/core/plans.ts';
@@ -55,7 +56,8 @@
 		</tbody>
 	</table>
 	<p class="muted small">
-		{data.ai ? m.billing_ai_included() : m.billing_ai_not_included()}
+		{#snippet state()}<b>{data.ai ? m.billing_included() : m.billing_not_included()}</b>{/snippet}
+		<Words message={m.billing_ai} parts={{ state }} />
 	</p>
 </section>
 

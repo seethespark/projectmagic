@@ -11,9 +11,14 @@ export function splitSlots<I extends Record<string, unknown>>(
 	slots: readonly string[],
 	values: Record<string, unknown> = {}
 ): Piece[] {
-	const inputs = { ...values };
+	// A value can be anything a person typed (a team's name), so it can't bring a mark of its own.
+	const inputs = Object.fromEntries(
+		Object.entries(values).map(([k, v]) => [k, typeof v === 'string' ? v.replaceAll(MARK, '') : v])
+	);
 	for (const slot of slots) inputs[slot] = `${MARK}${slot}${MARK}`;
 	return message(inputs as I)
 		.split(MARK)
-		.flatMap((part, i): Piece[] => (i % 2 ? [{ slot: part }] : part ? [{ text: part }] : []));
+		.flatMap((part, i): Piece[] =>
+			i % 2 && slots.includes(part) ? [{ slot: part }] : part ? [{ text: part }] : []
+		);
 }

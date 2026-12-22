@@ -47,10 +47,8 @@
 			{#if data.email.email}
 				<p>
 					{#if data.email.confirmed}
-						<Words
-							message={data.email.digest ? m.settings_email_is_on : m.settings_email_is_off}
-							parts={{ email: address }}
-						/>
+						{#snippet state()}<b>{data.email?.digest ? m.words_on() : m.words_off()}</b>{/snippet}
+						<Words message={m.settings_email_state} parts={{ state, email: address }} />
 					{:else if data.email.problem}
 						<Words
 							message={m.settings_email_problem}
@@ -116,10 +114,8 @@
 			{#each data.slack.links as l (l.team)}
 				<p>
 					{#snippet workspace()}<b>{l.workspace}</b>{/snippet}
-					<Words
-						message={l.digest ? m.settings_slack_is_on : m.settings_slack_is_off}
-						parts={{ workspace }}
-					/>
+					{#snippet state()}<b>{l.digest ? m.words_on() : m.words_off()}</b>{/snippet}
+					<Words message={m.settings_slack_state} parts={{ state, workspace }} />
 				</p>
 				<div class="buttons">
 					<form method="POST" action="?/slackDigest">
@@ -149,7 +145,9 @@
 		<section>
 			<h2>{m.ui_settings_inferred_statuses()}</h2>
 			<p class="muted">
-				{page.data.ai.optedOut ? m.settings_inferred_hidden() : m.settings_inferred_shown()}
+				{#snippet state()}<b>{page.data.ai?.optedOut ? m.words_hidden() : m.words_shown()}</b
+					>{/snippet}
+				<Words message={m.settings_inferred} parts={{ state }} />
 			</p>
 			<form method="POST" action="/settings/ai">
 				<input type="hidden" name="optOut" value={page.data.ai.optedOut ? '0' : '1'} />
@@ -164,10 +162,8 @@
 	<section>
 		<h2>{m.ui_settings_batch_edits()}</h2>
 		<p class="muted">
-			<Words
-				message={data.batchEdits ? m.settings_batch_on : m.settings_batch_off}
-				parts={{ setting, file }}
-			/>
+			{#snippet state()}<b>{data.batchEdits ? m.words_on() : m.words_off()}</b>{/snippet}
+			<Words message={m.settings_batch} parts={{ state, setting, file }} />
 		</p>
 		<form method="POST" action="/settings/batch">
 			<input type="hidden" name="on" value={data.batchEdits ? '0' : '1'} />

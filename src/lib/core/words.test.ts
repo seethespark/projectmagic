@@ -28,4 +28,17 @@ describe('splitSlots', () => {
 			{ slot: 'link' }
 		]);
 	});
+
+	it('takes the mark out of a value, which a person may have typed', () => {
+		const named = (p: { team: string; link: string }) => `In ${p.team}. ${p.link}`;
+		expect(splitSlots(named, ['link'], { team: 'Ac\uE000me' })).toEqual([
+			{ text: 'In Acme. ' },
+			{ slot: 'link' }
+		]);
+	});
+
+	it('never names a slot it was not given', () => {
+		const stray = () => 'a\uE000b\uE000c';
+		expect(splitSlots(stray, ['link'])).toEqual([{ text: 'a' }, { text: 'b' }, { text: 'c' }]);
+	});
 });
