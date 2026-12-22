@@ -3,6 +3,7 @@
 import { parseBacklog, type Item } from './backlog.ts';
 import { splice, SpliceError, type Op } from './splice.ts';
 import { routineCheck } from './accept.ts';
+import { problem, type Problem } from './problem.ts';
 
 /** Their name as it is written in a repository. They chose it, so only letters, numbers and plain
  * punctuation are kept: no `@`, which would mention someone, and no markdown. */
@@ -54,29 +55,28 @@ const JUDGED = ['change', 'waiting', 'comment', 'reply'] as const;
  * what else the `accept` setting judges a built one by (PM68): each could have it accepted with nobody
  * looking, once it is built. A specific reason can be changed for another one.
  */
-export function needsAccept(before: string, after: string): string | null {
+export function needsAccept(before: string, after: string): Problem | null {
 	const was = byId(before);
 	for (const [key, now] of byId(after)) {
 		const status = now.meta?.status;
 		const old = was.get(key)?.meta;
 		if ((old?.change ?? null) !== (now.meta?.change ?? null))
-			return `Setting the kind of change of ${now.id} is for someone who can accept items`;
+			return problem('accept.change_kind', { id: now.id });
 		const waited = old?.waiting ?? null;
 		const waits = now.meta?.waiting ?? null;
 		if (old && waits !== waited && !routineCheck(waited, []) && routineCheck(waits, 'anyone'))
-			return `${now.id} waits on ${waited}; only someone who can accept items can drop that`;
+			return problem('accept.drop_wait', { id: now.id, waits: waited ?? '' });
 		if (status !== 'done' && status !== 'built') continue;
-		if (old?.status !== status)
-			return `You can’t make ${now.id} ${status}: ask a team admin to let you accept items`;
+		if (old?.status !== status) return problem('accept.set_status', { id: now.id, status });
 		if (status === 'built' && JUDGED.some((k) => (old[k] ?? '') !== (now.meta![k] ?? '')))
-			return `${now.id} is built, and changing what it waits on is for someone who can accept items`;
+			return problem('accept.built_wait', { id: now.id });
 	}
 	return null;
 }
 
 /** The same for one edit, from the item's source as it is now, so a refusal comes at once and not
  * when a batch is saved. */
-export function opNeedsAccept(op: Op, source: string | null): string | null {
+export function opNeedsAccept(op: Op, source: string | null): Problem | null {
 	if (op.op === 'move' || op.op === 'remove') return null;
 	const before = op.op === 'add' ? '' : (source ?? '');
 	try {

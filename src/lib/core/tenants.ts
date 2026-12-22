@@ -1,4 +1,5 @@
 // Tenant names, slugs and the sign-up modes (specs/tenants.md §3.2, §8.1). Pure.
+import { problem, type Problem } from './problem.ts';
 
 export const SIGNUP_MODES = ['open', 'approval', 'closed'] as const;
 export type SignupMode = (typeof SIGNUP_MODES)[number];
@@ -33,19 +34,18 @@ const RESERVED = new Set([
 ]);
 
 /** Why a slug can't be used, or null. */
-export function slugProblem(slug: string): string | null {
-	if (!SLUG.test(slug)) return 'Use 3 to 40 lower-case letters, numbers and hyphens.';
-	if (slug.startsWith('-') || slug.endsWith('-'))
-		return 'A slug cannot start or end with a hyphen.';
-	if (RESERVED.has(slug)) return 'That name is reserved.';
+export function slugProblem(slug: string): Problem | null {
+	if (!SLUG.test(slug)) return problem('team.address_form');
+	if (slug.startsWith('-') || slug.endsWith('-')) return problem('team.address_hyphen');
+	if (RESERVED.has(slug)) return problem('team.address_reserved');
 	return null;
 }
 
 /** Why a tenant name can't be used, or null. */
-export function nameProblem(name: string): string | null {
+export function nameProblem(name: string): Problem | null {
 	const n = name.trim();
-	if (n.length < 2) return 'Give the team a name.';
-	if (n.length > 80) return 'Keep the name under 80 characters.';
+	if (n.length < 2) return problem('team.name_missing');
+	if (n.length > 80) return problem('team.name_too_long', { most: 80 });
 	return null;
 }
 

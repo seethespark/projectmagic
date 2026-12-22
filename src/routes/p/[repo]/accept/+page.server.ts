@@ -9,6 +9,7 @@ import { loadProjectState } from '#lib/server/project-state.ts';
 import { inline } from '#lib/server/views.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { sayCode } from '#lib/text.ts';
 
 async function judged(projectId: string) {
 	// As saved on main: an edit nobody has saved yet can't change what is covered.
@@ -48,7 +49,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 export const actions: Actions = {
 	default: async ({ locals, params, request }) => {
 		const picked = new Set((await request.formData()).getAll('item').map(String));
-		if (!picked.size) return fail(400, { message: 'Tick at least one item.', reauth: false });
+		if (!picked.size) return fail(400, { message: sayCode('accept.none_ticked'), reauth: false });
 		const { s, found } = await judged(locals.project!.id);
 		// Judged again now: an item that changed, or that the rules no longer cover, is left alone.
 		const items = s.items.filter(
@@ -57,7 +58,7 @@ export const actions: Actions = {
 		const changed = picked.size - items.length;
 		if (!items.length)
 			return fail(409, {
-				message: 'Those items have changed since this page loaded. Check the list and try again.',
+				message: sayCode('accept.items_changed'),
 				reauth: false
 			});
 		let out;
@@ -75,7 +76,11 @@ export const actions: Actions = {
 		// One file's commit landed and the next was refused: say so, rather than only count.
 		if (out.detail)
 			return fail(409, {
-				message: `Accepted ${out.saved} of ${items.length}. ${out.detail}`,
+				message: sayCode('accept.partly', {
+					saved: out.saved,
+					total: items.length,
+					detail: out.detail
+				}),
 				reauth: false
 			});
 		redirect(

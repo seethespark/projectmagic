@@ -14,6 +14,7 @@ import { signIn } from '#lib/server/users.ts';
 import { failed } from '#lib/server/ops.ts';
 import { error, redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { errorBody } from '#lib/text.ts';
 
 export const GET: RequestHandler = async ({ url, cookies }) => {
 	const saved = cookies.get('pm_oauth');
@@ -23,7 +24,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 		: { state: null, next: '/' };
 	const code = url.searchParams.get('code');
 	if (!code || !state || url.searchParams.get('state') !== state)
-		error(400, 'The sign-in link expired or was not started here. Try again.');
+		error(400, errorBody('signin.link_expired'));
 
 	const tokens = await exchangeCode(code, `${url.origin}/auth/github/callback`);
 	const gh = await currentUser(tokens.accessToken);

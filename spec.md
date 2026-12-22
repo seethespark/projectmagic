@@ -1667,6 +1667,8 @@ Off until a tenant admin turns on *Members → People without a GitHub account*
 - **Signing in** is by a link from `/signin`, sent to the address if it is somebody's: the answer is the
   same either way, and the sending happens after it. The link (`/signin/email/[token]`) works once, for
   15 minutes; one a minute and five an hour are sent. Opening it changes nothing until its button is pressed.
+  That page and an invitation's ask for the referrer policy `same-origin`, which keeps the token in their address
+  from other sites. Never `no-referrer`: a browser then sends the page's own form with `Origin: null` (BUG25).
 - They can't create a tenant or connect GitHub, and aren't offered for @mentions.
 
 ### 11.2b Accept and Send back from Slack (PM43)
@@ -1909,8 +1911,10 @@ The **locale** is a cookie, then the browser's language, then en-GB, set for eac
 middleware in `hooks.server.ts` and written into `<html lang>`. en-GB is the only locale so far. Dates,
 times and numbers go through `Intl` in it: `ago()` in `#lib/format.ts` is `Intl.RelativeTimeFormat`.
 
-Moved so far: team members and invitations (`members.ts`, `email-people.ts`, `lastAdminProblem`) and the
-Members page. The rest of the server's errors are PM92's second phase, and the other components are PM93.
+Every error the server answers with is a code: forms, endpoints, error pages, the edit path, Slack's replies and the
+admin's fixes. `sayCode(code, params)` gives its words at the edge, and `errorBody()` the body of an error page.
+`problem.test.ts` refuses a sentence where a code belongs. The words of the Slack forms, the daily messages, the
+attention list and every component but the Members page are PM93; an email's are PM99.
 
 ## 13. Built since v0.1, and later
 

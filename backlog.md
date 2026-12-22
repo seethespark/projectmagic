@@ -99,7 +99,7 @@ empty, so old ids in cookies, emails and Slack fail as expired ones do (§5.3). 
 again from the baseline on. Comes first of the data items.
 
 ### PM92 Error codes and the message catalogue
-**Status:** in progress · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus · **Branch:** `feat/pm92-message-catalogue`
+**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `feat/pm92-phase2-codes` · **Change:** customer
 
 Standards §3 *Code* and `features.md` *Errors and language*. Every error that crosses a boundary (form actions,
 API routes, the MCP server, Slack replies) gets a registered, dotted, lowercase code with parameters, never
@@ -113,11 +113,16 @@ a cookie or the browser, in `<html lang>`; `ago()` through `Intl`; the lint rule
 members and invitations moved, with the Members page. **Phase 2:** the rest of the server's errors (about 150
 sites in form actions, endpoints and `Result` reasons), and Slack replies.
 
+**Phase 2, built on 2026-12-22:** every error the server answers with is a registered code, Slack's replies
+included, and a test refuses a sentence in its place. It finishes `feat/pm92-phase2`, brought onto PM91's schema.
+
 
 ### PM93 Every component's words from the catalogue, and a pseudo-locale pass
 **Status:** todo · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent
 
-After PM92. About 90 components still hold their own words. Move every one into the catalogue, with the CI
+After PM92. About 90 components still hold their own words. So do the Slack forms and daily message
+(`core/slack.ts`), the admin's attention list (`core/ops.ts`), why an item isn't accepted (`core/accept.ts`) and
+`STATUS_NOTICE` (`core/tenants.ts`). Move every one into the catalogue, with the CI
 check turned on for all of `src/`. Then run one Playwright pass in the `en-XA` pseudo-locale to find
 anything still hard-coded. The catalogue and the check say how, so this needs no design work.
 

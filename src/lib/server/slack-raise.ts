@@ -20,6 +20,7 @@ import { failure, mayAct, told } from './slack-actions.ts';
 import { slackApi } from './slack.ts';
 import { tenantsOf } from './tenants.ts';
 import { membershipsOf, userById } from './users.ts';
+import { m, sayCode } from '#lib/text.ts';
 
 /** The projects a person may raise an item in now, from this workspace. */
 export async function raisable(userId: string, team: string) {
@@ -65,20 +66,10 @@ export async function openRaise(
 	if (!bot) return;
 	const open = (view: unknown) => slackApi('views.open', { trigger_id: triggerId, view }, bot);
 	if (!person)
-		return void (await open(
-			noticeView(
-				'Raise an item',
-				'Link your Slack account in your Project Magic settings first, then try again.'
-			)
-		));
+		return void (await open(noticeView(m.slack_raise_title(), sayCode('slack.not_linked'))));
 	const projects = await raisable(person, team);
 	if (!projects.length)
-		return void (await open(
-			noticeView(
-				'Raise an item',
-				'You can’t add items to any project connected to this workspace. Ask a team admin.'
-			)
-		));
+		return void (await open(noticeView(m.slack_raise_title(), sayCode('slack.no_projects'))));
 	let link: string | null = null;
 	if (from)
 		link = await slackApi<{ permalink: string }>(
@@ -103,10 +94,10 @@ export async function raiseFromSlack(
 	// Only a project whose team still connects this workspace, as the form offered.
 	const [connected] = await db()`select 1 from slack_installation
 		where slack_team_id = ${team} and tenant_id = ${may.project.tenantId} and deleted_at is null`;
-	if (!connected) return `${may.project.name}’s team no longer connects this Slack workspace.`;
+	if (!connected) return sayCode('slack.team_disconnected', { project: may.project.name });
 	const { user, project } = may;
 	const s = await loadProjectState(project.id, { pending: await edits.batching(user, project) });
-	if (!s.hasBacklog) return `${project.name} has no backlog to raise an item in.`;
+	if (!s.hasBacklog) return sayCode('slack.no_backlog', { project: project.name });
 	const inBugs = r.type === 'bug' && !!s.bugsFile;
 	const id = suggestId(inBugs ? s.bugPrefix : s.newIdPrefix, s.usedIds);
 	const item = raisedItem({
@@ -128,7 +119,7 @@ export async function raiseFromSlack(
 	try {
 		const result = await edits.edit(user, project, op, null, inBugs ? s.bugsFile : null);
 		const url = `${origin}/p/${project.param}/i/${encodeURIComponent(id)}`;
-		const said = told(id, 'Raised', result, origin);
+		const said = told(id, 'raised', result, origin);
 		return result.kind === 'merged' || result.kind === 'queued' || result.kind === 'pending'
 			? `${said} ${url}`
 			: said;

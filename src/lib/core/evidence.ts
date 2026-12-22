@@ -1,3 +1,4 @@
+import { problem, type Problem } from './problem.ts';
 // The evidence on a built item (PM39): what a person needs to accept it without leaving the page.
 // The merged PR that names the item, its diff size, its CI and its preview deployment (all read by
 // the delivery sync and kept on the PR's event), and the item's acceptance criteria.
@@ -133,7 +134,7 @@ export function digestMessage(projects: DigestProject[]): { text: string } | nul
 }
 
 /** Whether a URL is a Slack incoming webhook: https on hooks.slack.com, under /services/. */
-export function slackWebhookProblem(url: string): string | null {
+export function slackWebhookProblem(url: string): Problem | null {
 	try {
 		const u = new URL(url.trim());
 		if (
@@ -145,5 +146,5 @@ export function slackWebhookProblem(url: string): string | null {
 	} catch {
 		// falls through
 	}
-	return 'should be a Slack incoming webhook URL, starting https://hooks.slack.com/services/';
+	return problem('slack.webhook_form');
 }

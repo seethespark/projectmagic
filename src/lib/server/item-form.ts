@@ -2,6 +2,7 @@
 import type { ItemFormValues } from '#lib/core/edit-form.ts';
 import { assigneeProblem } from '#lib/core/assignee.ts';
 import { DEFAULT_TYPE, STATUSES, type Status } from '#lib/core/meta.ts';
+import { say, sayCode } from '#lib/text.ts';
 
 export type { ItemFormValues };
 
@@ -35,13 +36,13 @@ export function readBase(form: FormData): string {
 }
 
 export function problems(v: ItemFormValues): string | null {
-	if (!v.title) return 'A title is needed.';
-	if (/^###|\n/.test(v.title)) return 'The title is one line of text.';
-	if (v.job && !/^[A-Z]+$/.test(v.job)) return 'An area is one word in capitals, such as MONEY.';
-	if (v.type && !/^[A-Za-z0-9_-]+$/.test(v.type))
-		return 'Type is a single word, such as bug or chore.';
-	if (v.assignee && assigneeProblem(v.assignee)) return `For ${assigneeProblem(v.assignee)}.`;
+	if (!v.title) return sayCode('item.title_missing');
+	if (/^###|\n/.test(v.title)) return sayCode('item.title_one_line');
+	if (v.job && !/^[A-Z]+$/.test(v.job)) return sayCode('item.area_form');
+	if (v.type && !/^[A-Za-z0-9_-]+$/.test(v.type)) return sayCode('item.type_form');
+	const bad = v.assignee ? assigneeProblem(v.assignee) : null;
+	if (bad) return say(bad);
 	if (v.plan && v.plan.split(',').some((n) => !/^[0-9]+(\.[0-9]+)*[a-z]?$/.test(n.trim())))
-		return 'Plan tasks are numbers such as 46 or 5.8, separated by commas.';
+		return sayCode('item.plan_form');
 	return null;
 }

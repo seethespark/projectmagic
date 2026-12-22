@@ -15,13 +15,15 @@ import { attention } from '#lib/core/ops.ts';
 import { snapshot } from '#lib/server/ops-view.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { errorBody, m, sayCode } from '#lib/text.ts';
 
 /** The tenant the address names, as its uuid, or a 404. */
-const tenantParam = (id: string) => parseId('tenant', id) ?? error(404, 'Not found');
+const tenantParam = (id: string) =>
+	parseId('tenant', id) ?? error(404, errorBody('page.not_found'));
 
 export const load: PageServerLoad = async ({ params }) => {
 	const tenant = await tenantSummary(tenantParam(params.id));
-	if (!tenant) error(404, 'Not found');
+	if (!tenant) error(404, errorBody('page.not_found'));
 	const [report, overrides, view] = await Promise.all([
 		planReport(tenant.id),
 		tenantOverrides(tenant.id),
@@ -72,11 +74,11 @@ export const actions: Actions = {
 	move: async ({ locals, params, request }) => {
 		const form = await request.formData();
 		const action = String(form.get('action')) as TenantAction;
-		if (!ACTIONS.includes(action)) return fail(400, { reason: 'Unknown action.' });
+		if (!ACTIONS.includes(action)) return fail(400, { reason: sayCode('form.unknown_action') });
 		const tenant = await tenantSummary(tenantParam(params.id));
-		if (!tenant) error(404, 'Not found');
+		if (!tenant) error(404, errorBody('page.not_found'));
 		if (action === 'delete' && String(form.get('slug') ?? '').trim() !== tenant.slug)
-			return fail(400, { reason: 'Type the tenant’s address to confirm deleting it.' });
+			return fail(400, { reason: sayCode('form.type_to_confirm', { text: tenant.slug }) });
 		const r = await moveTenant(
 			tenant.id,
 			action,
@@ -88,12 +90,12 @@ export const actions: Actions = {
 			await asApp()
 				.send('DELETE', `/app/installations/${id}`)
 				.catch(() => null);
-		return { done: `Done: ${action}.` };
+		return { done: m.saved() };
 	},
 	tier: async ({ locals, params, request }) => {
 		const raw = String((await request.formData()).get('tier') ?? '');
 		const tier = raw === '' ? null : parseId('tier', raw);
-		if (raw !== '' && !tier) return fail(400, { reason: 'Choose a tier.' });
+		if (raw !== '' && !tier) return fail(400, { reason: sayCode('tier.choose') });
 		return done(await setTierOverride(locals.user!.id, tenantParam(params.id), tier));
 	},
 	quota: async ({ locals, params, request }) => {
@@ -128,4 +130,4 @@ export const actions: Actions = {
 };
 
 const done = (r: { ok: true } | { ok: false; reason: string }) =>
-	r.ok ? { done: 'Saved.' } : fail(400, { reason: r.reason });
+	r.ok ? { done: m.saved() } : fail(400, { reason: r.reason });

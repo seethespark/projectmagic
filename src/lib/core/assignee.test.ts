@@ -16,10 +16,13 @@ describe('assigneeProblem', () => {
 	});
 
 	it('rejects anything else', () => {
-		expect(assigneeProblem('nick')).toMatch(/person or agent/);
-		expect(assigneeProblem('@nickwhiteley')).toMatch(/person or agent/);
-		expect(assigneeProblem('agent..opus')).toMatch(/joined by dots/);
-		expect(assigneeProblem('person.nick whiteley')).toMatch(/joined by dots/);
+		expect(assigneeProblem('nick')?.code).toBe('assignee.kind');
+		expect(assigneeProblem('@nickwhiteley')?.code).toBe('assignee.kind');
+		expect(assigneeProblem('agent..opus')?.code).toBe('assignee.form');
+		expect(assigneeProblem('person.nick whiteley')).toEqual({
+			code: 'assignee.form',
+			params: { value: 'person.nick whiteley' }
+		});
 	});
 });
 

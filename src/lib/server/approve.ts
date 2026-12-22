@@ -3,6 +3,7 @@
 import { mayApprove, reviewFreePaths, wantsReview, type PullFacts } from '#lib/core/approve.ts';
 import { parseConfig } from '#lib/core/config.ts';
 import type { GitHubClient } from './github-client.ts';
+import { say, sayCode } from '#lib/text.ts';
 
 /** Also how our approval is recognised when it has to be withdrawn. */
 export const APPROVAL_BODY =
@@ -51,7 +52,7 @@ export async function withdraw(app: GitHubClient, repo: string, pr: number): Pro
 	for (const r of reviews)
 		if (r.state === 'APPROVED' && r.user?.type === 'Bot' && r.body === APPROVAL_BODY) {
 			const res = await app.send('PUT', `${repo}/pulls/${pr}/reviews/${r.id}/dismissals`, {
-				message: 'GitHub refused the merge, so Project Magic withdrew its approval.',
+				message: sayCode('approve.merge_refused'),
 				event: 'DISMISS'
 			});
 			gone &&= ok(res.status);
@@ -78,10 +79,10 @@ export async function vouch(
 	let pr: PullFacts;
 	for (let attempt = 0; ; attempt++) {
 		const r = await a.app.send<PullFacts>('GET', `${repo}/pulls/${number}`);
-		if (!ok(r.status)) return { why: `GitHub wouldn’t show the pull request: ${messageOf(r)}` };
+		if (!ok(r.status)) return { why: sayCode('approve.pr_unread', { said: messageOf(r) }) };
 		pr = r.body;
 		if (!expected || pr.head.sha === expected) break;
-		if (attempt === 2) return { why: 'the branch has moved' };
+		if (attempt === 2) return { why: sayCode('approve.branch_moved') };
 		await sleep(1000);
 	}
 	const base = pr.base.repo.default_branch;
@@ -93,9 +94,9 @@ export async function vouch(
 			`${repo}/contents/.projectmagic.yml?ref=${encodeURIComponent(base)}`
 		)
 	]);
-	if (!files || !commits) return { why: 'GitHub wouldn’t list what it changes' };
+	if (!files || !commits) return { why: sayCode('approve.changes_unread') };
 	if (!ok(config.status) && config.status !== 404)
-		return { why: `GitHub wouldn’t show .projectmagic.yml: ${messageOf(config)}` };
+		return { why: sayCode('approve.config_unread', { said: messageOf(config) }) };
 	const text =
 		config.status === 404 ? null : Buffer.from(config.body.content, 'base64').toString('utf8');
 	const shas = commits.map((c) => c.sha);
@@ -103,9 +104,8 @@ export async function vouch(
 		paths: reviewFreePaths(parseConfig(text, { name: repo, defaultBranch: base }).config),
 		ours: await a.ours(shas)
 	});
-	if (!decision.ok) return { why: decision.why };
-	if (!(await a.allowed(number, shas)))
-		return { why: 'someone whose edit it holds can no longer edit here' };
+	if (!decision.ok) return { why: say(decision.why) };
+	if (!(await a.allowed(number, shas))) return { why: sayCode('approve.editor_gone') };
 	return { sha: pr.head.sha };
 }
 
@@ -134,7 +134,7 @@ export async function approveAndMerge(
 			commit_id: checked.sha,
 			body: APPROVAL_BODY
 		});
-		if (!ok(review.status)) why = `GitHub refused the approval: ${messageOf(review)}`;
+		if (!ok(review.status)) why = sayCode('approve.refused', { said: messageOf(review) });
 		else
 			// The approval can take a moment to count. Any other refusal ends it at once, above all that
 			// the branch was modified: until it is withdrawn, it counts for what was just pushed.
@@ -143,7 +143,7 @@ export async function approveAndMerge(
 				const r = await merge(checked.sha);
 				if (ok(r.status) && r.body?.sha) merged = r.body.sha;
 				else {
-					why = `GitHub still refused the merge: ${messageOf(r)}`;
+					why = sayCode('approve.still_refused', { said: messageOf(r) });
 					if (r.status === 409 || !wantsReview(messageOf(r))) break;
 				}
 			}
