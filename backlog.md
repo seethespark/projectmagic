@@ -206,6 +206,10 @@ offered as `<repo>:EP3` (`epicChoices` in `src/lib/server/cross.ts`). This proje
 
 - **`epicChoices` adds a `label` to every choice**: `<repo> - EP3 <title>`, or `<repo> - EP3` where it has no
   title. The repo is the project's address, `project.param`, for this project (pass it in) and for others.
+- **An id that already names a repo is labelled from that repo**: `person-service - EP1`, never
+  `projectmagic - person-service:EP1`. `mine` holds these too: `epicsInUse` (`src/lib/server/item-view.ts`) adds
+  other repositories' epics that this project's items use, and one stays as it is when its repository is hidden
+  from the person or doesn't declare it. Read the id with `parseRef`.
 - **The `id` stays as it is**: `EP3` here, `<repo>:EP3` elsewhere. It is what the option puts in the field and in
   `backlog.md`, and writing `projectmagic:EP3` into this project's own file would only be noise.
 - **`ItemForm.svelte`** shows the label in the option instead of the title. The new and edit pages both use it.
@@ -213,8 +217,8 @@ offered as `<repo>:EP3` (`epicChoices` in `src/lib/server/cross.ts`). This proje
 - **Not in this item:** the filters on the List and Board, which list the epics this project's items are in.
 
 Tests first, in `src/lib/server/cross.test.ts`: `EP3` in two repositories gives two choices with different
-labels, this project's first with the id `EP3`; an epic with no title; and a repository addressed as
-`owner--repo`. Update the *Epics* paragraph of `spec.md` §13, which describes the field.
+labels, this project's first with the id `EP3`; an epic with no title; a repository addressed as
+`owner--repo`; and an epic in use here from a repository that is hidden, or doesn't declare it. Update the *Epics* paragraph of `spec.md` §13, which describes the field.
 
 
 ### PM84 Slack app manifest
