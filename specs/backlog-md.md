@@ -19,7 +19,9 @@ Project Magic's views, without adopting our conventions first. Phase 1 reads onl
   `TASK-12`, so the id is read from the YAML. Subtasks are dotted (`TASK-12.1`).
 
 **A spike comes first,** against real repositories including a large one. It settles the exact keys, how finished
-work is dated (§3) and what reading a folder on every branch costs.
+work is dated (§3) and what reading a folder on every branch costs. It also settles whether `completed/` counts
+towards the 2,000-file limit, since finished tasks pile up there. Over the limit, live tasks are read first and the
+project's health panel says the rest were left out.
 
 ## 3. What phase 1 does
 
