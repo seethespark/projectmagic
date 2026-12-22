@@ -11,6 +11,12 @@
 		open: m.billing_result_open,
 		unknown: m.billing_result_unknown
 	};
+	const STATUS: Record<string, () => string> = {
+		active: m.billing_status_active,
+		past_due: m.billing_status_past_due,
+		cancelled: m.billing_status_cancelled,
+		incomplete: m.billing_status_incomplete
+	};
 	const active = $derived(
 		data.subscriptions.find((s) => s.status === 'active' || s.status === 'past_due')
 	);
@@ -74,7 +80,7 @@
 									? 'active'
 									: s.status === 'past_due'
 										? 'pending'
-										: ''}">{s.status.replace('_', ' ')}</span
+										: ''}">{STATUS[s.status]?.() ?? s.status}</span
 							></td
 						>
 						<td class="muted">
