@@ -69,6 +69,8 @@ export default defineConfig(
 			'src/routes/admin/agents/+page.svelte',
 			'src/routes/help/**/*.svelte',
 			'src/lib/components/ServiceSettings.svelte',
+			'src/routes/admin/tiers/+page.svelte',
+			'src/routes/admin/tenants/\\[id\\]/+page.svelte',
 			'src/routes/admin/+layout.svelte',
 			'src/routes/admin/+page.svelte',
 			'src/routes/admin/audit/+page.svelte',
