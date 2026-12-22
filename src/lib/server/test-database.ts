@@ -27,8 +27,13 @@ export function testSql(name: string, max = 2): postgres.Sql | null {
 	return postgres(named(name), { prepare: false, max, onnotice: () => {} });
 }
 
-/** Empties the file's database and applies every migration, as `make migrate` would. */
-export async function freshSchema(name: string, sql: postgres.Sql): Promise<void> {
+/** Empties the file's database and applies every migration, as `make migrate` would. `before` runs ahead of
+ * the migration it is named by, to fill in what that one will find. */
+export async function freshSchema(
+	name: string,
+	sql: postgres.Sql,
+	before: Record<string, () => Promise<unknown>> = {}
+): Promise<void> {
 	const admin = postgres(url!, { prepare: false, max: 1, onnotice: () => {} });
 	try {
 		await admin.unsafe(`create database pm_test_${name}`);
@@ -38,12 +43,13 @@ export async function freshSchema(name: string, sql: postgres.Sql): Promise<void
 		await admin.end();
 	}
 	await sql.unsafe(
-		'drop schema if exists cache cascade; drop schema public cascade; create schema public'
+		'drop schema if exists cache cascade; drop schema if exists projectmagic_log cascade; drop schema public cascade; create schema public'
 	);
 	await sql`create table schema_migration (name text primary key, applied_at timestamptz not null default now())`;
 	for (const f of readdirSync('migrations')
 		.filter((f) => f.endsWith('.sql'))
 		.sort()) {
+		await before[f]?.();
 		await sql.unsafe(readFileSync(`migrations/${f}`, 'utf8'));
 		await sql`insert into schema_migration (name) values (${f})`;
 	}

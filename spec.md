@@ -621,7 +621,7 @@ the work is done, `initialised_at` is set. `scripts/sync.ts` (§12) never sets u
   order: re-list installations and projects; sync every active tenant's live, in-plan projects,
   longest since last synced first, until 40 s have been spent, the rest reported `deferred`; save
   every due batch (§10.5); delete `blob_text` older than 14 days; reconcile billing (§17.7); purge
-  tenants deleted more than 30 days ago (§17.8); delete `webhook_delivery` rows older than 14 days;
+  tenants deleted more than 30 days ago (§17.8); erase deleted accounts (§8.1); delete `webhook_delivery` rows older than 14 days;
   and post the **daily digest** (PM39) of each active tenant with a Slack webhook whose
   `digest_sent_on` isn't today: what waits on a person in each project with a backlog (agents'
   replies, then the founder queue, §16, oldest first, with its age and reason, each linked), sent
@@ -819,6 +819,50 @@ still has an active platform admin, raising `23514`.
 **Migrations:** `001_schema` is the baseline (PM91), with the starting data: a tier *Default* at
 position 1, `platform_setting.default_tier` set to it, and the flag `ai`, "AI: inferred statuses and
 Ask". Migrations after it are forward-only.
+
+### 8.1 Shadow logs, the actor and erasure (PM90)
+
+**Every entity and extension table has a log**, `projectmagic_log.<table>_log`, written by the database
+(`migrations/002_shadow_logs.sql`, `docs/data-design.md` §6): each row as it was after an insert (`op` `I`) or
+update (`U`), or as it was when deleted (`D`), with `log_id` (UUIDv7), `txid`, `logged_at` and `modified_by`. The
+triggers are one per statement. `log_exclusion` names the columns left out and why: secrets, a team's content,
+an address or Slack account that goes when its person removes it, and bookkeeping the service writes as it works; an update of nothing else writes no row. `log_exemption` names the
+tables with no log and why. A write to a table with a column in neither the log nor `log_exclusion` fails, so
+**a migration that adds a column to a logged table ends with `select projectmagic_log.shadow('<table>')`**, or
+excludes it.
+
+**The actor.** Code changes an entity only through `change(tx => …)`, a transaction, or `` write`…` ``, one
+statement (`src/lib/server/actor.ts`), which set `app.modified_by` for that transaction to the request's person:
+the signed-in account, or the one a signed Slack request is linked to. The sync and the cron run as nobody, even
+when a person started them. A test refuses a write to a logged table that goes round them.
+
+***Admin → Audit → Every change to the data*** (`/admin/audit/changes`) lists the logs newest first, 100 a page, by table,
+row, person and day: when, who (or *the service*), the table, the row's id, and *added*, *changed* with the names of
+the columns, *removed* or *erased*. What a column held never leaves the database.
+
+**Erasure.** Deleting an account clears it at once (§17.9) and adds a row to `erasure_ledger` (`account_id`,
+`requested_by_account_id`, `completed_at`, `scrubbed_json`). The next cron's `erasures` step, or `make erase`, calls
+`projectmagic_log.erase_account`, which takes every login and sign-in address the account had from its log, and its
+email address, then scrubs the account, its email and Slack rows, invitations that are over, its feedback comments,
+its edits' errors, its finished held edits, and every audit entry, error, job, cron step, alert and webhook note that
+holds one of those logins or addresses as a whole word, in the tables and their logs. It doesn't search for the
+person's name, which other people may share and nothing writes there. Each logged row scrubbed gets an `X` row. An
+invitation still open is left, as the person may yet accept it; the same step takes the login and address from every
+invitation that closed without being accepted (`clear_lapsed_invitations`). Migration 002 asks for the erasure of
+accounts deleted before it. Edit attempts and memberships stay, pointing to *Deleted person*. A failure is recorded
+and tried again the next day.
+
+**Threats (STRIDE).**
+- *Spoofing:* the actor comes from the session or Slack's signature, never from a form. A change with none says so.
+- *Tampering:* nothing in the app writes to a log except by changing the table. The app still connects as the
+  schema's owner, which could; PM90's second phase gives it a role that can't.
+- *Repudiation:* this is the record. A change outside the app is logged too, with no actor.
+- *Information disclosure:* secrets are excluded by name, and a test looks for them. The page shows column names, to
+  platform admins only, by `can()`. Erasure covers the logs.
+- *Denial of service:* a log row costs one insert per statement, and bookkeeping writes none. Logs aren't yet cut by
+  age; the page reads by index, a page at a time.
+- *Elevation of privilege:* the trigger and the erasure run as their owner with an empty `search_path`, and nobody
+  else may call them.
 
 ## 9. The views
 
@@ -2611,7 +2655,7 @@ units, GBP); a blank price takes it off sale and moves nobody.
   enable, disable, reorder), *Users* (search by login or name; their tenants; disable or enable across
   the service, refused for a last admin), *Installations* (every installation, its account, tenant or
   *unclaimed*, age; uninstall an unclaimed one), *Settings* (sign-up mode, default tier), *Feedback*
-  (§19), *Audit* (every platform action and support session).
+  (§19), *Audit* (every platform action and support session, and every change to the data, §8.1).
 
 Every admin action is written to `audit_entry` with who, what, the target and the before and after.
 The actions: `tenant.created`, `tenant.migrated`, `tenant.settings`, `tenant.slack.set`,
@@ -2802,7 +2846,7 @@ attention are pure (`src/lib/core/ops.ts`); recording is `src/lib/server/ops.ts`
   each time (BUG16); a body that isn't JSON answers 400 and is recorded.
 - **The cron** (PM47) is a `cron_run` with each step's outcome, time and counts, saved after each
   step. Steps run on their own, so one that throws doesn't stop the rest: `sync` (ran, failed,
-  queued, deferred, and the deferred ids), `pending edits`, `tidy`, `billing`, `purge tenants`,
+  queued, deferred, and the deferred ids), `pending edits`, `tidy`, `billing`, `purge tenants`, `erasures`,
   `digest`, `alerts`. A failed project or digest doesn't fail its step; each is its own problem. A
   run with a failed step answers 500, so Vercel's cron log shows it too. The cron skips projects on
   a suspended installation.
@@ -2925,7 +2969,7 @@ tenant and 404 for a project the person can't view.
 | `/tenant/billing`, `/tenant/billing/return` | `tenant.billing` | §17.7 |
 | `/tenant/audit` | `tenant.audit` | §17.9 |
 | `/tenant/delete` | `tenant.delete` | §17.8 |
-| `/admin`, `/admin/tenants`, `/admin/tenants/[id]`, `/admin/installations`, `/admin/audit`, `/admin/feedback` | `platform.tenants` | §17.9 |
+| `/admin`, `/admin/tenants`, `/admin/tenants/[id]`, `/admin/installations`, `/admin/audit`, `/admin/audit/changes`, `/admin/feedback` | `platform.tenants` | §17.9 |
 | `/admin/ops`, `/admin/ops/errors`, `/admin/ops/errors/[fingerprint]`, `/admin/ops/jobs`, `/admin/ops/webhooks`, `/admin/ops/project/[id]` | `platform.tenants` | §22 |
 | `/admin/settings` | `platform.settings` | §17.8, §22.4 |
 | `/admin/tiers` | `platform.tiers` | §17.6 |

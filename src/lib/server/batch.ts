@@ -4,6 +4,7 @@
 import { applyBatch, opItem, type PendingOp } from '#lib/core/batch.ts';
 import type { Op } from '#lib/core/splice.ts';
 import type { StoredBacklog } from '#lib/core/state.ts';
+import { write } from './actor.ts';
 import { db } from './db.ts';
 import { installationClient } from './github-app.ts';
 import { fetchBlobs, parseBlob } from './sync.ts';
@@ -68,7 +69,7 @@ export async function queue(
 	base: string | null,
 	file: string | null
 ): Promise<number> {
-	const [r] = await db()<{ n: number }[]>`
+	const [r] = await write<{ n: number }[]>`
 		with added as (
 			insert into pending_edit (project_id, account_id, file, item_id, op, base)
 			values (${projectId}, ${userId}, ${file}, ${opItem(op)}, ${db().json(JSON.parse(JSON.stringify(op)))}, ${base})
@@ -80,7 +81,7 @@ export async function queue(
 
 /** False when a save holds the edit: it may already be on its way to main, so it stays. */
 export async function discard(projectId: string, id: string): Promise<boolean> {
-	const gone = await db()`update pending_edit set deleted_at = now()
+	const gone = await write`update pending_edit set deleted_at = now()
 		where project_id = ${projectId} and pending_edit_id = ${id} and deleted_at is null
 		and (claimed_at is null or claimed_at < now() - ${STALE_CLAIM}::interval) returning pending_edit_id`;
 	return gone.length > 0;

@@ -14,7 +14,7 @@
 <PublicPage>
 	<article class="prose">
 		<h1>Privacy policy</h1>
-		<p class="muted">Last updated 18 December 2026</p>
+		<p class="muted">Last updated 22 December 2026</p>
 
 		<h2>Who we are</h2>
 		<p>
@@ -150,10 +150,14 @@
 				deleted.
 			</li>
 			<li>
-				Deleting your account (<em>Settings → Delete your account</em>) removes your account, your
-				GitHub token, your email address, your preferences and your feedback at once. Records of
-				edits and admin actions stay with their team, no longer linked to you. Commits you made stay
-				in your repositories on GitHub.
+				Deleting your account (<em>Settings → Delete your account</em>) signs you out and clears
+				your account, your GitHub token and your preferences at once. Within a day your name, login,
+				email address and Slack link, and the words of your feedback, are erased from our records
+				too. An invitation to you that is still open keeps your login or address until it is
+				accepted, withdrawn or 14 days old. Records of edits and admin actions stay with their team,
+				no longer linked to you. If a team is connected to GitHub through your personal account,
+				that connection keeps the account’s login until the team disconnects it. Commits you made
+				stay in your repositories on GitHub.
 			</li>
 		</ul>
 

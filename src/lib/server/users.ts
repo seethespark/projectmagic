@@ -4,6 +4,7 @@
 import { BOOTSTRAP_ADMIN_GITHUB_LOGIN, TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import type { Membership, User } from '#lib/core/access.ts';
 import { encrypt } from './crypto.ts';
+import { change, write } from './actor.ts';
 import { db } from './db.ts';
 import type { GitHubUser, UserTokens } from './github-app.ts';
 import type { SignupMode } from '#lib/core/tenants.ts';
@@ -103,39 +104,37 @@ export async function signIn(
 	admitted: () => Promise<boolean> = async () => false
 ): Promise<SignInResult> {
 	const sealed = tokens.refreshToken ? encrypt(tokens.refreshToken, TOKEN_ENCRYPTION_KEY) : null;
-	return db()
-		.begin(async (tx) => {
-			let [row] = await tx<UserRow[]>`
+	return change(async (tx) => {
+		let [row] = await tx<UserRow[]>`
 			update account
 			set github_login = ${gh.login}, name = ${gh.name},
 				refresh_token_enc = coalesce(${sealed}, refresh_token_enc),
 				refresh_token_expires_at = coalesce(${tokens.refreshExpiresAt}, refresh_token_expires_at)
 			where github_id = ${gh.id} and deleted_at is null
 			returning account_id, github_id, github_login, name, platform_role, disabled_at`;
-			if (!row) {
-				const bootstrap = BOOTSTRAP_ADMIN_GITHUB_LOGIN?.toLowerCase() === gh.login.toLowerCase();
-				// Serialise concurrent first sign-ins, so only one bootstrap admin is made.
-				await tx`lock table account in share row exclusive mode`;
-				const [{ admins }] = await tx<{ admins: number }[]>`
+		if (!row) {
+			const bootstrap = BOOTSTRAP_ADMIN_GITHUB_LOGIN?.toLowerCase() === gh.login.toLowerCase();
+			// Serialise concurrent first sign-ins, so only one bootstrap admin is made.
+			await tx`lock table account in share row exclusive mode`;
+			const [{ admins }] = await tx<{ admins: number }[]>`
 				select count(*)::int as admins from account where platform_role = 'admin' and deleted_at is null`;
-				const first = bootstrap && admins === 0;
-				if (!first && signup === 'closed' && !(await admitted()))
-					return { ok: false, reason: 'not-invited' } as const;
-				[row] = await tx<UserRow[]>`
+			const first = bootstrap && admins === 0;
+			if (!first && signup === 'closed' && !(await admitted()))
+				return { ok: false, reason: 'not-invited' } as const;
+			[row] = await tx<UserRow[]>`
 				insert into account (github_id, github_login, name, platform_role, refresh_token_enc, refresh_token_expires_at)
 				values (${gh.id}, ${gh.login}, ${gh.name}, ${first ? 'admin' : 'none'}, ${sealed}, ${tokens.refreshExpiresAt})
 				returning account_id, github_id, github_login, name, platform_role, disabled_at`;
-			}
-			if (row.disabled_at) return { ok: false, reason: 'disabled' } as const;
-			return { ok: true, user: toUser(row) } as const;
-		})
-		.then(async (r) => {
-			// A new sign-in mends a refused refresh (PM54).
-			if (r.ok && sealed)
-				await db()`update account set refresh_error = null, refresh_error_at = null
+		}
+		if (row.disabled_at) return { ok: false, reason: 'disabled' } as const;
+		return { ok: true, user: toUser(row) } as const;
+	}).then(async (r) => {
+		// A new sign-in mends a refused refresh (PM54).
+		if (r.ok && sealed)
+			await write`update account set refresh_error = null, refresh_error_at = null
 				where account_id = ${r.user.id} and refresh_error is not null`;
-			return r;
-		});
+		return r;
+	});
 }
 
 export interface UserSummary {
@@ -220,7 +219,7 @@ export async function setUserDisabled(
 		if (why) return { ok: false, problem: why };
 	}
 	try {
-		await db().begin(async (tx) => {
+		await change(async (tx) => {
 			await tx`update account set disabled_at = ${disabled ? tx`now()` : null}
 				where account_id = ${userId} and deleted_at is null`;
 			await tx`insert into audit_entry (tenant_id, actor_account_id, action, target)

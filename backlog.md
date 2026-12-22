@@ -81,12 +81,17 @@ person scrubs their PII into a tombstone. Tests show a deleted row stays out of 
 used to miss it.
 
 ### PM90 Shadow logs and an Audit page
-**Status:** todo · **Size:** M–L · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** in progress · **Size:** M–L · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus · **Branch:** `feat/pm90-shadow-logs`
 
 Builds PM88's shadow logs: a `<table>_log` for every entity table, filled by trigger with the actor, the
 operation and the row. Erasure scrubs log rows too. The platform admin gains `features.md`'s Audit page: by
 table, row, actor and time, metadata only, never a tenant's content. `audit_log` and `edit_log` are folded in
 or kept, as PM88 decides.
+
+**Phase 1** (`feat/pm90-shadow-logs`): the logs and their triggers, the actor on every change, erasure through the
+logs with its ledger and daily step, and the Audit page. It needs migration 002 (`make migrate`). **Phase 2:** the
+owner, runtime, extract and erase roles with their separation test, the extract views and `extract_cursor`. It needs
+Nick to make a login for the runtime role and change `DATABASE_URL`, before the app can refuse a stronger one.
 
 ### PM91 UUIDv7 keys named after their table, and full-word table names
 **Status:** done · **Size:** XL · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `chore/pm91-schema-rebuild` · **Change:** customer

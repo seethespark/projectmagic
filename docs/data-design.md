@@ -94,6 +94,7 @@ The new name is given where it changes. Old names are on the left.
 | `webhook_delivery` | unchanged, `webhook_delivery_id` | 14 days | GitHub's `delivery_id` unique |
 | `feedback` | unchanged, `feedback_id` | Always | `comment`: direct, scrubbed with the account |
 | `inference_usage` | unchanged, `inference_usage_id` | 400 days | `(scope, day)` unique |
+| (new) | `erasure_ledger`, `erasure_ledger_id` | Always | Who asked for an erasure, when it was done, rows scrubbed by table |
 | `sign_in_link`, `setup_state` | unchanged, `sign_in_link_id`, `setup_state_id` | Until a day after expiry | One-time tokens: no extract view |
 
 ### Caches, in the `cache` schema
@@ -187,6 +188,14 @@ As `patterns/data-api.md` §1 to §3 and §8, with the logs in a `projectmagic_l
 - **Database roles:** owner, runtime, extract and erase, with the role-separation test. The app connects as
   runtime and refuses to start in production as anything stronger.
 - Records get `projectmagic_extract` views with explicit columns.
+- **As built (phase 1, for Nick to approve with its pull request),** three additions to the pattern:
+  - *Bookkeeping isn't logged.* Columns the service writes as it works (sync times and errors, *last seen*, digest
+    dates) are registered in `log_exclusion` with that reason, and an update of nothing else writes no row. Otherwise
+    each sync would add several rows to `project_log`, and hide the changes people make.
+  - *Nor is what the privacy policy says goes when the person removes it:* an email address given for the digest or
+    an invitation, and a linked Slack account. A log would keep a copy.
+  - *A team's content isn't logged:* `pending_edit`'s `op` and `base`, and `project.config_json`. Git holds it.
+- **Phase 2:** the four database roles, the extract views and `extract_cursor`.
 - The platform admin gains an Audit page over the logs, by table, row, actor and time: metadata, never a
   team's content.
 - **Decide (6):** whether to build the `/data/v1` extraction API now or when a reader exists. Nothing reads
@@ -201,6 +210,9 @@ As `patterns/data-api.md` §1 to §3 and §8, with the logs in a `projectmagic_l
   that name it are scrubbed. The check that an account has a login or an email allows a tombstone.
 - The scrub covers base and log rows, writes an `op = 'X'` log row for each scrubbed row, and records
   an `erasure_ledger` row: who asked, when, and what.
+- **As built:** the account itself is cleared at once, as PM89 did, and `erasure_ledger` is the queue as well as
+  the record. The daily job runs `erase_account` as the schema's owner until phase 2 adds the erase role. An
+  `installation` made on a personal GitHub account keeps that account's login: it is the team's connection.
 - **Decide (7):** the standard runs scrubs only from a break-glass command, under the erase role. Project
   Magic lets people delete their own account. The proposal: deleting an account sets `deleted_at` and signs
   them out at once, and queues an erasure. A daily job running as the erase role carries it out, and an
