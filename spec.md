@@ -2098,7 +2098,9 @@ Each one is also an item in this repository's `backlog.md`.
   ones excluded). The List and Board filter by epic; rows and cards show it. A value that isn't an
   epic id is flagged in the health panel ("<id>: Epic <value> isn't an epic id (EP and a number)").
   The add and edit forms have an *Epic* field that suggests the declared epics, and a name typed
-  there that no epic has starts a new one, declared in the epics file (§10.1).
+  there that no epic has starts a new one, declared in the epics file (§10.1). Each suggestion shows
+  as `<repo> - EPn <title>` (or `<repo> - EPn` without a title), the repo being this project's address
+  for its own epics; the id the option saves stays `EPn` (PM85).
 - **Across repositories** (built, PM36). A reference `<repo>:<id>` names an item in another project
   of the same tenant, the repo being its address (`/p/{repo}`: the name, or `owner--repo`), compared
   in lower case; one naming its own project is the bare id. **Epics**: an item joins another
@@ -2113,7 +2115,8 @@ Each one is also an item in this repository's `backlog.md`.
   set (`?epic=EPn`, or `?epic=<repo>:EPn` elsewhere). An epic only other repositories name is listed,
   not declared. A project's own roll-up leaves out its items in other repositories' epics; its *Epics*
   tab lists them under "In other repositories’ epics", and the tab shows while there are any. The Epic
-  field suggests the other projects' declared epics as `<repo>:EPn`, and the List and Board filter by
+  field suggests the other projects' declared epics as `<repo>:EPn`, shown as `<repo> - EPn <title>`
+  and saved as the id `<repo>:EPn`, this project's own first (PM85); the List and Board filter by
   them. **Waiting**: an item whose `Waiting:` names `<repo>:<id>` (any number) is blocked, with the
   hint "Waits on <repo>:<id>, which is <status>.", until each is done (shipped, or done on main); one
   not found doesn't block. The item page lists each with a link, its status and title, or "not

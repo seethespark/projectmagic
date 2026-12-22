@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	// The demo (PM74): a made-up project, open to anyone. Its data is fixed (#lib/server/demo).
 	import { page } from '$app/state';
 	import PublicPage from '#lib/components/PublicPage.svelte';
@@ -9,11 +10,8 @@
 <PublicPage wide>
 	<div class="demo">
 		<p class="banner">
-			<span
-				><strong>This is a demo.</strong> The company and its work are made up, and nothing here can be
-				changed.</span
-			>
-			{#if !page.data.user}<a href="/signin">Use it on your own projects</a>{/if}
+			<span><strong>{m.ui_demo_this_is_a_demo()}</strong> {m.ui_demo_made_up()}</span>
+			{#if !page.data.user}<a href="/signin">{m.ui_demo_use_it_on_your_own()}</a>{/if}
 		</p>
 		{@render children()}
 	</div>

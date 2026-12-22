@@ -34,7 +34,7 @@
 		tasks: { number: string; title: string }[];
 		hasPlan?: boolean;
 		assignees?: string[];
-		epics?: { id: string; title: string | null }[];
+		epics?: { id: string; title: string | null; label: string }[];
 		idHint?: string | null;
 		idLocked?: boolean;
 	} = $props();
@@ -128,7 +128,7 @@
 			autocomplete="off"
 		/>
 		<datalist id="epics"
-			>{#each epics as e, ix (ix)}<option value={e.id}>{e.title ?? ''}</option>{/each}</datalist
+			>{#each epics as e, ix (ix)}<option value={e.id}>{e.label}</option>{/each}</datalist
 		>
 		<small class="muted"
 			>{page.data.project.canEditFiles
