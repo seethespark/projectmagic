@@ -61,11 +61,14 @@ deleting their account, suspending the team) takes effect on the next call.
 So:
 
 - `/mcp` makes the same hourly refresh a page makes (`githubRolesDue`, `claimGithubRefresh`), with the person's
-  stored GitHub sign-in.
+  stored GitHub sign-in. While the last good read is recent it runs after the answer, as on a page. **When that
+  read is missing or more than 24 hours old, `/mcp` waits for the refresh, then answers**, so an agent that was
+  idle over a weekend, or anyone just after the migration, isn't refused for nothing.
 - The time of the last read that **succeeded** is kept (§4). `github_synced_at` won't do: claiming a refresh moves
   it on even when the read then fails.
-- A role from GitHub counts for a token only if that read is at most 24 hours old. Past that, those projects are
-  left out and the answer says to sign in to Project Magic again. Roles set by hand here still count.
+- A role from GitHub counts for a token only if that read is at most 24 hours old. Only when the read waited for
+  fails are those projects left out, and the answer says to sign in to Project Magic again. Roles set by hand here
+  still count.
 
 Not in this version: OAuth sign-in, which clients that can't send a header (claude.ai's connectors) need. It is
 a much larger piece, and the token is enough for coding agents.
@@ -87,7 +90,9 @@ a much larger piece, and the token is enough for coding agents.
 
 `tenant_membership` gains `github_roles_read_at` (timestamptz, null): when the person's roles were last read from
 GitHub successfully. It is set only by `refreshGithubRoles`, in the transaction that writes the roles. Bookkeeping,
-left out of the shadow log.
+left out of the shadow log. Code deploys before the migration runs, and `refreshGithubRoles` also runs at sign-in
+and on page views, so it **checks for the column before setting it**, as `purgeDeletedTenants` does for
+`communication_log`: a failed statement there would roll the role changes back with it. Tested without the column.
 
 **Leaving a team revokes.** `leaveTenant` sets `deleted_at` on the person's tokens for that team in the transaction
 that ends the membership, so rejoining doesn't revive one. Deleting an account goes through it for each team.
