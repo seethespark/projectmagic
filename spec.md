@@ -1991,7 +1991,10 @@ The words people read come from the **message catalogue**, `messages/en-GB.json`
 typed functions (`#lib/paraglide`). An error's message is `error_` and its code with dots as underscores.
 `#lib/text.ts` gives `say(problem)` and the messages as `m`. A component shows `{say(form.problem)}` and
 `{m.members_title()}`, never a literal: the `projectmagic/no-raw-text` lint rule (copied from Datamunger)
-refuses one, in the components moved so far (listed in `eslint.config.js`). A sentence with markup inside it,
+refuses one in any
+component. Words built in `core/` and the server (Slack, digests, the attention list, why an item isn’t accepted)
+come from the catalogue too, read when they are used so that they follow the reader’s locale. What is recorded or
+written to a repository, and the status words the files themselves use, stay as they are. A sentence with markup inside it,
 a link or a name in bold, stays one message: `<Words message={m.id} parts={{ link }} />` puts the snippet
 where the message says `{link}` (`splitSlots` in `core/words.ts`), so a translator can move it. A count that
 changes the wording is a plural variant in the message. `problem.test.ts` fails CI on a code with no message, an error
@@ -2003,9 +2006,7 @@ times and numbers go through `Intl` in it: `ago()` in `#lib/format.ts` is `Intl.
 
 Every error the server answers with is a code: forms, endpoints, error pages, the edit path, Slack's replies and the
 admin's fixes. `sayCode(code, params)` gives its words at the edge, and `errorBody()` the body of an error page.
-`problem.test.ts` refuses a sentence where a code belongs. The words of the Slack forms, the daily messages, the
-attention list and the components not yet moved are PM93; an email's are in the catalogue (PM99). PM93 has moved sign-in,
-invitations, settings and the team's pages so far.
+`problem.test.ts` refuses a sentence where a code belongs. An email's words are in the catalogue too (PM99).
 
 ### 12.2 The record of what was sent (PM99)
 
