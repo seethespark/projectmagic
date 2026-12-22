@@ -50,7 +50,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 				: Number(url.searchParams.get('section') ?? (hasSection ? 0 : -1)),
 		sections: hasSection ? listed : [{ index: -1, title: 'Backlog' }, ...listed],
 		assignees: assigneesInUse(s),
-		epics: epicChoices(epicsInUse(s), await neighbours(locals)),
+		epics: epicChoices(epicsInUse(s), await neighbours(locals), params.repo),
 		hasPlan: !!s.plan,
 		jobs: [...new Set(s.items.map((i) => i.job).filter((j): j is string => !!j))].sort(),
 		tasks: (s.plan?.tasks ?? [])
