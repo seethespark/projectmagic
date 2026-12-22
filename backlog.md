@@ -204,7 +204,7 @@ the walks do now: sign in, make a team, connect a project, add and edit an item,
 without GitHub, and the admin's tenant view. CI runs them on every pull request.
 
 ### PM85 Epic name scope
-**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm85-epic-repo-labels` · **Waiting:** Nick's check · **Change:** customer
 
 Add repo names to epic names in the Add An Item page.
 Epic names can appear in multiple repos.  Currently I can't tell if "EP3" relates to this repo or another one as it is badly named. If it said "projectmagic - EP3" I could then tell it is the local epic. 
@@ -229,6 +229,11 @@ offered as `<repo>:EP3` (`epicChoices` in `src/lib/server/cross.ts`). This proje
 Tests first, in `src/lib/server/cross.test.ts`: `EP3` in two repositories gives two choices with different
 labels, this project's first with the id `EP3`; an epic with no title; a repository addressed as
 `owner--repo`; and an epic in use here from a repository that is hidden, or doesn't declare it. Update the *Epics* paragraph of `spec.md` §13, which describes the field.
+
+**Built:** `epicChoices` gives every choice a `label` — `<repo> - EP3 <title>`, or `<repo> - EP3` without a
+title — with the repo read from the id itself where it names one (`parseRef`), this project's address
+otherwise; the `id` saved is unchanged and this project's epics stay first. `ItemForm.svelte` shows the
+label in the option. All six tests pass, with `npm run check` and `npm run lint`.
 
 
 ### PM84 Slack app manifest

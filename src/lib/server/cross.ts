@@ -62,19 +62,39 @@ export function epicMembers(ns: Neighbour[], here: ProjectRow): Map<string, Memb
 	return out;
 }
 
+/** One of the Epic field's suggestions (PM85): the id as saved, and the label the option shows. */
+export interface EpicChoice {
+	id: string;
+	title: string | null;
+	/** `<repo> - EP3 <title>`, or `<repo> - EP3` where it has no title. */
+	label: string;
+}
+
 /**
  * The Epic field's suggestions: this project's epics, then those declared in the neighbours, as
- * `<repo>:EP3`. An epic both lists name (an item here already joins it) is listed once, titled.
+ * `<repo>:EP3`. An epic both list name (an item here already joins it) is listed once, titled.
+ * `here` is this project's address; each choice's label names the repository its id belongs to,
+ * while the id stays as it is saved (PM85).
  */
 export function epicChoices(
 	mine: { id: string; title: string | null }[],
-	ns: Neighbour[]
-): { id: string; title: string | null }[] {
+	ns: Neighbour[],
+	here: string
+): EpicChoice[] {
 	const theirs = neighbourEpics(ns);
-	return [
+	const all = [
 		...mine.map((e) => theirs.find((t) => t.id.toLowerCase() === e.id.toLowerCase()) ?? e),
 		...theirs.filter((t) => !mine.some((e) => e.id.toLowerCase() === t.id.toLowerCase()))
 	];
+	return all.map((e) => ({ ...e, label: epicLabel(e.id, e.title, here) }));
+}
+
+/** `<repo> - EP3 <title>`: an id that already names a repo is labelled from that repo, not this one. */
+function epicLabel(id: string, title: string | null, here: string): string {
+	const r = parseRef(id);
+	const repo = r ? r.repo : here.toLowerCase();
+	const bare = r ? r.id : id;
+	return title ? `${repo} - ${bare} ${title}` : `${repo} - ${bare}`;
 }
 
 function neighbourEpics(ns: Neighbour[]): { id: string; title: string | null }[] {

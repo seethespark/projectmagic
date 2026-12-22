@@ -139,9 +139,65 @@ describe('cross-repository epics (PM36)', () => {
 	it('suggests the other repositories’ declared epics for the Epic field, once each', () => {
 		const choices = epicChoices(
 			[{ id: 'person-service:EP1', title: null }],
-			[{ project: row('person-service'), state: person, visible: true }]
+			[{ project: row('person-service'), state: person, visible: true }],
+			'bloomprint'
 		);
-		expect(choices).toEqual([{ id: 'person-service:EP1', title: 'Person service' }]);
+		expect(choices).toEqual([
+			{
+				id: 'person-service:EP1',
+				title: 'Person service',
+				label: 'person-service - EP1 Person service'
+			}
+		]);
+	});
+
+	it('labels the same epic id in two repositories apart, this project’s first with the bare id (PM85)', () => {
+		const other = state('other', `# Backlog\n\n### EP3 Other epic\n**Status:** todo\n`);
+		const choices = epicChoices(
+			[{ id: 'EP3', title: 'Local epic' }],
+			[{ project: row('other'), state: other, visible: true }],
+			'projectmagic'
+		);
+		expect(choices).toEqual([
+			{ id: 'EP3', title: 'Local epic', label: 'projectmagic - EP3 Local epic' },
+			{ id: 'other:EP3', title: 'Other epic', label: 'other - EP3 Other epic' }
+		]);
+	});
+
+	it('labels an epic with no title without one (PM85)', () => {
+		const choices = epicChoices([{ id: 'EP3', title: null }], [], 'projectmagic');
+		expect(choices).toEqual([{ id: 'EP3', title: null, label: 'projectmagic - EP3' }]);
+	});
+
+	it('labels an epic from a repository addressed as owner--repo from that address (PM85)', () => {
+		const other = state('plinth', `# Backlog\n\n### EP3 Plinth epic\n**Status:** todo\n`);
+		const choices = epicChoices(
+			[],
+			[{ project: { ...row('plinth'), param: 'nw--plinth' }, state: other, visible: true }],
+			'projectmagic'
+		);
+		expect(choices).toEqual([
+			{ id: 'nw--plinth:EP3', title: 'Plinth epic', label: 'nw--plinth - EP3 Plinth epic' }
+		]);
+	});
+
+	it('keeps an epic in use here from a hidden repository, labelled from its own repo (PM85)', () => {
+		const hidden = state('hidden-repo', `# Backlog\n\n### HR1 Something\n**Status:** todo\n`);
+		const choices = epicChoices(
+			[{ id: 'hidden-repo:EP9', title: null }],
+			[{ project: row('hidden-repo'), state: hidden, visible: false }],
+			'projectmagic'
+		);
+		expect(choices).toEqual([{ id: 'hidden-repo:EP9', title: null, label: 'hidden-repo - EP9' }]);
+	});
+
+	it('keeps an epic in use here that its repository doesn’t declare (PM85)', () => {
+		const choices = epicChoices(
+			[{ id: 'plinth:EP9', title: null }],
+			[{ project: row('plinth'), state: plinth, visible: true }],
+			'projectmagic'
+		);
+		expect(choices).toEqual([{ id: 'plinth:EP9', title: null, label: 'plinth - EP9' }]);
 	});
 });
 
