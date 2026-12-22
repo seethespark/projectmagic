@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	// What needs a platform admin's attention (PM51): each problem with what it means, what to do,
 	// and the buttons that do it. The buttons post to the Operations tab's `fix` action, which
 	// comes back to this page with the outcome.
@@ -35,7 +36,7 @@
 						</form>
 					{/each}
 					{#if a.href && a.href.split('#')[0] !== page.url.pathname}<a class="button" href={a.href}
-							>Open</a
+							>{m.ui_attention_open()}</a
 						>{/if}
 				</div>
 			</li>

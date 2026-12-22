@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { page } from '$app/state';
 	import { MAX_COMMENT, SCORES } from '#lib/core/feedback.ts';
 
@@ -51,23 +52,25 @@
 	}
 </script>
 
-{#if trigger}<button type="button" class="button launch" onclick={() => open()}>Feedback</button
+{#if trigger}<button type="button" class="button launch" onclick={() => open()}
+		>{m.ui_fb_feedback()}</button
 	>{/if}
 
 <!-- A <dialog>, so focus trapping and Escape-to-close come from the element. -->
 <dialog bind:this={dialog} class="sheet">
 	{#if sent}
-		<p>Thank you. We read everything that comes in.</p>
+		<p>{m.ui_fb_thank_you_we_read_everything()}</p>
 		<div class="actions">
-			<button type="button" class="button" onclick={() => dialog?.close()}>Close</button>
+			<button type="button" class="button" onclick={() => dialog?.close()}>{m.ui_fb_close()}</button
+			>
 		</div>
 	{:else}
-		<h2>How is it going?</h2>
+		<h2>{m.ui_fb_how_is_it_going()}</h2>
 		<p class="muted hint">
-			Tell us what is wrong or missing. A score is optional: if something is broken, just say so.
+			{m.ui_fb_tell_us_what_is_wrong()}
 		</p>
 		<fieldset class="score">
-			<legend>Overall</legend>
+			<legend>{m.ui_fb_overall()}</legend>
 			<div class="faces">
 				{#each SCORES as { value, label } (value)}
 					<button
@@ -91,13 +94,17 @@
 			</div>
 		</fieldset>
 		<label>
-			Comment
+			{m.ui_fb_comment()}
 			<textarea bind:value={comment} rows="4" maxlength={MAX_COMMENT}></textarea>
 		</label>
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 		<div class="actions">
-			<button type="button" class="button" onclick={() => dialog?.close()}>Cancel</button>
-			<button type="button" class="button primary" disabled={busy} onclick={send}>Send</button>
+			<button type="button" class="button" onclick={() => dialog?.close()}
+				>{m.ui_project_cancel()}</button
+			>
+			<button type="button" class="button primary" disabled={busy} onclick={send}
+				>{m.ui_fb_send()}</button
+			>
 		</div>
 	{/if}
 </dialog>

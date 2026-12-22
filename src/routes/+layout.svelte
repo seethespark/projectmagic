@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Words from '#lib/components/Words.svelte';
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import FeedbackButton from '#lib/components/FeedbackButton.svelte';
@@ -42,37 +43,41 @@
 />
 
 {#if navigating.to}
-	<div class="nav-progress" role="progressbar" aria-label="Loading"></div>
+	<div class="nav-progress" role="progressbar" aria-label={m.ui_shell_loading()}></div>
 {/if}
 
 {#if data.user}
 	<div class="shell">
 		<aside>
 			<a class="brand" href="/">
-				<span class="mark">M</span>
-				<span>Project Magic</span>
+				<span class="mark">{m.ui_signin_m()}</span>
+				<span>{m.ui_signin_project_magic()}</span>
 			</a>
-			<nav aria-label="Views" class="views">
+			<nav aria-label={m.ui_shell_views()} class="views">
 				<a
 					href="/"
 					aria-current={path === '/' ? 'page' : undefined}
-					aria-busy={busy('/') && going === '/' ? true : undefined}>Overview</a
+					aria-busy={busy('/') && going === '/' ? true : undefined}>{m.ui_shell_overview()}</a
 				>
 				<a
 					class="wide-only"
 					href="/activity"
-					aria-current={path === '/activity' ? 'page' : undefined}>Activity</a
+					aria-current={path === '/activity' ? 'page' : undefined}>{m.ui_shell_activity()}</a
 				>
-				<a href="/search" aria-current={path === '/search' ? 'page' : undefined}>Search</a>
-				{#if data.ai}<a href="/ask" aria-current={path === '/ask' ? 'page' : undefined}>Ask</a>{/if}
+				<a href="/search" aria-current={path === '/search' ? 'page' : undefined}
+					>{m.ui_shell_search()}</a
+				>
+				{#if data.ai}<a href="/ask" aria-current={path === '/ask' ? 'page' : undefined}
+						>{m.ui_shell_ask()}</a
+					>{/if}
 			</nav>
-			<div class="label group">Projects</div>
+			<div class="label group">{m.ui_team_projects_2()}</div>
 			<select
 				class="project-select"
-				aria-label="Project"
+				aria-label={m.ui_team_project()}
 				onchange={(e) => void goto(e.currentTarget.value)}
 			>
-				<option value="/" selected={!path.startsWith('/p/')}>Projects…</option>
+				<option value="/" selected={!path.startsWith('/p/')}>{m.ui_shell_projects()}</option>
 				{#each data.projects as p (p.param)}
 					<option
 						value="/p/{p.param}"
@@ -81,7 +86,7 @@
 					>
 				{/each}
 			</select>
-			<nav aria-label="Projects" class="projects">
+			<nav aria-label={m.ui_team_projects_2()} class="projects">
 				{#each data.projects as p (p.param)}
 					<a
 						href="/p/{p.param}"
@@ -101,8 +106,8 @@
 					<input
 						name="q"
 						type="search"
-						placeholder="Search ids, titles and text across projects"
-						aria-label="Search"
+						placeholder={m.ui_shell_search_ids_titles_and_text()}
+						aria-label={m.ui_shell_search()}
 						value={path === '/search' ? (page.url.searchParams.get('q') ?? '') : ''}
 					/>
 				</form>
@@ -126,12 +131,14 @@
 									role="menuitem"
 									class="phone-only"
 									href="/activity"
-									aria-current={path === '/activity' ? 'page' : undefined}>Activity</a
+									aria-current={path === '/activity' ? 'page' : undefined}
+									>{m.ui_shell_activity()}</a
 								>
 								<a
 									role="menuitem"
 									href="/settings"
-									aria-current={path === '/settings' ? 'page' : undefined}>Settings</a
+									aria-current={path === '/settings' ? 'page' : undefined}
+									>{m.ui_shell_settings()}</a
 								>
 								<a role="menuitem" class="phone-only" href={help}>{m.help()}</a>
 								<button
@@ -140,36 +147,38 @@
 									onclick={() => {
 										menuOpen = false;
 										feedback?.open();
-									}}>Feedback</button
+									}}>{m.ui_fb_feedback()}</button
 								>
 								{#if data.tenants.length > 1}
 									<form method="POST" action="/tenant/switch" class="tenant">
-										<select name="tenant" aria-label="Team">
+										<select name="tenant" aria-label={m.ui_team_team()}>
 											{#each data.tenants as t (t.id)}
 												<option value={t.id} selected={t.id === data.tenant?.id}>{t.name}</option>
 											{/each}
 										</select>
-										<button class="button">Switch</button>
+										<button class="button">{m.ui_shell_switch()}</button>
 									</form>
 								{:else if data.tenant}
-									<span class="tenant-name" title="Team">{data.tenant.name}</span>
+									<span class="tenant-name" title={m.ui_team_team()}>{data.tenant.name}</span>
 								{/if}
 								{#if data.tenant?.admin && data.tenant.status === 'active'}
 									<a
 										role="menuitem"
 										href="/tenant"
-										aria-current={path.startsWith('/tenant') ? 'page' : undefined}>Team</a
+										aria-current={path.startsWith('/tenant') ? 'page' : undefined}
+										>{m.ui_team_team()}</a
 									>
 								{/if}
 								{#if data.user.admin}
 									<a
 										role="menuitem"
 										href="/admin"
-										aria-current={path.startsWith('/admin') ? 'page' : undefined}>Admin</a
+										aria-current={path.startsWith('/admin') ? 'page' : undefined}
+										>{m.ui_shell_admin()}</a
 									>
 								{/if}
 								<form method="POST" action="/auth/signout">
-									<button role="menuitem">Sign out</button>
+									<button role="menuitem">{m.ui_shell_sign_out()}</button>
 								</form>
 							</div>
 						{/if}
@@ -179,12 +188,18 @@
 			{#if data.tenant?.support}
 				<form method="POST" action="/admin/support/end" class="notice support" role="status">
 					<span>
-						Support session on <b>{data.tenant.name}</b>: read-only, and the team's admins can see
-						it. Ends {data.tenant.until
-							? new Date(data.tenant.until).toLocaleTimeString()
-							: 'within the hour'}.
+						{#snippet team()}<b>{data.tenant?.name}</b>{/snippet}
+						<Words
+							message={m.ui_shell_support_session}
+							parts={{ team }}
+							values={{
+								until: data.tenant.until
+									? new Date(data.tenant.until).toLocaleTimeString()
+									: m.ui_shell_within_the_hour()
+							}}
+						/>
 					</span>
-					<button class="button">End session</button>
+					<button class="button">{m.ui_shell_end_session()}</button>
 				</form>
 			{/if}
 			{#if data.tenant && data.tenant.status !== 'active'}

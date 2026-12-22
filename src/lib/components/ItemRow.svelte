@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { page } from '$app/state';
 	import StatusPill from './StatusPill.svelte';
 	import { BACKLOG_SOURCE } from '#lib/core/status.ts';
@@ -33,21 +34,25 @@
 		<span class="status"><StatusPill status={item.status} /></span>
 		<span class="title">
 			<a class="id" href="{base}/i/{encodeURIComponent(item.id)}">{item.id}</a>
-			{#if item.star}<span class="star" title="On the cut line">★</span>{/if}
+			{#if item.star}<span class="star" title={m.ui_row_on_the_cut_line()}>★</span>{/if}
 			<span>{@html item.titleHtml}</span>
 		</span>
 		<span class="tags">
-			{#if item.pending}<span class="tag pending" title="Changed in the open Project Magic edits PR"
-					>pending</span
+			{#if item.pending}<span class="tag pending" title={m.ui_row_changed_in_the_open_project()}
+					>{m.ui_row_pending()}</span
 				>{/if}
-			{#if item.blocked && item.status !== 'blocked'}<span class="tag warn">blocked</span>{/if}
+			{#if item.blocked && item.status !== 'blocked'}<span class="tag warn"
+					>{m.ui_row_blocked()}</span
+				>{/if}
 			{#each item.drift as d, i (i)}<span class="tag warn" title={d.text.replace(/`/g, '')}
 					>{d.label}</span
 				>{/each}
-			{#if item.type === 'bug'}<span class="tag bug" title="Type: bug">bug</span>{/if}
+			{#if item.type === 'bug'}<span class="tag bug" title={m.ui_row_type_bug()}
+					>{m.ui_row_bug()}</span
+				>{/if}
 			{#if item.job}<span class="tag">{item.job}</span>{/if}
-			{#if item.assignee}<span class="tag mono" title="For">{item.assignee}</span>{/if}
-			{#if item.epic}<span class="tag mono" title="Epic">{item.epic}</span>{/if}
+			{#if item.assignee}<span class="tag mono" title={m.ui_form_for()}>{item.assignee}</span>{/if}
+			{#if item.epic}<span class="tag mono" title={m.ui_form_epic()}>{item.epic}</span>{/if}
 			{#if item.size}<span class="tag size">{item.size}</span>{/if}
 		</span>
 		{#if parts.length}

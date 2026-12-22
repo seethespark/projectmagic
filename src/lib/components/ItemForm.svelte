@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { page } from '$app/state';
 	import { renderMarkdown } from '#lib/core/render.ts';
 	import { STATUSES, TYPES } from '#lib/core/meta.ts';
@@ -54,7 +55,7 @@
 
 <div class="grid">
 	<label>
-		<span class="label">Id</span>
+		<span class="label">{m.ui_form_id()}</span>
 		<input
 			name="id"
 			class="mono"
@@ -66,115 +67,124 @@
 		{#if idHint}<small class="muted">{idHint}</small>{/if}
 	</label>
 	<label class="wide">
-		<span class="label">Title</span>
+		<span class="label">{m.ui_form_title()}</span>
 		<input name="title" bind:value={v.title} required />
 	</label>
 	<label>
-		<span class="label">Status</span>
+		<span class="label">{m.ui_form_status()}</span>
 		<select name="status" bind:value={v.status}>
 			{#each statuses as s (s)}<option value={s}>{s}</option>{/each}
 		</select>
-		<small class="muted">A branch or pull request can move it to in progress or in review.</small>
+		<small class="muted">{m.ui_form_a_branch_or_pull_request()}</small>
 	</label>
 	<label>
-		<span class="label">Type</span>
+		<span class="label">{m.ui_form_type()}</span>
 		<select name="type" bind:value={v.type}>
 			{#each TYPES as t (t)}<option value={t}>{t}</option>{/each}
 			{#if v.type && !(TYPES as readonly string[]).includes(v.type)}<option value={v.type}
 					>{v.type}</option
 				>{/if}
 		</select>
-		<small class="muted">The kind of work: feature, bug or chore.</small>
+		<small class="muted">{m.ui_form_the_kind_of_work_feature()}</small>
 	</label>
 	<label>
-		<span class="label">Area</span>
+		<span class="label">{m.ui_form_area()}</span>
 		<input name="job" list="jobs" bind:value={v.job} autocomplete="off" />
 		<datalist id="jobs"
 			>{#each jobs as j (j)}<option value={j}></option>{/each}</datalist
 		>
-		<small class="muted"
-			>The part of the product this belongs to, such as MONEY. It is shown after the title.</small
-		>
+		<small class="muted">{m.ui_form_the_part_of_the_product()}</small>
 	</label>
 	<label>
-		<span class="label">Size</span>
+		<span class="label">{m.ui_form_size()}</span>
 		<input name="size" list="sizes" bind:value={v.size} autocomplete="off" />
 		<datalist id="sizes"
 			>{#each ['S', 'S–M', 'M', 'M–L', 'L'] as s (s)}<option value={s}></option>{/each}</datalist
 		>
-		<small class="muted">S, M or L, or a range like S–M.</small>
+		<small class="muted">{m.ui_form_s_m_or_l_or()}</small>
 	</label>
 	<label>
-		<span class="label">For</span>
+		<span class="label">{m.ui_form_for()}</span>
 		<input
 			name="assignee"
 			class="mono"
 			list="assignees"
 			bind:value={v.assignee}
-			placeholder="anyone"
+			placeholder={m.ui_filter_anyone()}
 			autocomplete="off"
 		/>
 		<datalist id="assignees"
 			>{#each assignees as a (a)}<option value={a}></option>{/each}</datalist
 		>
-		<small class="muted">person.&lt;login&gt; or agent.claude… Empty is anyone’s.</small>
+		<small class="muted">{m.ui_form_person_login_or_agent_claude()}</small>
 	</label>
 	<label>
-		<span class="label">Epic</span>
-		<input name="epic" list="epics" bind:value={v.epic} placeholder="none" autocomplete="off" />
+		<span class="label">{m.ui_form_epic()}</span>
+		<input
+			name="epic"
+			list="epics"
+			bind:value={v.epic}
+			placeholder={m.ui_form_none()}
+			autocomplete="off"
+		/>
 		<datalist id="epics"
 			>{#each epics as e, ix (ix)}<option value={e.id}>{e.title ?? ''}</option>{/each}</datalist
 		>
 		<small class="muted"
 			>{page.data.project.canEditFiles
-				? 'Pick an epic, or type a new name to start one.'
-				: 'Pick an epic.'} Empty is none.</small
+				? m.ui_form_pick_or_type_an_epic()
+				: m.ui_form_pick_an_epic()}</small
 		>
 	</label>
 	<label class="check">
 		<input type="checkbox" name="star" bind:checked={v.star} />
-		<span>★ On the cut line <small class="muted">Needed for the next release.</small></span>
+		<span
+			>{m.ui_form_on_the_cut_line()}
+			<small class="muted">{m.ui_form_needed_for_the_next_release()}</small></span
+		>
 	</label>
 	{#if showWaiting}
 		<label class="wide">
-			<span class="label">Waiting on</span>
-			<input name="waiting" bind:value={v.waiting} placeholder="who or what it waits on" />
+			<span class="label">{m.ui_form_waiting_on()}</span>
+			<input name="waiting" bind:value={v.waiting} placeholder={m.ui_form_who_or_what_it_waits()} />
 		</label>
 	{:else}
 		<input type="hidden" name="waiting" value={v.waiting} />
 	{/if}
 	{#if hasPlan}
 		<label class="wide">
-			<span class="label">Plan tasks</span>
+			<span class="label">{m.ui_form_plan_tasks()}</span>
 			<input name="plan" list="tasks" bind:value={v.plan} placeholder="46, 49" autocomplete="off" />
 			<datalist id="tasks"
 				>{#each tasks as t, ix (ix)}<option value={t.number}>{t.title}</option>{/each}</datalist
 			>
-			<small class="muted">Which tasks in the plan build this, such as 3.4.</small>
+			<small class="muted">{m.ui_form_which_tasks_in_the_plan()}</small>
 		</label>
 	{:else}
 		<input type="hidden" name="plan" value={v.plan} />
 	{/if}
 	<label class="wide">
-		<span class="label">Branch</span>
+		<span class="label">{m.ui_project_branch()}</span>
 		<input
 			name="branch"
 			class="mono"
 			bind:value={v.branch}
-			placeholder="feat/nw9-dxf-export"
+			placeholder={m.ui_form_feat_nw9_dxf_export()}
 			autocomplete="off"
 		/>
-		<small class="muted"
-			>Named &lt;type&gt;/&lt;id&gt;-&lt;slug&gt;, such as feat/nw9-dxf-export.</small
-		>
+		<small class="muted">{m.ui_form_named_type_id_slug_such()}</small>
 	</label>
 </div>
 
 <div class="body">
 	<div class="tabs">
-		<span class="label">Body</span>
-		<button type="button" class:on={!preview} onclick={() => (preview = false)}>Write</button>
-		<button type="button" class:on={preview} onclick={() => (preview = true)}>Preview</button>
+		<span class="label">{m.ui_form_body()}</span>
+		<button type="button" class:on={!preview} onclick={() => (preview = false)}
+			>{m.ui_form_write()}</button
+		>
+		<button type="button" class:on={preview} onclick={() => (preview = true)}
+			>{m.ui_signin_preview()}</button
+		>
 	</div>
 	<textarea name="body" bind:value={v.body} rows="16" class:hidden={preview}></textarea>
 	{#if preview}<div class="prose preview">{@html html}</div>{/if}
