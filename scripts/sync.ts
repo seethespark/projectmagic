@@ -2,16 +2,25 @@
 // Usage: node scripts/sync.ts [repo ...]   (reads .env)
 import { existsSync, readFileSync } from 'node:fs';
 import postgres from 'postgres';
+import { fromEnvironment } from '#lib/core/settings.ts';
+import { readSetting } from '../src/lib/server/setting-read.ts';
 import { appClient, installationToken, tokenClient } from '../src/lib/server/github-client.ts';
 import { syncInstallations, syncProject } from '../src/lib/server/sync.ts';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 const env = process.env;
-const key =
-	env.GITHUB_APP_PRIVATE_KEY?.replace(/\\n/g, '\n') ??
-	readFileSync(env.GITHUB_APP_PRIVATE_KEY_PATH!, 'utf8');
-const appId = env.GITHUB_APP_ID!;
 const sql = postgres(env.DATABASE_URL!, { prepare: false, max: 2, onnotice: () => {} });
+// The App's id and key are settings (PM94); until a row has one, the old variables.
+const setting = async (name: 'github.app_id' | 'github.private_key') =>
+	((await readSetting(sql, name, env.TOKEN_ENCRYPTION_KEY!)) ??
+		fromEnvironment(
+			name,
+			(v) => env[v],
+			(path) => readFileSync(path, 'utf8')
+		)) as string;
+const key = await setting('github.private_key');
+const appId = await setting('github.app_id');
+if (!key || !appId) throw new Error('Set github.app_id and github.private_key (make setting)');
 const forInstallation = (id: number) => tokenClient(() => installationToken(appId, key, id));
 
 try {

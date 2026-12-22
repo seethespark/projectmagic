@@ -1834,7 +1834,10 @@ row is never deleted: clearing sets the value to null. The shadow log holds ever
 (`value_changed_at` changes with each, so that two changes by one person are both logged).
 
 - **Read** from a snapshot, loaded with the first request on an instance and after three minutes. A failed refresh
-  keeps the last good one and is recorded. Until the table exists, a setting is what the environment says.
+  keeps the last good one and is recorded, and so is a single value that can't be read, which costs no other. Until
+  the table exists, and for a setting with no row, it is what the environment says, never because a read failed.
+  An instance that has never read the table answers 503 (all but `/api/health`) and tries again after five seconds.
+- **A preview** makes no rows and changes no setting, as it shares production's database and may not share its key.
 - **First values.** A row is made with its value copied from the setting's old variable (or, for `signup`, `alerts`
   and `default_tier`, from `platform_setting`), only when `VERCEL_ENV` is `production` or unset, and never into a row
   that exists. A new installation can also use `make setting NAME=…`, which reads standard input.

@@ -722,6 +722,8 @@
 	"error_setting_required": "This one can be replaced, not cleared: sign-in or a signature check needs it.",
 	"error_setting_incomplete": "Set these first: {missing}.",
 	"error_setting_no_table": "Settings are saved once the database is migrated (make migrate).",
+	"error_setting_preview": "Settings can’t be changed from a preview. Change them on the live site.",
+	"error_setting_unread": "Project Magic can’t read its settings just now. Try again in a moment.",
 	"setting_github_app_id": "GitHub App ID",
 	"setting_github_app_id_help": "On the App’s page on GitHub.",
 	"setting_github_app_slug": "GitHub App URL name",

@@ -5,7 +5,8 @@ import { setDefaultTier, tiersView } from '#lib/server/tiers.ts';
 import { alertSettings, setAlertWebhook, testAlert } from '#lib/server/alerts.ts';
 import { errorText } from '#lib/core/ops.ts';
 import { slackWebhookProblem } from '#lib/core/evidence.ts';
-import { changeSetting, settingRows } from '#lib/server/settings.ts';
+import { changeSetting, settingRows, settingsLocked } from '#lib/server/settings.ts';
+import { problem as refusal } from '#lib/core/problem.ts';
 import { isSettingName } from '#lib/core/settings.ts';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
@@ -23,9 +24,13 @@ export const load: PageServerLoad = async () => {
 	};
 };
 
+/** A preview changes nothing here (PM94). */
+const locked = () => say(refusal('setting.preview'));
+
 export const actions: Actions = {
 	/** Where alerts go (PM55): a Slack incoming webhook, kept encrypted. */
 	alerts: async ({ locals, request, url }) => {
+		if (settingsLocked()) return fail(400, { alertsReason: locked() });
 		const form = await request.formData();
 		if (form.get('remove')) {
 			await setAlertWebhook(null, url.origin, locals.user!.id);
@@ -53,6 +58,7 @@ export const actions: Actions = {
 		}
 	},
 	signup: async ({ locals, request }) => {
+		if (settingsLocked()) return fail(400, { reason: locked() });
 		const raw = (await request.formData()).get('signup');
 		if (!SIGNUP_MODES.includes(raw as never))
 			return fail(400, { reason: sayCode('form.choose_signup') });
@@ -60,6 +66,7 @@ export const actions: Actions = {
 		return { done: m.saved() };
 	},
 	tier: async ({ locals, request }) => {
+		if (settingsLocked()) return fail(400, { reason: locked() });
 		const tier = parseId('tier', (await request.formData()).get('tier'));
 		if (!tier) return fail(400, { reason: sayCode('tier.choose') });
 		const r = await setDefaultTier(locals.user!.id, tier);

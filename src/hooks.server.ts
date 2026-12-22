@@ -41,10 +41,16 @@ const app: Handle = async ({ event, resolve }) => {
 	event.locals.project = null;
 	event.locals.states = new Map();
 
-	// Before anything reads a setting (PM94).
-	await loadSettings();
-
 	const id = event.route.id;
+	// Before anything reads a setting (PM94). With none to go on, nothing is answered: a sign-in would
+	// look lost and a webhook badly signed, which GitHub doesn't send again. The health check still
+	// says what is wrong.
+	if (!(await loadSettings()) && id !== '/api/health')
+		return new Response(sayCode('setting.unread'), {
+			status: 503,
+			headers: { 'retry-after': '5', 'content-type': 'text/plain; charset=utf-8' }
+		});
+
 	if (
 		crossSiteForm({
 			method: event.request.method,

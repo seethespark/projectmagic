@@ -243,7 +243,9 @@ export const CODES = [
 	'setting.invalid',
 	'setting.required',
 	'setting.incomplete',
-	'setting.no_table'
+	'setting.no_table',
+	'setting.preview',
+	'setting.unread'
 ] as const;
 
 export type Code = (typeof CODES)[number];

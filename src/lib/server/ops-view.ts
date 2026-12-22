@@ -2,7 +2,10 @@
 // metadata about Project Magic's own health, never a tenant's content. Ids that reach the browser
 // (a project's, a tenant's) are written with formatId.
 import { CRON_SECRET } from '$app/env/private';
-import { isOn, text } from './settings.ts';
+import { text } from './settings.ts';
+import { slackOn } from './slack.ts';
+import { configured as inferenceModel } from './inference.ts';
+import { billingOn } from './billing.ts';
 import { formatId, isUuid } from '#lib/core/ids.ts';
 import { migrationDrift, type CronStep, type OpsSnapshot } from '#lib/core/ops.ts';
 import { db } from './db.ts';
@@ -347,9 +350,9 @@ export async function now(): Promise<Now> {
 			'GitHub App': !!text('github.app_id') && !!text('github.private_key'),
 			'Webhook secret': !!text('github.webhook_secret'),
 			'Cron secret': !!CRON_SECRET,
-			Model: isOn('inference.on'),
-			Billing: isOn('billing.on'),
-			'Slack app': isOn('slack.on'),
+			Model: !!inferenceModel(),
+			Billing: billingOn(),
+			'Slack app': slackOn(),
 			'Slack signing secret': !!text('slack.signing_secret')
 		},
 		cron: { lastStartedAt: cron?.startedAt ?? null, ok: cron?.ok ?? null }

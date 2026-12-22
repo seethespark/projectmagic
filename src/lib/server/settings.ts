@@ -17,10 +17,12 @@ import {
 } from '#lib/core/settings.ts';
 import { problem, type Problem } from '#lib/core/problem.ts';
 import { write } from './actor.ts';
-import { decrypt, encrypt } from './crypto.ts';
+import { encrypt } from './crypto.ts';
 import { db } from './db.ts';
-import { failed } from './ops.ts';
+import { failedAtMost } from './ops.ts';
 import { useDefaultTier } from './plan-queries.ts';
+import { openValue, readSetting } from './setting-read.ts';
+import { m } from '#lib/text.ts';
 
 const REFRESH_MS = 3 * 60_000;
 
@@ -37,17 +39,22 @@ const keyFile = (path: string) => readFileSync(path, 'utf8');
 const settingsKey = () => variable('TOKEN_ENCRYPTION_KEY')!;
 const seal = (value: unknown) =>
 	value === null ? null : encrypt(JSON.stringify(value), settingsKey());
-const open = (sealed: string | null): unknown =>
-	sealed === null ? null : JSON.parse(decrypt(sealed, settingsKey()));
+
+const RETRY_MS = 5_000;
 
 let snapshot: Map<string, unknown> | null = null;
+// When the table was last read, and when a read last failed. Neither is set until the first request.
 let loadedAt: number | null = null;
+let failedAt: number | null = null;
+let ready = false;
 let loading: Promise<void> | null = null;
 
 /** Forgets the snapshot, for tests. */
 export function forgetSettings(): void {
 	snapshot = null;
 	loadedAt = null;
+	failedAt = null;
+	ready = false;
 }
 
 const noTable = (e: unknown) => (e as { code?: string }).code === '42P01';
@@ -78,31 +85,70 @@ async function makeRows(): Promise<void> {
 	}
 }
 
-async function load(): Promise<void> {
+/** Reads the table into the snapshot. False when it couldn't be read, which leaves what there was. */
+async function load(): Promise<boolean> {
 	try {
-		if (mayMakeRows(variable('VERCEL_ENV'))) await makeRows();
+		// A row that can't be made is no reason to read none of them.
+		if (mayMakeRows(variable('VERCEL_ENV')))
+			await makeRows().catch(async (e) => {
+				if (!noTable(e)) await failedAtMost('settings', {}, e);
+			});
 		const rows = await db()<{ name: string; value_encrypted: string | null }[]>`
 			select name, value_encrypted from setting where deleted_at is null`;
-		snapshot = new Map(rows.map((r) => [r.name, open(r.value_encrypted)]));
+		const next = new Map<string, unknown>();
+		const bad: string[] = [];
+		for (const r of rows) {
+			try {
+				next.set(r.name, openValue(r.value_encrypted, settingsKey()));
+			} catch {
+				// Its last good value, or none: never the old variable's, and never at the others' cost.
+				bad.push(r.name);
+				next.set(r.name, snapshot?.get(r.name) ?? null);
+			}
+		}
+		snapshot = next;
+		if (bad.length)
+			await failedAtMost(
+				'setting value',
+				{},
+				`Can’t read ${bad.join(', ')}. Set again under Admin → Settings, or with make setting.`
+			);
+		return true;
 	} catch (e) {
-		if (noTable(e)) snapshot = null;
-		else await failed('settings', {}, e);
+		if (noTable(e)) {
+			snapshot = null;
+			return true;
+		}
+		await failedAtMost('settings', {}, e);
+		return false;
 	}
 }
 
-/** Loads the snapshot if it is missing or old. Every request waits for this first. */
-export async function loadSettings(now = Date.now()): Promise<void> {
-	if (loadedAt !== null && now - loadedAt < REFRESH_MS) return;
-	loading ??= load().finally(() => {
-		loadedAt = now;
-		loading = null;
-	});
-	await loading;
+/** Loads the snapshot if it is missing or old. Every request waits for this first. False while it has
+ * never been read and can't be: nothing then knows how the service is set up. */
+export async function loadSettings(now = Date.now()): Promise<boolean> {
+	const fresh = loadedAt !== null && now - loadedAt < REFRESH_MS;
+	const paused = failedAt !== null && now - failedAt < RETRY_MS;
+	if (!fresh && !paused) {
+		loading ??= load()
+			.then((ok) => {
+				if (ok) {
+					loadedAt = now;
+					ready = true;
+				}
+				failedAt = ok ? null : now;
+			})
+			.finally(() => (loading = null));
+		await loading;
+	}
+	return ready || failedAt === null;
 }
 
 function current(name: SettingName): unknown {
 	if (snapshot?.has(name)) return valueOf(name, snapshot.get(name));
 	if ((declared(name) as { elsewhere?: true }).elsewhere) return null;
+	// The environment speaks for a missing table or row, never for a read that failed.
+	if (!ready && failedAt !== null) return valueOf(name, null);
 	return valueOf(name, fromEnvironment(name, variable, keyFile));
 }
 
@@ -121,14 +167,17 @@ export function sessionSecret(): string {
  * table or row, so the caller reads where it was before. */
 export async function stored(name: SettingName): Promise<unknown> {
 	try {
-		const [r] = await db()<{ value_encrypted: string | null }[]>`
-			select value_encrypted from setting where name = ${name} and deleted_at is null`;
-		return r ? open(r.value_encrypted) : undefined;
+		return await readSetting(db(), name, settingsKey());
 	} catch (e) {
-		if (noTable(e)) return undefined;
-		throw e;
+		// A row that can't be read is the last good value, or none; a database fault is the caller's.
+		if ((e as { code?: string }).code) throw e;
+		return snapshot?.get(name) ?? null;
 	}
 }
+
+/** Whether this deployment may change settings. A preview shares production's database and may not
+ * share its key, so what it saved could be unreadable there. */
+export const settingsLocked = () => !mayMakeRows(variable('VERCEL_ENV'));
 
 /** Saves a value (null clears it), as `actorId`; the caller audits. False while there is no table. */
 export async function putSetting(
@@ -136,6 +185,7 @@ export async function putSetting(
 	value: unknown,
 	actorId: string
 ): Promise<boolean> {
+	if (settingsLocked()) throw new Error('Settings aren’t changed from a preview');
 	try {
 		const sealed = seal(value);
 		await write`
@@ -158,6 +208,10 @@ useDefaultTier(async (sql, before) => {
 	return value === undefined ? before(sql) : (value as string | null);
 });
 
+/** A setting's name as the page shows it. */
+const settingName = (name: SettingName) =>
+	(m as unknown as Record<string, () => string>)[`setting_${name.replace('.', '_')}`]();
+
 export type Changed = { ok: true } | { ok: false; problem: Problem };
 
 const refused = (p: Problem): Changed => ({ ok: false, problem: p });
@@ -170,6 +224,7 @@ export async function changeSetting(
 ): Promise<Changed> {
 	const d = declared(name) as { required?: true; elsewhere?: true };
 	if (d.elsewhere) return refused(problem('setting.unknown'));
+	if (settingsLocked()) return refused(problem('setting.preview'));
 	let value: string | number | null = null;
 	if (raw === null) {
 		if (d.required) return refused(problem('setting.required'));
@@ -184,7 +239,9 @@ export async function changeSetting(
 	if (isFeature(name) && value === 'on') {
 		const missing = missingFor(name, current);
 		if (missing.length)
-			return refused(problem('setting.incomplete', { missing: missing.join(', ') }));
+			return refused(
+				problem('setting.incomplete', { missing: missing.map(settingName).join(', ') })
+			);
 	}
 	if (!(await putSetting(name, value, actorId))) return refused(problem('setting.no_table'));
 	// Who and which, never what.

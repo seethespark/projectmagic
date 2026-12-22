@@ -21,7 +21,14 @@ vi.mock('$app/env/private', () => ({
 		return env.SLACK_CLIENT_SECRET;
 	}
 }));
-vi.mock('./db.ts', () => ({ db: () => sql }));
+// `down` stands for a database that doesn't answer.
+let down = false;
+vi.mock('./db.ts', () => ({
+	db: () => {
+		if (down) throw Object.assign(new Error('no connection'), { code: 'ECONNREFUSED' });
+		return sql;
+	}
+}));
 
 const settings = await import('./settings.ts');
 
@@ -40,6 +47,7 @@ describe.skipIf(!sql)('the settings (PM94)', () => {
 	afterAll(() => sql?.end());
 	beforeEach(() => {
 		settings.forgetSettings();
+		down = false;
 		env.VERCEL_ENV = undefined;
 		env.SLACK_CLIENT_ID = 'id-from-env';
 		env.SLACK_CLIENT_SECRET = 'secret-from-env';
@@ -73,7 +81,7 @@ describe.skipIf(!sql)('the settings (PM94)', () => {
 		await settings.changeSetting('slack.on', 'off', admin);
 		expect(await settings.changeSetting('slack.on', 'on', admin)).toEqual({
 			ok: false,
-			problem: { code: 'setting.incomplete', params: { missing: 'slack.client_id' } }
+			problem: { code: 'setting.incomplete', params: { missing: 'Slack client ID' } }
 		});
 		await settings.changeSetting('slack.client_id', 'abc', admin);
 		expect((await settings.changeSetting('slack.on', 'on', admin)).ok).toBe(true);
@@ -134,5 +142,44 @@ describe.skipIf(!sql)('the settings (PM94)', () => {
 		} finally {
 			await sql!`alter table setting_away rename to setting`;
 		}
+	});
+
+	it('has no settings at all, not the environment’s, when the first read fails, and soon recovers', async () => {
+		await settings.loadSettings();
+		await settings.changeSetting('slack.client_id', 'from-the-table', admin);
+		settings.forgetSettings();
+		down = true;
+		expect(await settings.loadSettings(0)).toBe(false);
+		expect(settings.text('slack.client_id')).toBeNull();
+		expect(settings.text('slack.client_secret')).toBeNull();
+		down = false;
+		// Not at once, so that a fault isn't a query for every request.
+		expect(await settings.loadSettings(1_000)).toBe(false);
+		expect(await settings.loadSettings(6_000)).toBe(true);
+		expect(settings.text('slack.client_id')).toBe('from-the-table');
+	});
+
+	it('reads every other setting when one can’t be read, and says which', async () => {
+		await settings.loadSettings();
+		await settings.changeSetting('email.from', 'good@example.com', admin);
+		await sql!`update setting set value_encrypted = 'not.a.value' where name = 'email.from'`;
+		settings.forgetSettings();
+		expect(await settings.loadSettings()).toBe(true);
+		expect(settings.text('email.from')).toBeNull();
+		expect(settings.text('slack.client_id')).toBe('from-the-table');
+		const [run] = await sql!<{ error: string }[]>`
+			select error from job_run where kind = 'setting value' order by started_at desc limit 1`;
+		expect(run.error).toContain('email.from');
+		await settings.changeSetting('email.from', 'two@example.com', admin);
+	});
+
+	it('changes nothing on a preview', async () => {
+		await settings.loadSettings();
+		env.VERCEL_ENV = 'preview';
+		expect(await settings.changeSetting('email.from', 'preview@example.com', admin)).toMatchObject({
+			problem: { code: 'setting.preview' }
+		});
+		await expect(settings.putSetting('signup', 'open', admin)).rejects.toThrow();
+		expect(await settings.stored('signup')).toBe('closed');
 	});
 });

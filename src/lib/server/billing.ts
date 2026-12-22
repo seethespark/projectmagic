@@ -102,9 +102,12 @@ export async function stubAbandon(ref: string): Promise<void> {
 }
 
 /** The configured provider, or null where billing is off. */
+/** Billing is switched on and has a provider that exists. */
+export const billingOn = () => isOn('billing.on') && text('billing.provider') === 'stub';
+
 export function provider(): BillingProvider | null {
 	// Turning it on is the say-so that the stub, which takes no money, may run here (once BILLING_STUB).
-	return isOn('billing.on') && text('billing.provider') === 'stub' ? stubProvider : null;
+	return billingOn() ? stubProvider : null;
 }
 
 export type Started = { ok: true; url: string } | { ok: false; reason: string };
