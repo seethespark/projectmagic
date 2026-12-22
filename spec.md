@@ -567,7 +567,8 @@ written:
   to the end of an `AGENTS.md` or `CLAUDE.md` that lacks the text `## Project Magic`, after a blank
   line. Where neither exists, `AGENTS.md` is `# Agents` and the section, and `CLAUDE.md` is
   `@AGENTS.md`. Where only `AGENTS.md` exists, `CLAUDE.md` is created as `@AGENTS.md`. Where only
-  `CLAUDE.md` exists, it gets the section and no `AGENTS.md` is made.
+  `CLAUDE.md` exists, it gets the section and no `AGENTS.md` is made. Where both exist and `CLAUDE.md`
+  imports `AGENTS.md` (`@AGENTS.md` on a line of its own), only `AGENTS.md` gets it (BUG22).
 - The templates are in Appendix C. The config is every key commented out at its default, with
   `new_id_prefix` set to the repository's initials: the words' first letters (`furniture-magic` is
   `FM`, camelCase splits), or the first two letters of a single word (`orchard` is `OR`), at most four,

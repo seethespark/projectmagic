@@ -209,7 +209,7 @@ who installed the App can ever connect an organisation. Ask for the permission, 
 (an owner has not accepted it yet), say that instead of "not an admin".
 
 ### BUG22 Setting up a repository repeats the agent section in a CLAUDE.md that imports AGENTS.md
-**Status:** in progress · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `fix/bug22-duplicate-agent-section`
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 · **Epic:** EP3 · **For:** person · **Branch:** `fix/bug22-duplicate-agent-section` · **Change:** routine
 
 Found on 2026-12-22: main's tests fail. When this repository was set up again (#179), its `CLAUDE.md` held only
 `@AGENTS.md`, which has the *Project Magic* section, and set-up added the section to `CLAUDE.md` as well, because it

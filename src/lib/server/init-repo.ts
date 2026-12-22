@@ -2,7 +2,7 @@
 // backlog and `.projectmagic.yml` are added if missing, by a PR from the `projectmagic` branch that
 // is merged at once. This is done as the App, since no person is acting. No SvelteKit imports.
 import { EDIT_BRANCH } from '#lib/core/branchref.ts';
-import { AGENT_MARKER, SCAFFOLD_PR_TITLE, scaffold } from '#lib/core/scaffold.ts';
+import { AGENT_MARKER, importsAgents, SCAFFOLD_PR_TITLE, scaffold } from '#lib/core/scaffold.ts';
 import type { GitHubClient } from './github-client.ts';
 
 export interface NewRepo {
@@ -57,7 +57,9 @@ export async function initialiseRepo(gh: GitHubClient, r: NewRepo): Promise<Init
 		r.defaultBranch,
 		root.body.filter((e) => e.type === 'file').map((e) => e.name)
 	);
-	// An agent file that exists gets the section added to its end, unless it has it already.
+	// An agent file that exists gets the section added to its end, unless it has it already, itself or
+	// by importing the AGENTS.md beside it (BUG22).
+	const hasAgents = files.some((f) => f.path === 'AGENTS.md' && f.append);
 	const appended = new Map<string, string>();
 	for (const f of files.filter((f) => f.append)) {
 		const cur = await gh.send<{ sha: string; content: string }>(
@@ -66,7 +68,8 @@ export async function initialiseRepo(gh: GitHubClient, r: NewRepo): Promise<Init
 		);
 		if (!ok(cur.status)) return 'deferred';
 		const text = Buffer.from(cur.body.content, 'base64').toString('utf8');
-		if (text.includes(AGENT_MARKER)) files = files.filter((x) => x !== f);
+		const imported = f.path === 'CLAUDE.md' && hasAgents && importsAgents(text);
+		if (imported || text.includes(AGENT_MARKER)) files = files.filter((x) => x !== f);
 		else {
 			appended.set(f.path, cur.body.sha);
 			f.content = text + (text.endsWith('\n') ? '\n' : '\n\n') + f.content;

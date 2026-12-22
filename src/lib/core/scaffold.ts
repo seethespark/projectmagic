@@ -8,6 +8,10 @@ const DOCS = 'https://github.com/seethespark/projectmagic/blob/main';
 /** Text in an agent file that says it already has the section, so it is not added twice. */
 export const AGENT_MARKER = '## Project Magic';
 
+/** Whether a `CLAUDE.md` imports `AGENTS.md` on a line of its own, and so already has its section (BUG22). */
+export const importsAgents = (claude: string): boolean =>
+	/^@(?:\.\/)?AGENTS\.md[ \t]*\r?$/m.test(claude);
+
 /** The section for `AGENTS.md` and `CLAUDE.md`: enough for an agent to use Project Magic without
  * reading anything else, and a link to the full conventions. */
 export function agentSection(prefix: string): string {
@@ -143,7 +147,8 @@ export interface ScaffoldFile {
 /** What to add to a repository whose root has the files `existing` (names compared as written).
  * A repository that already has a backlog gets no backlog or bugs file; one without gets both.
  * Existing files are not changed, except that the Project Magic section is added to the end of
- * `AGENTS.md` and `CLAUDE.md` where they exist (the caller skips one that has it already). */
+ * `AGENTS.md` and `CLAUDE.md` where they exist (the caller skips one that has it already, and a
+ * `CLAUDE.md` that imports `AGENTS.md`). */
 export function scaffold(repo: string, defaultBranch: string, existing: string[]): ScaffoldFile[] {
 	const has = (p: string) => existing.includes(p);
 	const out: ScaffoldFile[] = [];
