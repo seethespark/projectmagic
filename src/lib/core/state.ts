@@ -25,6 +25,7 @@ import {
 } from './meta.ts';
 import type { Group, Task } from './progress.ts';
 import { deriveStatus, type LinkedBranch, type LinkedPr, type StatusSource } from './status.ts';
+import { say } from '#lib/text.ts';
 
 export interface PrInfo {
 	number: number;
@@ -610,7 +611,7 @@ export function assembleState(raw: StateInput): ProjectState {
 			}),
 			assignees: views.flatMap((v) => {
 				const problem = v.assignee ? assigneeProblem(v.assignee) : null;
-				return problem ? [`${v.id}: For ${v.assignee} ${problem}`] : [];
+				return problem ? [`${v.id}: ${say(problem)}`] : [];
 			}),
 			changes: views.flatMap((v) => {
 				if (v.changeRaw == null || isChangeKind(v.changeRaw)) return [];

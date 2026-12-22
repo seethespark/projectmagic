@@ -1909,8 +1909,10 @@ The **locale** is a cookie, then the browser's language, then en-GB, set for eac
 middleware in `hooks.server.ts` and written into `<html lang>`. en-GB is the only locale so far. Dates,
 times and numbers go through `Intl` in it: `ago()` in `#lib/format.ts` is `Intl.RelativeTimeFormat`.
 
-Moved so far: team members and invitations (`members.ts`, `email-people.ts`, `lastAdminProblem`) and the
-Members page. The rest of the server's errors are PM92's second phase, and the other components are PM93.
+Every error the server answers with is a code: forms, endpoints, error pages, the edit path, Slack's replies and the
+admin's fixes. `sayCode(code, params)` gives its words at the edge, and `errorBody()` the body of an error page.
+`problem.test.ts` refuses a sentence where a code belongs. The words of the Slack forms, the daily messages, the
+attention list and every component but the Members page are PM93; an email's are PM99.
 
 ## 13. Built since v0.1, and later
 

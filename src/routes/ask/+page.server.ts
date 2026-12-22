@@ -8,6 +8,7 @@ import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { accessCtx } from '#lib/server/tenants.ts';
 import { aiAllowedCached } from '#lib/server/plans.ts';
+import { sayCode } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ locals }) => ({
 	available: !!configured() && !!locals.tenant && (await aiAllowedCached(locals.tenant.id)),
@@ -27,9 +28,9 @@ export const actions: Actions = {
 		const question = String((await request.formData()).get('q') ?? '');
 		// A support session only looks: a model is never sent a tenant's content from one.
 		if (locals.tenant?.support)
-			return fail(403, { question, reason: 'Ask is off during a support session.' });
+			return fail(403, { question, reason: sayCode('ask.support_session') });
 		if (await optedOut(locals.user!.id))
-			return fail(403, { question, reason: 'You have hidden AI features.' });
+			return fail(403, { question, reason: sayCode('ask.hidden') });
 		// Projects that opted out of models are never sent (`inference: false`).
 		const projects = visibleProjects(locals.user, await projectsFor(locals), accessCtx(locals));
 		const states = (await Promise.all(projects.map((p) => loadProjectState(p.id)))).filter(

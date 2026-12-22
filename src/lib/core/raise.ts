@@ -4,6 +4,7 @@
 import { quoteAgentMentions } from './assignee.ts';
 import { DEFAULT_TYPE, TYPES, updateMeta, type TypeValue } from './meta.ts';
 import type { NewItem } from './splice.ts';
+import { problem, type Problem } from './problem.ts';
 
 export const TITLE_MOST = 120;
 export const DETAIL_MOST = 3000;
@@ -18,10 +19,10 @@ export function cleanTitle(raw: string): string {
 		.slice(0, TITLE_MOST);
 }
 
-export function raiseProblem(title: string, detail: string, type: string): string | null {
-	if (!cleanTitle(title)) return 'Give it a title.';
-	if (detail.length > DETAIL_MOST) return `Keep the detail under ${DETAIL_MOST} characters.`;
-	if (!(TYPES as readonly string[]).includes(type)) return 'Choose a type.';
+export function raiseProblem(title: string, detail: string, type: string): Problem | null {
+	if (!cleanTitle(title)) return problem('raise.title');
+	if (detail.length > DETAIL_MOST) return problem('raise.detail', { most: DETAIL_MOST });
+	if (!(TYPES as readonly string[]).includes(type)) return problem('raise.type');
 	return null;
 }
 

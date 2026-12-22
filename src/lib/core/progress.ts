@@ -3,6 +3,8 @@
 // rest of the file is rendered as a document, not parsed.
 import type { Table } from 'mdast';
 import { endOf, lineIndex, parseMarkdown, plain, startOf } from './markdown.ts';
+import { say } from '#lib/text.ts';
+import { problem, type Problem } from './problem.ts';
 
 export const PLAN_STATUSES = [
 	'todo',
@@ -146,7 +148,15 @@ const BARE_WORD = /^(done|todo|in progress|blocked|built|skipped)(?![A-Za-z])/i;
 /** The statuses a person can set on a task; `unknown` is only ever what a bad cell reads as. */
 export const SETTABLE_PLAN_STATUSES = PLAN_STATUSES;
 
-export class PlanEditError extends Error {}
+/** A plan edit that can't be applied, with its code (PM92). */
+export class PlanEditError extends Error {
+	// Not a parameter property: `make seed` runs this file in Node, which only strips types.
+	readonly problem: Problem;
+	constructor(problem: Problem) {
+		super(say(problem));
+		this.problem = problem;
+	}
+}
 
 interface CellSpan {
 	start: number;
@@ -211,9 +221,9 @@ export function setTaskStatus(
 	note?: string
 ): string {
 	if (!(PLAN_STATUSES as readonly string[]).includes(status))
-		throw new PlanEditError(`${status} is not a plan status`);
+		throw new PlanEditError(problem('plan.bad_status', { status }));
 	const cell = statusCell(text, number);
-	if (!cell) throw new PlanEditError(`There is no task ${number} with a status cell`);
+	if (!cell) throw new PlanEditError(problem('plan.no_task', { number }));
 	const bold = /^\*\*(.+?)\*\*/s.test(cell.raw);
 	let next: string;
 	if (note !== undefined) {

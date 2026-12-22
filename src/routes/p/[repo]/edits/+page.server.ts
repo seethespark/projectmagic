@@ -1,4 +1,5 @@
 // Whether Project Magic may approve this project's edits where main needs a review (PM71).
+import { m } from '#lib/text.ts';
 import { approveSetting, setApprove } from '#lib/server/approve-edits.ts';
 import { ReauthRequired } from '#lib/server/user-token.ts';
 import { fail } from '@sveltejs/kit';
@@ -18,6 +19,6 @@ export const actions: Actions = {
 			if (!(e instanceof ReauthRequired)) throw e;
 			return fail(401, { reason: e.message });
 		}
-		return { done: on ? 'Project Magic now approves these edits.' : 'Turned off.' };
+		return { done: on ? m.approve_on() : m.approve_off() };
 	}
 };

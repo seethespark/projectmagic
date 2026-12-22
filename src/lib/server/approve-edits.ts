@@ -11,6 +11,7 @@ import type { ProjectRow } from './projects.ts';
 import { audit, tenantsOf } from './tenants.ts';
 import { userClient } from './user-token.ts';
 import { membershipsOf, userById } from './users.ts';
+import { sayCode } from '#lib/text.ts';
 
 export interface ApproveSetting {
 	on: boolean;
@@ -47,7 +48,7 @@ export async function setApprove(
 		if (r.status !== 200 || r.body.permissions?.admin !== true)
 			return {
 				ok: false,
-				reason: `Only an admin of ${project.owner}/${project.repo} on GitHub can turn this on.`
+				reason: sayCode('approve.needs_repo_admin', { repo: `${project.owner}/${project.repo}` })
 			};
 	}
 	await db()`update project set approve_edits_at = ${on ? new Date() : null},

@@ -13,6 +13,7 @@ import { epicChoices } from '#lib/server/cross.ts';
 import { loadProjectState, neighbours } from '#lib/server/project-state.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { errorBody, say, sayCode } from '#lib/text.ts';
 
 /**
  * The item as this person edits it: with the pending batch edits when theirs are batched too, and
@@ -23,7 +24,7 @@ async function context(locals: App.Locals, id: string) {
 	const pending = await edits.batching(locals.user!, locals.project!);
 	const s = await loadProjectState(locals.project!.id, { pending });
 	const it = s.items.find((i) => i.id === id);
-	if (!it) error(404, `No item ${id} on main`);
+	if (!it) error(404, errorBody('item.not_found', { id }));
 	return { s, it };
 }
 
@@ -151,8 +152,7 @@ export const actions: Actions = {
 		const status = String(form.get('status') ?? '') as Status;
 		if (!['todo', 'blocked', 'built', 'done'].includes(status))
 			return fail(400, {
-				message:
-					'Only todo, blocked, built and done can be set; in progress and in review come from branches and pull requests.',
+				message: sayCode('edit.status_not_settable'),
 				reauth: false
 			});
 		const waiting = form.get('waiting');
@@ -182,14 +182,18 @@ export const actions: Actions = {
 			.trim();
 		const back = `/p/${params.repo}/i/${encodeURIComponent(params.id)}`;
 		if (!text)
-			return fail(400, { comment: text, message: 'Write a comment first.', reauth: false });
+			return fail(400, { comment: text, message: sayCode('comment.empty'), reauth: false });
 		if (text.length > 4000)
-			return fail(400, { comment: text, message: 'Keep it under 4000 characters.', reauth: false });
+			return fail(400, {
+				comment: text,
+				message: sayCode('comment.too_long', { most: 4000 }),
+				reauth: false
+			});
 		// Who it is for afterwards (PM45): absent leaves `For:` alone, and '' is anyone's.
 		const raw = form.get('for');
 		const assignee = raw === null ? undefined : String(raw).trim();
 		const bad = assignee ? assigneeProblem(assignee) : null;
-		if (bad) return fail(400, { comment: text, message: `For ${bad}.`, reauth: false });
+		if (bad) return fail(400, { comment: text, message: say(bad), reauth: false });
 		const { it } = await context(locals, params.id);
 		const op: Op = {
 			op: 'comment',
@@ -236,7 +240,7 @@ export const actions: Actions = {
 	remove: async ({ locals, params, request }) => {
 		const form = await request.formData();
 		if (form.get('confirm') !== 'yes')
-			return fail(400, { message: 'Tick the box to confirm.', reauth: false });
+			return fail(400, { message: sayCode('form.tick_to_confirm'), reauth: false });
 		const mode = form.get('mode');
 		const { it } = await context(locals, params.id);
 		const op: Op =

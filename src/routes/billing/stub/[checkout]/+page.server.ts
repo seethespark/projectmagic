@@ -4,10 +4,11 @@ import { db } from '#lib/server/db.ts';
 import { provider, stubAbandon, stubComplete } from '#lib/server/billing.ts';
 import { error, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { errorBody } from '#lib/text.ts';
 
 async function mine(param: string, locals: App.Locals) {
 	const checkoutId = parseId('checkout', param);
-	if (!provider() || !checkoutId) error(404, 'Not found');
+	if (!provider() || !checkoutId) error(404, errorBody('page.not_found'));
 	const [c] = await db()<
 		{
 			tenant_id: string;
@@ -28,7 +29,7 @@ async function mine(param: string, locals: App.Locals) {
 		where c.checkout_id = ${checkoutId} and c.deleted_at is null`;
 	// Only an admin of the tenant that started it may see it; to anyone else it doesn't exist.
 	const admin = locals.tenants.some((t) => t.id === String(c?.tenant_id) && t.role === 'admin');
-	if (!c || !admin) error(404, 'Not found');
+	if (!c || !admin) error(404, errorBody('page.not_found'));
 	return c;
 }
 

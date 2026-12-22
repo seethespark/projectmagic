@@ -7,6 +7,7 @@ import { QUOTAS, type Quota } from '#lib/core/plans.ts';
 import { db } from './db.ts';
 import { forgetAiCache } from './plans.ts';
 import { applyProjectLimit, loadPlanData, type PlanData } from './plan-queries.ts';
+import { sayCode } from '#lib/text.ts';
 
 type Sql = ReturnType<typeof db>;
 
@@ -104,7 +105,7 @@ export async function tiersView(): Promise<TiersView> {
 export async function createTier(actor: string, name: string): Promise<Done> {
 	const n = name.trim();
 	if (n.length < 1 || n.length > 40)
-		return { ok: false, reason: 'Give the tier a name of up to 40 characters.' };
+		return { ok: false, reason: sayCode('tier.name_length', { most: 40 }) };
 	await db().begin(async (tx) => {
 		const [t] = await tx<{ id: string }[]>`
 			insert into tier (name, position)
@@ -122,15 +123,14 @@ export async function updateTier(
 	enabled: boolean
 ): Promise<Done> {
 	const n = name.trim();
-	if (!n || n.length > 40)
-		return { ok: false, reason: 'Give the tier a name of up to 40 characters.' };
+	if (!n || n.length > 40) return { ok: false, reason: sayCode('tier.name_length', { most: 40 }) };
 	const [def] = await db()<
 		{ value_json: unknown }[]
 	>`select value_json from platform_setting where key = 'default_tier'`;
 	if (!enabled && def?.value_json === id)
 		return {
 			ok: false,
-			reason: 'The default tier cannot be disabled. Choose another default first.'
+			reason: sayCode('tier.default_stays')
 		};
 	await db().begin(async (tx) => {
 		const [before] = await tx<
@@ -169,10 +169,10 @@ export async function setTierQuota(
 	value: string
 ): Promise<Done> {
 	if (!(QUOTAS as readonly string[]).includes(quota))
-		return { ok: false, reason: 'Unknown quota.' };
+		return { ok: false, reason: sayCode('tier.unknown_quota') };
 	const v = value.trim().toLowerCase() || 'inherit';
 	if (v !== 'inherit' && v !== 'unlimited' && !/^\d{1,12}$/.test(v))
-		return { ok: false, reason: 'Enter a whole number, “unlimited”, or leave blank to inherit.' };
+		return { ok: false, reason: sayCode('tier.quota_form') };
 	await db().begin(async (tx) => {
 		const [before] = await tx<
 			{ value: string | null }[]
@@ -245,7 +245,7 @@ export async function setDefaultTier(actor: string, tierId: string): Promise<Don
 	const [t] = await db()<
 		{ enabled: boolean }[]
 	>`select enabled from tier where tier_id = ${tierId} and deleted_at is null`;
-	if (!t?.enabled) return { ok: false, reason: 'Choose an enabled tier.' };
+	if (!t?.enabled) return { ok: false, reason: sayCode('tier.choose_enabled') };
 	await db().begin(async (tx) => {
 		const [before] = await tx<
 			{ value_json: unknown }[]
@@ -296,15 +296,15 @@ export async function setQuotaOverride(
 	expires: string
 ): Promise<Done> {
 	if (!(QUOTAS as readonly string[]).includes(quota))
-		return { ok: false, reason: 'Unknown quota.' };
+		return { ok: false, reason: sayCode('tier.unknown_quota') };
 	const v = value.trim().toLowerCase();
 	const remove = v === '' || v === 'remove';
 	if (!remove && v !== 'unlimited' && !/^\d{1,12}$/.test(v))
-		return { ok: false, reason: 'Enter a whole number, “unlimited”, or “remove”.' };
-	if (!remove && !reason.trim()) return { ok: false, reason: 'Give a reason.' };
+		return { ok: false, reason: sayCode('tier.override_form') };
+	if (!remove && !reason.trim()) return { ok: false, reason: sayCode('form.give_reason') };
 	const expiresAt = expires ? new Date(expires) : null;
 	if (expiresAt && Number.isNaN(expiresAt.getTime()))
-		return { ok: false, reason: 'That expiry is not a date.' };
+		return { ok: false, reason: sayCode('form.expiry_form') };
 	await db().begin(async (tx) => {
 		const [before] = await tx`select value, expires_at from tenant_quota_override
 				where tenant_id = ${tenantId} and quota = ${quota} and deleted_at is null`;
@@ -349,12 +349,13 @@ export async function setFlagOverride(
 ): Promise<Done> {
 	const expiresAt = expires ? new Date(expires) : null;
 	if (expiresAt && Number.isNaN(expiresAt.getTime()))
-		return { ok: false, reason: 'That expiry is not a date.' };
-	if (state !== 'remove' && !reason.trim()) return { ok: false, reason: 'Give a reason.' };
+		return { ok: false, reason: sayCode('form.expiry_form') };
+	if (state !== 'remove' && !reason.trim())
+		return { ok: false, reason: sayCode('form.give_reason') };
 	const [def] = await db()<
 		{ id: string }[]
 	>`select feature_flag_id as id from feature_flag where key = ${flag} and deleted_at is null`;
-	if (!def) return { ok: false, reason: 'Unknown flag.' };
+	if (!def) return { ok: false, reason: sayCode('tier.unknown_flag') };
 	await db().begin(async (tx) => {
 		if (state === 'remove')
 			await tx`update tenant_flag_override set deleted_at = now()

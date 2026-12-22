@@ -2,17 +2,19 @@
 // or `agent`: `person.nickwhiteley` is one GitHub login, `agent.claude.opus` one model family,
 // `agent` any agent. A path covers everything below it, and no `For:` means anyone's.
 
+import { problem, type Problem } from './problem.ts';
+
 export const ASSIGNEE_KINDS = ['person', 'agent'] as const;
 
 const parts = (path: string) => path.trim().toLowerCase().split('.');
 
 /** What is wrong with a `For:` value, or null if nothing is. */
-export function assigneeProblem(value: string): string | null {
+export function assigneeProblem(value: string): Problem | null {
 	const p = parts(value);
 	if (!(ASSIGNEE_KINDS as readonly string[]).includes(p[0]))
-		return 'should start with person or agent, such as person.nickwhiteley or agent.claude';
+		return problem('assignee.kind', { value: value.trim() });
 	if (p.some((x) => !/^[a-z0-9_-]+$/.test(x)))
-		return 'should be words joined by dots, with no spaces, such as agent.claude.opus';
+		return problem('assignee.form', { value: value.trim() });
 	return null;
 }
 

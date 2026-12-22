@@ -3,6 +3,7 @@ import { finishInstall } from '#lib/server/slack.ts';
 import { failed } from '#lib/server/ops.ts';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import { sayCode } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const res = await finishInstall(locals.user!.id, url.searchParams, url.origin).catch(
@@ -10,7 +11,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			await failed('slack', { trigger: 'install' }, e);
 			return {
 				ok: false as const,
-				reason: 'Slack didn’t accept the request. Try again from Settings.'
+				reason: sayCode('slack.request_refused')
 			};
 		}
 	);

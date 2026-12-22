@@ -221,7 +221,7 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 			by: 'bo',
 			text: 'The button is the wrong colour.'
 		});
-		expect(replies[0].text).toBe('Sent back WE1.');
+		expect(replies[0].text).toBe('Sent WE1 back.');
 	});
 
 	it('sends back only an item still waiting to be checked', async () => {

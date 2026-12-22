@@ -7,6 +7,7 @@ import { errorText } from '#lib/core/ops.ts';
 import { slackWebhookProblem } from '#lib/core/evidence.ts';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { m, say, sayCode } from '#lib/text.ts';
 
 export const load: PageServerLoad = async () => {
 	const v = await tiersView();
@@ -29,7 +30,7 @@ export const actions: Actions = {
 		}
 		const hook = String(form.get('webhook') ?? '').trim();
 		const problem = slackWebhookProblem(hook);
-		if (problem) return fail(400, { alertsReason: `The webhook ${problem}.` });
+		if (problem) return fail(400, { alertsReason: say(problem) });
 		await setAlertWebhook(hook, url.origin, locals.user!.id);
 		try {
 			await testAlert();
@@ -51,14 +52,14 @@ export const actions: Actions = {
 	signup: async ({ locals, request }) => {
 		const raw = (await request.formData()).get('signup');
 		if (!SIGNUP_MODES.includes(raw as never))
-			return fail(400, { reason: 'Choose a sign-up mode.' });
+			return fail(400, { reason: sayCode('form.choose_signup') });
 		await setSignup(parseSignup(raw), locals.user!.id);
-		return { done: 'Saved.' };
+		return { done: m.saved() };
 	},
 	tier: async ({ locals, request }) => {
 		const tier = parseId('tier', (await request.formData()).get('tier'));
-		if (!tier) return fail(400, { reason: 'Choose a tier.' });
+		if (!tier) return fail(400, { reason: sayCode('tier.choose') });
 		const r = await setDefaultTier(locals.user!.id, tier);
-		return r.ok ? { done: 'Saved.' } : fail(400, { reason: r.reason });
+		return r.ok ? { done: m.saved() } : fail(400, { reason: r.reason });
 	}
 };

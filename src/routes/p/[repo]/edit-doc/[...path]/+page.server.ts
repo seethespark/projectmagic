@@ -8,6 +8,7 @@ import { edits } from '#lib/server/edits.ts';
 import { loadProjectState } from '#lib/server/project-state.ts';
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { errorBody, sayCode } from '#lib/text.ts';
 
 const MAX_DOC_BYTES = 1_000_000;
 
@@ -24,9 +25,9 @@ async function document(locals: App.Locals, path: string) {
 	const config = row?.config_json ? { ...defaults, ...row.config_json } : defaults;
 	const [head] = await db()<{ head_oid: string }[]>`
 		select head_oid from cache.branch where project_id = ${project.id} and name = ${s.main}`;
-	if (!head) error(404, `No branch ${s.main}`);
+	if (!head) error(404, errorBody('branch.not_found', { branch: s.main }));
 	const doc = (await listDocs(project, config, head.head_oid)).find((d) => d.path === path);
-	if (!doc) error(404, `${path} is not one of this project’s documents on ${s.main}`);
+	if (!doc) error(404, errorBody('doc.not_found', { path, branch: s.main }));
 	return { project, s, doc, text: (await docText(project, doc.oid)) ?? '' };
 }
 
@@ -44,7 +45,7 @@ export const actions: Actions = {
 			return fail(400, {
 				text,
 				base,
-				message: 'The document is too large to edit here.',
+				message: sayCode('doc.too_large'),
 				reauth: false
 			});
 		const { project, s } = await document(locals, params.path);

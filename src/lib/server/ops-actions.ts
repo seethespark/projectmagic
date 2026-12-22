@@ -13,6 +13,7 @@ import { activeProjects } from './projects.ts';
 import { syncNow, syncProjectList } from './sync-runner.ts';
 import { audit } from './tenants.ts';
 import { checkAlerts, testAlert } from './alerts.ts';
+import { m, sayCode } from '#lib/text.ts';
 
 export type OpsAction =
 	| 'sync'
@@ -83,85 +84,84 @@ async function perform(
 	switch (action) {
 		case 'sync': {
 			const project = projectId(p.project);
-			if (!project) return { ok: false, message: 'Which project?' };
+			if (!project) return { ok: false, message: sayCode('ops.which_project') };
 			const r = await syncNow(project, 'admin');
 			return r === 'failed'
-				? { ok: false, message: 'The sync failed again: see its run below.' }
+				? { ok: false, message: sayCode('ops.sync_failed') }
 				: {
 						ok: true,
-						message:
-							r === 'queued' ? 'A sync is running; it will run again when it ends.' : 'Synced.'
+						message: r === 'queued' ? m.ops_sync_queued() : m.ops_synced()
 					};
 		}
 		case 'unstick': {
 			const project = projectId(p.project);
-			if (!project) return { ok: false, message: 'Which project?' };
+			if (!project) return { ok: false, message: sayCode('ops.which_project') };
 			await db()`update project set sync_started_at = null, sync_again = false
 				where project_id = ${project} and deleted_at is null`;
 			await db()`update job_run set outcome = 'stuck', ended_at = now(), error = 'cleared by an admin'
 				where project_id = ${project} and kind = 'sync' and outcome = 'running'`;
 			const r = await syncNow(project, 'admin');
 			return r === 'failed'
-				? { ok: false, message: 'Cleared, but the sync failed: see its run below.' }
-				: { ok: true, message: 'Cleared, and synced.' };
+				? { ok: false, message: sayCode('ops.cleared_sync_failed') }
+				: { ok: true, message: m.ops_cleared() };
 		}
 		case 'release': {
 			const project = projectId(p.project);
-			if (!project) return { ok: false, message: 'Which project?' };
+			if (!project) return { ok: false, message: sayCode('ops.which_project') };
 			const r = await db()`update pending_edit set claimed_at = null
 				where deleted_at is null and project_id = ${project} and claimed_at is not null and conflict is null`;
 			const row = (await activeProjects()).find((x) => x.id === project);
 			// Saved as their authors, now if the batch is due, else on the next page load or webhook.
 			if (row) waitUntil(edits.savePendingIfDue(row));
-			return { ok: true, message: `Released ${r.count} edit${r.count === 1 ? '' : 's'}.` };
+			return { ok: true, message: m.ops_released({ n: r.count }) };
 		}
 		case 'digest': {
 			const tenant = tenantId(p.tenant);
-			if (!tenant) return { ok: false, message: 'Which tenant?' };
+			if (!tenant) return { ok: false, message: sayCode('ops.which_team') };
 			const sent = await resendDigest(tenant);
 			return {
 				ok: true,
-				message: sent ? 'Sent.' : 'Nothing waits on anyone, so there was nothing to send.'
+				message: sent ? m.settings_digest_sent() : m.settings_digest_nothing()
 			};
 		}
 		case 'cron':
 			// It can take minutes: it runs on after the page answers, and the run appears under Cron.
 			waitUntil(runCron('admin'));
-			return { ok: true, message: 'The cron is running. Reload in a minute to see its steps.' };
+			return { ok: true, message: m.ops_cron_running() };
 		case 'resolve': {
-			if (!p.fingerprint) return { ok: false, message: 'Which error?' };
+			if (!p.fingerprint) return { ok: false, message: sayCode('ops.which_error') };
 			await db()`update error_group set resolved_at = now(), resolved_by_account_id = ${actorId}
 				where fingerprint = ${p.fingerprint} and deleted_at is null`;
-			return { ok: true, message: 'Resolved. It reopens if it happens again.' };
+			return { ok: true, message: m.ops_resolved() };
 		}
 		case 'dismiss': {
-			if (!p.kind) return { ok: false, message: 'Which kind of work?' };
+			if (!p.kind) return { ok: false, message: sayCode('ops.which_work') };
 			// Kept under Background work; only taken off the attention list. A new failure lists it again.
 			const r = await db()`update job_run
 				set detail_json = coalesce(detail_json, '{}'::jsonb)
 					|| jsonb_build_object('dismissedAt', now(), 'dismissedBy', ${actorId}::text)
 				where kind = ${p.kind} and outcome in ('failed', 'stuck')
 					and started_at > now() - interval '1 day' and detail_json->>'dismissedAt' is null`;
-			return { ok: true, message: `Dismissed ${r.count} failure${r.count === 1 ? '' : 's'}.` };
+			return { ok: true, message: m.ops_dismissed({ n: r.count }) };
 		}
 		case 'checkToken': {
 			const inst = githubNumber(p.installation);
-			if (!inst) return { ok: false, message: 'Which installation?' };
+			if (!inst) return { ok: false, message: sayCode('ops.which_installation') };
 			const error = await checkInstallationToken(inst);
 			return error
-				? { ok: false, message: `GitHub still refuses it: ${error}` }
-				: { ok: true, message: 'GitHub gave the App a token: its projects can sync.' };
+				? { ok: false, message: sayCode('ops.token_refused', { error }) }
+				: { ok: true, message: m.ops_token_ok() };
 		}
 		case 'projects': {
 			const n = await syncProjectList();
-			return { ok: true, message: `Listed the App’s installations: ${n} repositories.` };
+			return { ok: true, message: m.ops_listed({ n }) };
 		}
 		case 'alerts': {
 			const r = await checkAlerts();
-			return { ok: true, message: `Checked: ${r.opened ?? 0} opened, ${r.closed ?? 0} cleared.` };
+			return { ok: true, message: m.ops_checked({ opened: r.opened ?? 0, closed: r.closed ?? 0 }) };
 		}
 		case 'testAlert':
 			await testAlert();
-			return { ok: true, message: 'Sent a test message.' };
+			return { ok: true, message: m.ops_test_sent() };
 	}
 }

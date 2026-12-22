@@ -60,15 +60,15 @@ describe('what needs permission to accept (PM70)', () => {
 			'**Status:** blocked · **Waiting:** the supplier’s quote'
 		);
 		const as = (w: string) => blocked.replace('the supplier’s quote', w);
-		expect(needsAccept(blocked, as('a check'))).toContain('AA1');
-		expect(needsAccept(blocked, B)).toContain('AA1');
+		expect(needsAccept(blocked, as('a check'))?.params?.id).toBe('AA1');
+		expect(needsAccept(blocked, B)?.params?.id).toBe('AA1');
 		expect(needsAccept(blocked, as('the new supplier'))).toBeNull();
-		expect(needsAccept(as("Dr Patel's review"), as('a check'))).toContain('AA1');
-		expect(needsAccept(as("Dr Patel's review"), as("Sam's check"))).toContain('AA1');
-		expect(needsAccept(as("the lawyer's read"), as("Sam's check"))).toContain('AA1');
+		expect(needsAccept(as("Dr Patel's review"), as('a check'))?.params?.id).toBe('AA1');
+		expect(needsAccept(as("Dr Patel's review"), as("Sam's check"))?.params?.id).toBe('AA1');
+		expect(needsAccept(as("the lawyer's read"), as("Sam's check"))?.params?.id).toBe('AA1');
 		expect(needsAccept(as("the lawyer's read"), as("the new lawyer's read"))).toBeNull();
 		expect(needsAccept(as("Sam's check"), as("Sam's check").replace('Text.', 'More.'))).toBeNull();
-		expect(needsAccept(as("Sam's check"), as('a check'))).toContain('AA1');
+		expect(needsAccept(as("Sam's check"), as('a check'))?.params?.id).toBe('AA1');
 		expect(needsAccept(as("Dr Patel's review"), as("Dr Patel's second review"))).toBeNull();
 		expect(needsAccept(B, blocked)).toBeNull();
 	});
@@ -102,14 +102,14 @@ describe('what needs permission to accept (PM70)', () => {
 		const item = '### AA1 Todo\n**Status:** todo\n';
 		const meta = (value: string) => [{ key: 'Status', value }];
 		const edit = (v: string) => ({ op: 'edit' as const, id: 'AA1', change: { meta: meta(v) } });
-		expect(opNeedsAccept(edit('done'), item)).toContain('AA1');
+		expect(opNeedsAccept(edit('done'), item)?.params?.id).toBe('AA1');
 		expect(opNeedsAccept(edit('blocked'), item)).toBeNull();
 		const add = (v: string) => ({
 			op: 'add' as const,
 			item: { id: 'AA7', title: 'T', meta: meta(v) },
 			to: { section: 3, at: 'end' as const }
 		});
-		expect(opNeedsAccept(add('built'), null)).toContain('AA7');
+		expect(opNeedsAccept(add('built'), null)?.params?.id).toBe('AA7');
 		expect(opNeedsAccept(add('todo'), null)).toBeNull();
 	});
 
@@ -120,7 +120,7 @@ describe('what needs permission to accept (PM70)', () => {
 			op: { op: 'edit' as const, id: item, change: { meta: [{ key: 'Status', value: v }] } }
 		});
 		const r = applyBatch(B, [edit('e1', 'AA2', 'done'), edit('e2', 'AA1', 'blocked')], (_, a, b) =>
-			needsAccept(a, b)
+			needsAccept(a, b) ? 'refused' : null
 		);
 		expect(r.applied).toEqual(['e2']);
 		expect(r.conflicts).toMatchObject([{ id: 'e1' }]);
