@@ -3,6 +3,7 @@
 // decides what they may do. GitHub rotates the refresh token on every use.
 import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { decrypt, encrypt } from './crypto.ts';
+import { write } from './actor.ts';
 import { db } from './db.ts';
 import { refreshUserToken } from './github-app.ts';
 import { GitHubError, tokenClient, type GitHubClient } from './github-client.ts';
@@ -22,7 +23,7 @@ class RefreshRefused extends Error {}
 
 /** Why a person's sign-in can't be refreshed (PM54), for the Operations tab; cleared when it can. */
 async function noteRefresh(userId: string, error: string | null): Promise<void> {
-	await db()`update account set refresh_error = ${error}, refresh_error_at = ${error ? new Date() : null}
+	await write`update account set refresh_error = ${error}, refresh_error_at = ${error ? new Date() : null}
 		where account_id = ${userId} and refresh_error is distinct from ${error}`.catch(() => {});
 }
 

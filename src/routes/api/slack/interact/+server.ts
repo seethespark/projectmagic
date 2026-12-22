@@ -11,6 +11,7 @@ import {
 	reply,
 	sendBackFromSlack
 } from '#lib/server/slack-actions.ts';
+import { setActor } from '#lib/server/actor.ts';
 import { failed, failedAtMost } from '#lib/server/ops.ts';
 import { openRaise, raiseFromSlack, tell } from '#lib/server/slack-raise.ts';
 import { raiseProblem } from '#lib/core/raise.ts';
@@ -62,7 +63,12 @@ export const POST: RequestHandler = async ({ request }) => {
 		return text('No payload', { status: 400 });
 	}
 	const team = p.team?.id ?? p.user?.team_id ?? '';
-	const who = async () => (p.user?.id ? linkedPerson(team, p.user.id) : null);
+	/** Whose press it is, which every change made for it is then logged as (PM90). */
+	const who = async () => {
+		const person = p.user?.id ? await linkedPerson(team, p.user.id) : null;
+		setActor(person);
+		return person;
+	};
 
 	if (p.type === 'block_actions') {
 		const a = p.actions?.[0];

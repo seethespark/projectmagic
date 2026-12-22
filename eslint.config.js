@@ -62,7 +62,10 @@ export default defineConfig(
 	{
 		// Components hold no user-facing words: they come from messages/ (standards.md §3; PM92). On for the
 		// components moved so far; PM93 moves the rest and turns it on for all of src/.
-		files: ['src/routes/tenant/members/+page.svelte'],
+		files: [
+			'src/routes/tenant/members/+page.svelte',
+			'src/routes/admin/audit/changes/+page.svelte'
+		],
 		plugins: { projectmagic },
 		rules: { 'projectmagic/no-raw-text': 'error' }
 	}

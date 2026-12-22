@@ -2,6 +2,7 @@
 // request is made in, and the audit log. Every request has a current tenant, and every project
 // lookup takes it.
 import type { Ctx, Membership, Project, TenantContext, TenantRole } from '#lib/core/access.ts';
+import { change, write } from './actor.ts';
 import { db } from './db.ts';
 import { sayCode } from '#lib/text.ts';
 
@@ -65,7 +66,7 @@ export async function switchTenant(userId: string, tenantId: string): Promise<bo
 		select 1 from tenant_membership m join tenant t on t.tenant_id = m.tenant_id and t.deleted_at is null
 		where m.account_id = ${userId} and m.tenant_id = ${tenantId} and m.deleted_at is null and t.status <> 'deleted'`;
 	if (!m) return false;
-	await db()`update account set current_tenant_id = ${tenantId} where account_id = ${userId} and deleted_at is null`;
+	await write`update account set current_tenant_id = ${tenantId} where account_id = ${userId} and deleted_at is null`;
 	return true;
 }
 
@@ -100,7 +101,7 @@ export async function createTenant(
 	status: 'active' | 'pending'
 ): Promise<CreateResult> {
 	try {
-		return await db().begin(async (tx) => {
+		return await change(async (tx) => {
 			const [t] = await tx<{ id: string }[]>`
 				insert into tenant (slug, name, status, created_by_account_id, tier_id)
 				values (${slug}, ${name.trim()}, ${status}, ${userId},
@@ -152,7 +153,7 @@ export async function saveTenantSettings(
 	s: TenantSettings
 ): Promise<void> {
 	const before = await tenantSettings(tenantId);
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		await tx`update tenant set name = ${name.trim()} where tenant_id = ${tenantId} and deleted_at is null`;
 		await tx`insert into tenant_setting (tenant_id, ai_enabled, batch_edits_default)
 			values (${tenantId}, ${s.aiEnabled}, ${s.batchEditsDefault})

@@ -1,12 +1,17 @@
 <script lang="ts">
 	import { ago } from '#lib/format.ts';
+	import { m } from '#lib/text.ts';
 
 	let { data } = $props();
 </script>
 
 <svelte:head><title>Audit · Admin · Project Magic</title></svelte:head>
 
-<p class="muted">Every admin action in every tenant and on the platform, newest first.</p>
+<p class="muted">
+	Every admin action in every tenant and on the platform, newest first. <a
+		href="/admin/audit/changes">{m.audit_changes_link()}</a
+	>
+</p>
 
 {#if data.rows.length}
 	<table class="data">

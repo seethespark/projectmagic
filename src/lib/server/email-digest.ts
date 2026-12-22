@@ -2,6 +2,7 @@
 // team they are in (`personal-digest.ts`). What needs them themselves (PM83) is sent even when no item
 // waits.
 import { digestEmail } from '#lib/core/email.ts';
+import { write } from './actor.ts';
 import { db } from './db.ts';
 import { emailLink, refusedAddress } from './email.ts';
 import { failed } from './ops.ts';
@@ -37,7 +38,7 @@ export async function sendEmailDigests(
 		}
 		const userId = String(r.user_id);
 		// Claimed first, so that two runs at once can't both send it, and given back if it fails.
-		const [mine] = await db()`
+		const [mine] = await write`
 			update account_email set digest_sent_on = current_date
 			where account_id = ${userId} and email = ${r.email} and confirmed_at is not null and digest
 				and deleted_at is null and (digest_sent_on is null or digest_sent_on < current_date)
@@ -69,7 +70,7 @@ export async function sendEmailDigests(
 				continue;
 			}
 			bad++;
-			await db()`update account_email set digest_sent_on = ${r.last}::date where account_id = ${userId}`;
+			await write`update account_email set digest_sent_on = ${r.last}::date where account_id = ${userId}`;
 			await failed('email', { trigger: 'digest' }, e);
 		}
 	}

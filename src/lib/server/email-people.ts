@@ -9,6 +9,7 @@ import { emailProblem, inviteEmail, signInEmail } from '#lib/core/email.ts';
 import { hasRoom } from '#lib/core/plans.ts';
 import { problem, type Problem } from '#lib/core/problem.ts';
 import { randomToken } from './crypto.ts';
+import { change, write } from './actor.ts';
 import { db } from './db.ts';
 import { acceptIn, INVITATION_DAYS, invitationByToken, type Result } from './members.ts';
 import { failed } from './ops.ts';
@@ -34,7 +35,7 @@ export async function setEmailMembers(
 	actorId: string,
 	on: boolean
 ): Promise<void> {
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		await tx`insert into tenant_setting (tenant_id, email_members) values (${tenantId}, ${on})
 			on conflict (tenant_id) do update set email_members = excluded.email_members, deleted_at = null`;
 		await tx`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
@@ -67,7 +68,7 @@ export async function inviteByEmail(
 
 	const token = randomToken(32);
 	const [plan, usage] = await Promise.all([planOf(team.id), usageOf(team.id)]);
-	const made = await db().begin(async (tx) => {
+	const made = await change(async (tx) => {
 		// One at a time for the team, so that two can't both pass the limits.
 		await tx`select 1 from tenant where tenant_id = ${team.id} for update`;
 		const [n] = await tx<{ waiting: number; today: number }[]>`
@@ -101,7 +102,7 @@ export async function inviteByEmail(
 	try {
 		await sendEmail(email, inviteEmail(team.name, `${origin}/invite/${token}`, origin));
 	} catch (e) {
-		await db()`update invitation set revoked_at = now(), email = null where invitation_id = ${made.id}`;
+		await write`update invitation set revoked_at = now(), email = null where invitation_id = ${made.id}`;
 		if (e instanceof EmailRefused && e.address)
 			return { ok: false, problem: problem('invitation.address_refused') };
 		await failed('email', { tenantId: team.id, trigger: 'invitation' }, e);
@@ -133,7 +134,7 @@ export async function acceptByEmail(
 	if (!i?.email) return { ok: false, problem: problem('invitation.gone') };
 	const email = i.email;
 	try {
-		return await db().begin(async (tx) => {
+		return await change(async (tx) => {
 			let [u] = await tx<{ id: string; disabled_at: Date | null }[]>`
 				select account_id as id, disabled_at from account
 				where lower(login_email) = ${email.toLowerCase()} and deleted_at is null`;
@@ -177,7 +178,7 @@ export async function requestSignIn(raw: string, next: string, origin: string): 
 
 export async function sendSignIn(email: string, next: string, origin: string): Promise<void> {
 	const token = randomToken(32);
-	const to = await db().begin(async (tx) => {
+	const to = await change(async (tx) => {
 		const [u] = await tx<{ id: string; login_email: string }[]>`
 			select account_id as id, login_email from account
 			where lower(login_email) = ${email.toLowerCase()} and disabled_at is null and deleted_at is null
@@ -222,6 +223,6 @@ export async function useSignIn(
 export async function tidyEmailPeople(): Promise<void> {
 	// Whether or not email is still on: what is kept must go either way.
 	await db()`delete from sign_in_link where created_at < now() - interval '1 day'`;
-	await db()`update invitation set email = null where email is not null and expires_at < now()
+	await write`update invitation set email = null where email is not null and expires_at < now()
 		and deleted_at is null`;
 }

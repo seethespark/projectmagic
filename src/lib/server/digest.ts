@@ -6,6 +6,7 @@ import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { founderQueue } from '#lib/core/delivery.ts';
 import { digestMessage, type DigestItem, type DigestProject } from '#lib/core/evidence.ts';
 import { decrypt, encrypt } from './crypto.ts';
+import { change, write } from './actor.ts';
 import { db } from './db.ts';
 import { loadEvents } from './delivery.ts';
 import { loadProjectState } from './project-state.ts';
@@ -42,7 +43,7 @@ export async function setSlackWebhook(
 	origin: string
 ): Promise<void> {
 	const sealed = url ? encrypt(url.trim(), TOKEN_ENCRYPTION_KEY) : null;
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		await tx`insert into tenant_setting (tenant_id, slack_webhook_enc, digest_origin)
 			values (${tenantId}, ${sealed}, ${origin})
 			on conflict (tenant_id) do update set slack_webhook_enc = excluded.slack_webhook_enc,
@@ -152,12 +153,12 @@ export async function resendDigest(tenantId: string): Promise<boolean> {
 /** A digest Slack refused, kept for the tenant's settings and the Operations tab (PM54). */
 async function digestFailed(tenantId: string, e: unknown): Promise<void> {
 	await failed('digest', { tenantId }, e);
-	await db()`update tenant_setting set digest_last_error = ${errorText(e, 500)}, digest_failed_at = now()
+	await write`update tenant_setting set digest_last_error = ${errorText(e, 500)}, digest_failed_at = now()
 		where tenant_id = ${tenantId}`;
 }
 
 async function digestOk(tenantId: string): Promise<void> {
-	await db()`update tenant_setting set digest_last_error = null, digest_failed_at = null
+	await write`update tenant_setting set digest_last_error = null, digest_failed_at = null
 		where tenant_id = ${tenantId} and digest_last_error is not null`;
 }
 
@@ -176,7 +177,7 @@ export async function sendDigests(): Promise<{ sent: number; failed: number }> {
 			if (!r.digest_origin) continue;
 			const message = await digestFor(String(r.tenant_id), r.digest_origin);
 			if (message) await post(decrypt(r.slack_webhook_enc, TOKEN_ENCRYPTION_KEY), message);
-			await db()`update tenant_setting set digest_sent_on = current_date
+			await write`update tenant_setting set digest_sent_on = current_date
 				where tenant_id = ${r.tenant_id}`;
 			if (message) sent++;
 			await digestOk(String(r.tenant_id));

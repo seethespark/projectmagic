@@ -270,6 +270,43 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 		);
 	});
 
+	it('logs what a press changes as its person’s, for an acceptance and a raised item (PM90)', async () => {
+		const { actAs, write } = await import('./actor.ts');
+		// As the hook wraps every request; and an edit that changes the database, as a held one does.
+		outcome = () =>
+			write`insert into pending_edit (project_id, account_id, item_id, op)
+				values (${ids.web}, ${ids.bo}, 'WE1', '{}')`.then(() => ({ kind: 'queued' }));
+		const by = async (payload: Record<string, unknown>) => {
+			await sql!`delete from projectmagic_log.pending_edit_log`;
+			await actAs(null, () => press(payload));
+			return (await sql!`select modified_by from projectmagic_log.pending_edit_log`).map(
+				(r) => r.modified_by
+			);
+		};
+		expect(await by(button('U-BO', 'accept', `${web}:WE1`))).toEqual([ids.bo]);
+		const pick = (v: string) => ({ value: { selected_option: { value: v } } });
+		expect(
+			await by({
+				type: 'view_submission',
+				team: { id: 'T1' },
+				user: { id: 'U-BO' },
+				view: {
+					callback_id: 'raise',
+					private_metadata: '{}',
+					state: {
+						values: {
+							project: pick(web),
+							type: pick('feature'),
+							title: { value: { value: 'Export' } },
+							detail: { value: { value: '' } }
+						}
+					}
+				}
+			})
+		).toEqual([ids.bo]);
+		await sql!`delete from pending_edit`;
+	});
+
 	it('posts replies only to Slack', async () => {
 		await A.reply('https://evil.test/x', 'hi');
 		expect(replies).toEqual([]);

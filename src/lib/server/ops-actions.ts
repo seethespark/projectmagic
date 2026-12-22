@@ -5,6 +5,7 @@ import { parseId } from '#lib/core/ids.ts';
 import { errorText } from '#lib/core/ops.ts';
 import { waitUntil } from '@vercel/functions';
 import { runCron } from './cron.ts';
+import { write } from './actor.ts';
 import { db } from './db.ts';
 import { resendDigest } from './digest.ts';
 import { edits } from './edits.ts';
@@ -96,7 +97,7 @@ async function perform(
 		case 'unstick': {
 			const project = projectId(p.project);
 			if (!project) return { ok: false, message: sayCode('ops.which_project') };
-			await db()`update project set sync_started_at = null, sync_again = false
+			await write`update project set sync_started_at = null, sync_again = false
 				where project_id = ${project} and deleted_at is null`;
 			await db()`update job_run set outcome = 'stuck', ended_at = now(), error = 'cleared by an admin'
 				where project_id = ${project} and kind = 'sync' and outcome = 'running'`;
@@ -108,7 +109,7 @@ async function perform(
 		case 'release': {
 			const project = projectId(p.project);
 			if (!project) return { ok: false, message: sayCode('ops.which_project') };
-			const r = await db()`update pending_edit set claimed_at = null
+			const r = await write`update pending_edit set claimed_at = null
 				where deleted_at is null and project_id = ${project} and claimed_at is not null and conflict is null`;
 			const row = (await activeProjects()).find((x) => x.id === project);
 			// Saved as their authors, now if the batch is due, else on the next page load or webhook.
@@ -130,7 +131,7 @@ async function perform(
 			return { ok: true, message: m.ops_cron_running() };
 		case 'resolve': {
 			if (!p.fingerprint) return { ok: false, message: sayCode('ops.which_error') };
-			await db()`update error_group set resolved_at = now(), resolved_by_account_id = ${actorId}
+			await write`update error_group set resolved_at = now(), resolved_by_account_id = ${actorId}
 				where fingerprint = ${p.fingerprint} and deleted_at is null`;
 			return { ok: true, message: m.ops_resolved() };
 		}

@@ -5,6 +5,7 @@ import { BILLING_PROVIDER, BILLING_STUB, VERCEL_ENV } from '$app/env/private';
 import { formatId } from '#lib/core/ids.ts';
 import { stubAvailable, tierFromSubscriptions, type SubscriptionStatus } from '#lib/core/plans.ts';
 import { errorText } from '#lib/core/ops.ts';
+import { write } from './actor.ts';
 import { db } from './db.ts';
 import { failed } from './ops.ts';
 import { forgetAiCache } from './plans.ts';
@@ -42,7 +43,7 @@ export const stubProvider: BillingProvider = {
 	name: 'stub',
 	async ensureCustomer(tenant) {
 		const ref = `stub_cus_${tenant.id}`;
-		await db()`insert into billing_customer (tenant_id, provider, provider_ref) values (${tenant.id}, 'stub', ${ref})
+		await write`insert into billing_customer (tenant_id, provider, provider_ref) values (${tenant.id}, 'stub', ${ref})
 			on conflict (tenant_id, provider) do update set deleted_at = null`;
 		return ref;
 	},
@@ -131,16 +132,16 @@ export async function startCheckout(
 	if (!tenant || tenant.status === 'deleted')
 		return { ok: false, reason: sayCode('team.not_found') };
 	await p.ensureCustomer({ id: tenantId, name: tenant.name });
-	const [sub] = await db()<{ id: string }[]>`
+	const [sub] = await write<{ id: string }[]>`
 		insert into subscription (tenant_id, tier_id, billing_price_id, provider) values (${tenantId}, ${tierId}, ${price.id}, ${p.name}) returning subscription_id as id`;
-	const [co] = await db()<{ id: string }[]>`
+	const [co] = await write<{ id: string }[]>`
 		insert into checkout (tenant_id, subscription_id, created_by_account_id) values (${tenantId}, ${sub.id}, ${userId}) returning checkout_id as id`;
 	const started = await p.start({
 		subscriptionId: String(sub.id),
 		checkoutId: String(co.id),
 		interval
 	});
-	await db()`update subscription set provider_ref = ${started.ref} where subscription_id = ${sub.id}`;
+	await write`update subscription set provider_ref = ${started.ref} where subscription_id = ${sub.id}`;
 	await db()`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 		values (${tenantId}, ${userId}, 'billing.checkout', ${`tier:${tierId}`}, ${db().json({ interval, provider: p.name })})`;
 	return { ok: true, url: started.url };
@@ -208,7 +209,7 @@ export async function reconcile(tenantId: string): Promise<{ tierId: string; cha
 			await failed('billing', { tenantId }, `The provider has no record of subscription ${s.id}`);
 			continue;
 		}
-		await db()`update subscription set status = ${state.status}, current_period_end = ${state.periodEnd},
+		await write`update subscription set status = ${state.status}, current_period_end = ${state.periodEnd},
 			cancel_at_period_end = ${state.cancelAtPeriodEnd} where subscription_id = ${s.id}`;
 	}
 	const data = await loadPlanData(db());
@@ -231,7 +232,7 @@ export async function reconcile(tenantId: string): Promise<{ tierId: string; cha
 	>`select tier_id from tenant where tenant_id = ${tenantId} and deleted_at is null`;
 	const changed = String(before?.tier_id ?? '') !== tierId;
 	if (changed) {
-		await db()`update tenant set tier_id = ${tierId} where tenant_id = ${tenantId}`;
+		await write`update tenant set tier_id = ${tierId} where tenant_id = ${tenantId}`;
 		await db()`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 			values (${tenantId}, null, 'billing.tier', ${`tenant:${tenantId}`}, ${db().json({ before: before?.tier_id ?? null, after: tierId })})`;
 		forgetAiCache(tenantId);
@@ -256,7 +257,7 @@ export async function finishCheckout(
 	>`select status from subscription where subscription_id = ${co.subscription_id}`;
 	const result =
 		sub.status === 'active' ? 'complete' : sub.status === 'cancelled' ? 'abandoned' : 'open';
-	await db()`update checkout set status = ${result} where checkout_id = ${co.id} and status = 'open' and ${result} <> 'open'`;
+	await write`update checkout set status = ${result} where checkout_id = ${co.id} and status = 'open' and ${result} <> 'open'`;
 	if (result === 'complete') {
 		const p = provider();
 		const older = await db()<{ id: string; provider_ref: string | null }[]>`
