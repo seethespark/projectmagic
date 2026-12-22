@@ -7,7 +7,9 @@
 <svelte:head>
 	<title>Sign in · Project Magic</title>
 	<meta name="robots" content="noindex" />
-	<meta name="referrer" content="no-referrer" />
+	<!-- Keeps the token in the address from other sites. Not `no-referrer`: that sends this page's form with
+	     `Origin: null`, which the cross-site check refuses (BUG25). -->
+	<meta name="referrer" content="same-origin" />
 </svelte:head>
 
 <PublicPage>

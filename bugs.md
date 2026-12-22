@@ -231,6 +231,15 @@ offers an app's shortcuts (PM69) only in a workspace that granted it `commands`.
 *Raise an item from this message*, is longer than the 24 characters Slack allows. Ask for `commands`, and call it
 *Raise this as an item*. A workspace connected before this uses *Connect again* once.
 
+### BUG25 Nobody can sign in by email, or accept an invitation from its link
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 · **Epic:** EP3 · **For:** person · **Branch:** `fix/bug25-email-links-origin` · **Change:** customer
+
+Found by PM100's browser tests; it has been so since PM70. Pressing *Sign in* on an emailed link, or *Join* on an
+invitation's page, answers "Cross-site POST form submissions are forbidden". Both pages ask the browser for
+`no-referrer`, so that the token in their address isn't passed on, and a browser told that sends its own forms with
+`Origin: null`, which the cross-site check refuses. `same-origin` keeps the address from every other site just as well,
+and sends the real origin with the form.
+
 ### BUG26 Raise an item in Slack answers "Sorry, that didn't work", and nothing says why
 **Status:** built · **Waiting:** Nick's check in Slack · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 09:10 · **Epic:** EP3 · **For:** person · **Branch:** `fix/bug26-slack-raise` · **Change:** customer
 
