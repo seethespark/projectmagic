@@ -1,5 +1,5 @@
 import { parseId } from '#lib/core/ids.ts';
-import { QUOTAS, QUOTA_LABEL } from '#lib/core/plans.ts';
+import { QUOTAS, quotaLabel } from '#lib/core/plans.ts';
 import {
 	createTier,
 	moveTier,
@@ -15,7 +15,7 @@ import { m, sayCode } from '#lib/text.ts';
 
 export const load: PageServerLoad = async () => ({
 	view: await tiersView(),
-	quotas: QUOTAS.map((q) => ({ key: q, label: QUOTA_LABEL[q] }))
+	quotas: QUOTAS.map((q) => ({ key: q, label: quotaLabel(q) }))
 });
 
 /** The tier a form names: its formatted id, as the page wrote it. */
@@ -54,7 +54,7 @@ export const actions: Actions = {
 		if (!tier) return noTier();
 		for (const q of QUOTAS) {
 			const r = await setTierQuota(locals.user!.id, tier, q, String(f.get(q) ?? ''));
-			if (!r.ok) return fail(400, { reason: `${QUOTA_LABEL[q]}: ${r.reason}` });
+			if (!r.ok) return fail(400, { reason: `${quotaLabel(q)}: ${r.reason}` });
 		}
 		return { done: m.saved() };
 	},

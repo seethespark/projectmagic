@@ -2,7 +2,7 @@
 // text for notifications and for Slack clients that can't show blocks. Titles and reasons come from
 // repositories, so Slack's three special characters are escaped and nobody can be mentioned.
 import { m } from '#lib/text.ts';
-import { KIND, type DigestItem, type DigestProject } from './evidence.ts';
+import { kindWords, type DigestItem, type DigestProject } from './evidence.ts';
 import type { Notice } from './email.ts';
 
 /** What the bot may do in a workspace: write to people, in its own direct messages, and offer its
@@ -42,8 +42,11 @@ const link = (url: string, text: string) =>
 const short = (s: string, most = 300) => (s.length > most ? `${s.slice(0, most - 1)}…` : s);
 
 const about = (i: DigestItem) => {
-	const age = i.days === null ? '' : i.days === 0 ? ', today' : `, ${i.days}d`;
-	return `${KIND[i.kind]}${age}`;
+	const age =
+		i.days === null
+			? ''
+			: `, ${i.days === 0 ? m.email_digest_today() : m.email_digest_days({ days: i.days })}`;
+	return `${kindWords(i.kind)}${age}`;
 };
 
 const section = (text: string) => ({ type: 'section', text: { type: 'mrkdwn', text } });
@@ -58,8 +61,8 @@ const button = (action: string, text: string, value: string, label: string, styl
 const actions = (value: string, id: string) => ({
 	type: 'actions',
 	elements: [
-		button('accept', 'Accept', value, `Accept ${id}`, 'primary'),
-		button('send_back', 'Send back', value, `Send ${id} back, saying what is wrong`)
+		button('accept', m.slack_accept(), value, m.slack_accept_item({ id }), 'primary'),
+		button('send_back', m.slack_send_back(), value, m.slack_send_item_back({ id }))
 	]
 });
 
@@ -69,18 +72,18 @@ export function sendBackView(id: string, meta: string) {
 		type: 'modal',
 		callback_id: 'send_back',
 		private_metadata: meta,
-		title: { type: 'plain_text', text: 'Send back' },
-		submit: { type: 'plain_text', text: 'Send back' },
-		close: { type: 'plain_text', text: 'Cancel' },
+		title: { type: 'plain_text', text: m.slack_send_back() },
+		submit: { type: 'plain_text', text: m.slack_send_back() },
+		close: { type: 'plain_text', text: m.slack_cancel() },
 		blocks: [
-			section(`Send *${esc(id)}* back to the agent working on it.`),
+			section(m.slack_send_to_agent({ id: esc(id) })),
 			{
 				type: 'input',
 				block_id: 'why',
-				label: { type: 'plain_text', text: 'What is wrong?' },
+				label: { type: 'plain_text', text: m.slack_what_is_wrong() },
 				hint: {
 					type: 'plain_text',
-					text: 'It is added to the item as your comment, and the item goes back to todo.'
+					text: m.slack_send_back_hint()
 				},
 				element: {
 					type: 'plain_text_input',
@@ -104,12 +107,8 @@ export function slackDigest(
 	const some = projects.filter((p) => p.items.length);
 	if (!some.length && !notices.length) return null;
 	const total = some.reduce((n, p) => n + p.items.length, 0);
-	const waiting = total
-		? `${total} ${total === 1 ? 'item is' : 'items are'} waiting on a person`
-		: null;
-	const needs = notices.length
-		? `${notices.length} ${notices.length === 1 ? 'thing needs' : 'things need'} you`
-		: null;
+	const waiting = total ? m.slack_items_waiting({ count: total }) : null;
+	const needs = notices.length ? m.slack_things_need({ count: notices.length }) : null;
 	const blocks: Record<string, unknown>[] = [];
 	if (needs) {
 		blocks.push(section(`*${needs}*`));
@@ -139,7 +138,7 @@ export function slackDigest(
 			shown++;
 		}
 		const more = p.items.length - shown;
-		if (more > 0) lines.push(`• ${link(p.url, `and ${more} more`)}`);
+		if (more > 0) lines.push(`• ${link(p.url, m.slack_more({ count: more }))}`);
 		if (lines.length) blocks.push(section(lines.join('\n')));
 	}
 	blocks.push({
@@ -147,14 +146,15 @@ export function slackDigest(
 		elements: [
 			{
 				type: 'mrkdwn',
-				text: `You asked for this daily message. Stop it or change it in ${link(settings, 'your settings')}.`
+				text: m.slack_asked_for({ settings: link(settings, m.slack_your_settings()) })
 			}
 		]
 	});
 	// Slack allows 50 blocks: the last ones give way to a link to everything.
 	if (blocks.length > 50)
-		blocks.splice(48, blocks.length - 49, section(link(settings, 'and more')));
-	return { text: [needs, waiting].filter(Boolean).join(', and ') + ' in Project Magic', blocks };
+		blocks.splice(48, blocks.length - 49, section(link(settings, m.slack_and_more_link())));
+	const summary = needs && waiting ? m.slack_both({ needs, waiting }) : (needs ?? waiting)!;
+	return { text: m.slack_in_project_magic({ summary }), blocks };
 }
 
 /** A form that only says something, such as why there is nothing to raise. */
@@ -162,7 +162,7 @@ export function noticeView(title: string, text: string) {
 	return {
 		type: 'modal',
 		title: { type: 'plain_text', text: title },
-		close: { type: 'plain_text', text: 'Close' },
+		close: { type: 'plain_text', text: m.slack_close() },
 		blocks: [section(esc(text))]
 	};
 }
@@ -183,13 +183,13 @@ export function raiseView(
 		callback_id: 'raise',
 		private_metadata: meta,
 		title: { type: 'plain_text', text: m.slack_raise_title() },
-		submit: { type: 'plain_text', text: 'Raise it' },
-		close: { type: 'plain_text', text: 'Cancel' },
+		submit: { type: 'plain_text', text: m.slack_raise_it() },
+		close: { type: 'plain_text', text: m.slack_cancel() },
 		blocks: [
 			{
 				type: 'input',
 				block_id: 'project',
-				label: { type: 'plain_text', text: 'Project' },
+				label: { type: 'plain_text', text: m.slack_project() },
 				element: {
 					type: 'static_select',
 					action_id: 'value',
@@ -202,28 +202,32 @@ export function raiseView(
 			{
 				type: 'input',
 				block_id: 'type',
-				label: { type: 'plain_text', text: 'Type' },
+				label: { type: 'plain_text', text: m.slack_type() },
 				element: {
 					type: 'static_select',
 					action_id: 'value',
-					initial_option: option('feature', 'Feature'),
-					options: [option('feature', 'Feature'), option('bug', 'Bug'), option('chore', 'Chore')]
+					initial_option: option('feature', m.slack_feature()),
+					options: [
+						option('feature', m.slack_feature()),
+						option('bug', m.slack_bug()),
+						option('chore', m.slack_chore())
+					]
 				}
 			},
 			{
 				type: 'input',
 				block_id: 'title',
-				label: { type: 'plain_text', text: 'Title' },
+				label: { type: 'plain_text', text: m.slack_title() },
 				element: { type: 'plain_text_input', action_id: 'value', max_length: 120 }
 			},
 			{
 				type: 'input',
 				block_id: 'detail',
 				optional: true,
-				label: { type: 'plain_text', text: 'Detail' },
+				label: { type: 'plain_text', text: m.slack_detail() },
 				hint: {
 					type: 'plain_text',
-					text: 'Kept as a quote, with your name. A person places the item before an agent works on it.'
+					text: m.slack_detail_hint()
 				},
 				element: {
 					type: 'plain_text_input',

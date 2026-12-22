@@ -5,7 +5,7 @@
 	import FeedbackButton from '#lib/components/FeedbackButton.svelte';
 	import { goto } from '$app/navigation';
 	import { navigating, page } from '$app/state';
-	import { STATUS_NOTICE } from '#lib/core/tenants.ts';
+	import { statusNotice } from '#lib/core/tenants.ts';
 	import { helpFor } from '#lib/core/help.ts';
 	import { m } from '#lib/text.ts';
 	import type { LayoutProps } from './$types';
@@ -204,7 +204,7 @@
 			{/if}
 			{#if data.tenant && data.tenant.status !== 'active'}
 				<p class="notice status-{data.tenant.status}" role="status">
-					{STATUS_NOTICE[data.tenant.status]}
+					{statusNotice(data.tenant.status)}
 				</p>
 			{/if}
 			<main>{@render children()}</main>

@@ -1,14 +1,17 @@
 // Tiers, quotas and flags (specs/tenants.md §7). Resolution is plinth's, as pure functions: a
 // platform admin sets tiers as data, and these decide what a tenant gets. Nothing here names a tier.
 
+import { m } from '#lib/text.ts';
+
 export const QUOTAS = ['members', 'projects', 'ai_tokens_daily'] as const;
 export type Quota = (typeof QUOTAS)[number];
 
-export const QUOTA_LABEL: Record<Quota, string> = {
-	members: 'Members',
-	projects: 'Projects',
-	ai_tokens_daily: 'AI tokens a day'
-};
+export const quotaLabel = (quota: Quota): string =>
+	({
+		members: m.quota_members,
+		projects: m.quota_projects,
+		ai_tokens_daily: m.quota_ai_tokens_daily
+	})[quota]();
 
 export interface Tier {
 	id: string;

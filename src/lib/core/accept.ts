@@ -1,6 +1,7 @@
 // Which built items a project's `accept` setting covers (PM68). One pure function decides, for the
 // bulk page, the item page and automatic acceptance alike, and says why an item still waits. When
 // anything is unknown the answer is to wait: a mistake must never skip a person's check.
+import { m } from '#lib/text.ts';
 import type { AcceptApproval, AcceptPolicy } from './config.ts';
 import type { PrEvidence } from './evidence.ts';
 import type { ChangeKind, Status } from './meta.ts';
@@ -55,9 +56,9 @@ const ROUTINE =
 export function routineCheck(waiting: string | null, people: string[] | 'anyone'): boolean {
 	const text = plain(waiting ?? '');
 	if (!text) return true;
-	const m = text.match(ROUTINE);
-	if (!m) return false;
-	const name = m[1];
+	const match = text.match(ROUTINE);
+	if (!match) return false;
+	const name = match[1];
 	return (
 		!name ||
 		people === 'anyone' ||
@@ -69,15 +70,15 @@ export function routineCheck(waiting: string | null, people: string[] | 'anyone'
 function approvalOf(pr: MergedPr, approval: AcceptApproval): { by: string } | { why: string } {
 	const e = pr.evidence;
 	if (!e || e.approvals === undefined)
-		return { why: `the reviews of PR #${pr.number} haven’t been read` };
+		return { why: m.accept_why_reviews_unread({ number: pr.number }) };
 	if (e.approvals.length) return { by: `approved by @${e.approvals[0]} in PR #${pr.number}` };
 	if (approval === 'merge' && e.mergedBy)
 		return { by: `PR #${pr.number} merged by @${e.mergedBy}` };
 	return {
 		why:
 			approval === 'merge'
-				? `no person approved or merged PR #${pr.number}`
-				: `no person approved PR #${pr.number}`
+				? m.accept_why_not_approved_or_merged({ number: pr.number })
+				: m.accept_why_not_approved({ number: pr.number })
 	};
 }
 
@@ -88,13 +89,12 @@ export function verdict(
 	people: string[]
 ): Verdict {
 	const wait = (why: string): Verdict => ({ rule: null, why, autoWhy: null });
-	if (rules.policy === 'none') return wait('this project accepts every item by hand');
-	if (it.status !== 'built' || it.statusRule !== 4)
-		return wait('the backlog on main doesn’t say it is built');
-	if (it.unsaved) return wait('it has an edit that hasn’t reached main');
-	if (it.reply) return wait('an agent’s reply hasn’t been read');
-	if (it.comment) return wait('an agent hasn’t read the last comment');
-	if (!routineCheck(it.waiting, people)) return wait('it waits on something specific');
+	if (rules.policy === 'none') return wait(m.accept_why_by_hand());
+	if (it.status !== 'built' || it.statusRule !== 4) return wait(m.accept_why_not_built());
+	if (it.unsaved) return wait(m.accept_why_unsaved());
+	if (it.reply) return wait(m.accept_why_reply());
+	if (it.comment) return wait(m.accept_why_comment());
+	if (!routineCheck(it.waiting, people)) return wait(m.accept_why_specific());
 
 	const id = it.id.toLowerCase();
 	const prs = merged
@@ -103,11 +103,11 @@ export function verdict(
 
 	let rule: string;
 	if (rules.policy === 'all') rule = 'accept: all';
-	else if (it.change === 'customer') return wait('customers will notice it');
+	else if (it.change === 'customer') return wait(m.accept_why_customer());
 	else if (it.change === 'routine') rule = 'accept: internal (routine)';
 	else {
 		// Every pull request that built it: an approval of the last one says nothing of the others.
-		if (!prs.length) return wait('no merged pull request names it, so no approval can be found');
+		if (!prs.length) return wait(m.accept_why_no_merged_pr());
 		const found = prs.map((p) => approvalOf(p, rules.approval));
 		const missing = found.find((f) => 'why' in f);
 		if (missing && 'why' in missing) return wait(missing.why);
@@ -116,14 +116,14 @@ export function verdict(
 
 	const newest = prs[0];
 	const autoWhy = !newest
-		? 'no merged pull request names it'
+		? m.accept_why_no_pr()
 		: newest.evidence?.ci === 'success'
 			? null
 			: newest.evidence?.ci === 'failure'
-				? `CI failed on PR #${newest.number}`
+				? m.accept_why_ci_failed({ number: newest.number })
 				: newest.evidence?.ci === 'pending'
-					? `CI hadn’t finished on PR #${newest.number}`
-					: `no CI result for PR #${newest.number}`;
+					? m.accept_why_ci_pending({ number: newest.number })
+					: m.accept_why_ci_none({ number: newest.number });
 	return { rule, why: null, autoWhy };
 }
 
