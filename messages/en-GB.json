@@ -717,6 +717,290 @@
 	"billing_ai": "AI features (inferred statuses and Ask): {state}. Going down a plan takes nothing away; it only stops you adding more.",
 	"billing_included": "included",
 	"billing_not_included": "not included in this plan",
+	"ui_project_started_by": "Started by",
+	"ui_project_took": "Took",
+	"ui_project_result": "Result",
+	"ui_project_no_sync_runs_recorded_yet": "No sync runs recorded yet.",
+	"ui_project_saved_on_github_this_page": "Saved on GitHub. This page may be a few seconds behind; Refresh shows it.",
+	"ui_project_approval_settings": "Approval settings",
+	"ui_project_merge": "Merge",
+	"ui_project_edits_not_merged": "Edits not merged.",
+	"ui_project_edits_need_a_merge_by": "Edits need a merge by hand.",
+	"ui_project_saving_now": ", saving now…",
+	"ui_project_saved_together_after_a_quiet": ", saved together after a quiet minute.",
+	"ui_project_save_now": "Save now",
+	"ui_project_unsaved": "· unsaved",
+	"ui_project_discard": "Discard",
+	"ui_project_reading_this_repository_for_the": "Reading this repository for the first time. Its backlog, branches and documents appear here, usually within a minute.",
+	"ui_project_refresh": "Refresh",
+	"ui_project_accept_built_items": "Accept built items",
+	"ui_project_this_projects_rule_covers_internal": "This project’s rule covers internal changes: routine ones, and reviewed ones once a person has approved the pull request. Customer-facing changes wait for a person.",
+	"ui_project_this_projects_rule_covers_every": "This project’s rule covers every built item, except one that waits on something specific.",
+	"ui_project_an_item_whose_pull_request": "An item whose pull request passed CI is accepted automatically after a sync.",
+	"ui_project_the_rule_covers_no_built": "The rule covers no built items right now.",
+	"ui_project_still_waiting_for_a_person": "Still waiting for a person",
+	"ui_project_every_branch_on_github_active": "Every branch on GitHub. Active work the backlog doesn’t know about comes first. A branch is active when it is ahead of main and was committed to recently, or has an open PR.",
+	"ui_project_branch": "Branch",
+	"ui_project_linked_to": "Linked to",
+	"ui_project_ahead_behind": "Ahead · behind",
+	"ui_project_pull_request": "Pull request",
+	"ui_project_last_commit": "Last commit",
+	"ui_project_project_magic_edits": "Project Magic edits",
+	"ui_project_deploys": "deploys",
+	"ui_project_stale": "stale",
+	"ui_project_inferred": "inferred",
+	"ui_project_not_in_the_backlog": "not in the backlog",
+	"ui_project_how_this_project_moves_against": "How this project moves, against its own past. Counts are shown as counts until there are enough for a rate, and there are no targets. Deploys of a Project Magic edit change nothing that runs, so they are left out.",
+	"ui_project_nothing_to_measure_yet": "Nothing to measure yet",
+	"ui_project_these_figures_fill_in_by": "These figures fill in by themselves as work reaches production:",
+	"ui_project_deploys_lead_time_and_failures": "Deploys, lead time and failures",
+	"ui_project_throughput": "Throughput",
+	"ui_project_mains_ci": "Main’s CI",
+	"ui_project_they_are_read_each_time": "They are read each time the project syncs.",
+	"ui_project_deploys_2": "Deploys",
+	"ui_project_production_deploys": "Production deploys",
+	"ui_project_lead_time_for_changes": "Lead time for changes",
+	"ui_project_change_failure": "Change failure",
+	"ui_project_time_to_restore": "Time to restore",
+	"ui_project_items_shipped_a_week_weighted": "Items shipped a week, weighted by size (S = 1, M = 3, L = 8).",
+	"ui_project_size_weighted_items_shipped": "Size-weighted items shipped",
+	"ui_project_the_founder_queue": "The founder queue",
+	"ui_project_nothing_is_waiting_on_a": "Nothing is waiting on a person.",
+	"ui_project_mains_ci_2": "Main's CI",
+	"ui_project_no_ci_runs_on_main": "No CI runs on main are stored.",
+	"ui_project_documents": "Documents",
+	"ui_project_github": "GitHub",
+	"ui_project_edit": "Edit",
+	"ui_project_on_this_page": "On this page",
+	"ui_project_document": "Document",
+	"ui_project_cancel": "Cancel",
+	"ui_project_it_approves_a_pull_request": "It approves a pull request only when:",
+	"ui_project_every_commit_on_it_is": "every commit on it is an edit someone made here, and they may edit this project",
+	"ui_project_required_checks_must_still_pass": "Required checks must still pass, and a code owner’s review may still be needed. If GitHub refuses the merge anyway, the approval is withdrawn.",
+	"ui_project_with_this_on_nobody_else": "With this on, nobody else reviews a change to the backlog",
+	"ui_project_not_declared": "not declared",
+	"ui_project_list": "List",
+	"ui_project_board": "Board",
+	"ui_project_shipped": "shipped",
+	"ui_project_in_a_repository_you_cant": "in a repository you can’t open",
+	"ui_project_no_items_name_this_epic": "No items name this epic yet.",
+	"ui_project_in_other_repositories_epics": "In other repositories’ epics",
+	"ui_project_what_changed_on_main": "What changed on main:",
+	"ui_project_it_has_been_removed_from": "It has been removed from main.",
+	"ui_project_what_your_edit_would_change": "What your edit would change, against main’s version now:",
+	"ui_project_keep_yours": "keep yours",
+	"ui_project_reopen_the_form": "reopen the form",
+	"ui_project_take_theirs": "take theirs",
+	"ui_project_move": "Move",
+	"ui_project_choose_a_place": "Choose a place…",
+	"ui_project_it_goes_in_the_bugs": "It goes in the bugs file.",
+	"ui_project_add_an_item_instead": "Add an item instead",
+	"ui_project_add_a_bug_instead": "Add a bug instead",
+	"ui_project_section": "Section",
+	"ui_project_position": "Position",
+	"ui_project_at_the_end_lowest_priority": "At the end (lowest priority in it)",
+	"ui_project_at_the_top": "At the top",
+	"project_list": "List",
+	"project_board": "Board",
+	"project_epics": "Epics",
+	"project_plan": "Plan",
+	"project_done": "Done",
+	"project_delivery": "Delivery",
+	"project_branches": "Branches",
+	"project_docs_tab": "Docs",
+	"project_synced": "synced {when}",
+	"project_not_synced": "not synced yet",
+	"project_syncing_now": " · syncing now",
+	"project_last_webhook": "Last webhook {when}. A push or a PR on GitHub syncs within seconds; the daily cron catches anything missed.",
+	"project_refreshing": "Refreshing…",
+	"project_edits_held": [
+		{
+			"declarations": ["input n", "input login", "local countPlural = n: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{n} edit is held: {login} must sign in to Project Magic again before it can be saved as them.",
+				"countPlural=other": "{n} edits are held: {login} must sign in to Project Magic again before they can be saved as them."
+			}
+		}
+	],
+	"project_edits_waiting": "Edits are waiting in {pr} and aren’t on {main} yet: {detail}",
+	"project_pr": "PR #{number}",
+	"project_unsaved_edits": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} unsaved edit",
+				"countPlural=other": "{count} unsaved edits"
+			}
+		}
+	],
+	"project_by": "by {name}",
+	"project_not_saved": " — not saved: {why}.",
+	"project_not_read": "This repository couldn’t be read yet, so there is nothing to show. {refresh} tries again.",
+	"project_accept_title": "Accept · {project}",
+	"project_accepted": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Accepted {count} item.",
+				"countPlural=other": "Accepted {count} items."
+			}
+		}
+	],
+	"project_accepted_pending": [
+		{
+			"declarations": ["input count", "input main", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Accepted {count} item; it reaches {main} when the edits PR is merged.",
+				"countPlural=other": "Accepted {count} items; they reach {main} when the edits PR is merged."
+			}
+		}
+	],
+	"project_skipped": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} item changed meanwhile, so it was left alone.",
+				"countPlural=other": "{count} items changed meanwhile, so they were left alone."
+			}
+		}
+	],
+	"project_accept_by_hand": "This project accepts each built item by hand. To accept several at once, set {key} in {file} to {internal}, which covers changes customers won’t notice, or to {all}.",
+	"project_open_item": "Open {id}",
+	"project_accepting": "Accepting…",
+	"project_accept_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Accept {count} item",
+				"countPlural=other": "Accept {count} items"
+			}
+		}
+	],
+	"project_because": "Because {why}",
+	"project_waiting_on": ". Waiting on",
+	"project_branches_title": "Branches · {project}",
+	"project_plan_tasks": "plan {tasks}",
+	"project_draft": ", draft",
+	"project_delivery_title": "Delivery · {project}",
+	"project_rate_count": [
+		{
+			"declarations": ["input count", "input of", "local countPlural = of: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} of {of} deploy",
+				"countPlural=other": "{count} of {of} deploys"
+			}
+		}
+	],
+	"project_rate_percent": "{percent}% ({count} of {of})",
+	"project_after_deploys": "{deploys} once GitHub records production deployments. Vercel and many other hosts record them, and so does a GitHub Actions job with a production environment.",
+	"project_after_throughput": "{throughput} once items ship.",
+	"project_after_ci": "{ci} once GitHub Actions runs on {branch}.",
+	"project_deploys_week": "this week ·",
+	"project_production_deploys": "{count} production deploys",
+	"project_in_120_days": "in 120 days",
+	"project_edits_left_out": " ({count} of edits left out)",
+	"project_lead_median": "median, merged PRs in 4 weeks, from the first commit to the production deploy",
+	"project_failure_over": "production bug fixes over production deploys, 4 weeks",
+	"project_restore_median": "median, from {raised} (or the fix’s first commit) to the production deploy",
+	"project_not_deployed": "not deployed yet",
+	"project_from": "· from {branch}",
+	"project_accepted_by_rule": "{item} was accepted by the rule “{rule}”",
+	"project_accepted_under_rule": "{item} was accepted by {who} under the rule “{rule}”",
+	"project_no_bug_prs": "No pull request says {marker} yet.",
+	"project_cycle": "Item lead time {lead}, cycle time {cycle}",
+	"project_days_value": "{days} days",
+	"project_median_shipped": "(median of {count} items shipped in 4 weeks)",
+	"project_waiting_person": "built or blocked, waiting on a person, oldest first",
+	"project_age_unknown": "age unknown",
+	"project_age_days": [
+		{
+			"declarations": ["input days", "local countPlural = days: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{days} day",
+				"countPlural=other": "{days} days"
+			}
+		}
+	],
+	"project_ci_runs": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} run",
+				"countPlural=other": "{count} runs"
+			}
+		}
+	],
+	"project_in_4_weeks": "in 4 weeks,",
+	"project_failed": "failed",
+	"project_red_for": "red for {time}",
+	"project_longest_red": "longest red stretch {time}",
+	"project_unstarted": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} run never started (no job ran a step, as when Actions billing fails). They are not counted as failures.",
+				"countPlural=other": "{count} runs never started (no job ran a step, as when Actions billing fails). They are not counted as failures."
+			}
+		}
+	],
+	"project_docs_title": "{name} · {project}",
+	"project_no_documents": "No documents match this project’s {key} setting.",
+	"project_on_branch": "on {branch}",
+	"project_edit_title": "Edit {name} · {project}",
+	"project_edit_heading": "Edit {name}",
+	"project_commits_as_you": "Commits to {main} through the {branch} branch, as you.",
+	"project_saving": "Saving…",
+	"project_save": "Save",
+	"project_review_title": "Edits that need a review · {project} · Project Magic",
+	"project_review_how": "Edits made here reach {main} through a pull request. If {main} needs a review first, they wait until someone approves it on GitHub. Project Magic can approve them instead, so they land at once.",
+	"project_review_only_files": "it changes only the backlog, bugs, epics and plan files. Documents, agents’ instructions, workflows and {file} still wait for a person",
+	"project_review_agents": "{lead}, and agents act on what it says. Only an admin of the repository on GitHub can turn it on.",
+	"project_review_is_on": "It is on.",
+	"project_review_is_off": "It is off.",
+	"project_review_on_since": "It is on, turned on {when}.",
+	"project_review_on_by": "It is on, turned on {when} by {name}.",
+	"project_review_stop": "Stop approving these edits",
+	"project_review_approve": "Approve these edits",
+	"project_review_press": "Press {merge} above to send the edits already waiting.",
+	"project_epics_title": "Epics · {project}",
+	"project_epics_intro": "An epic groups items that name it with {local}, and items in other repositories that name it with {remote}. Counts include items that have shipped.",
+	"project_across": "Across {count} repositories.",
+	"project_epic_target": "Target: {target}",
+	"project_of_done": "{done} of {total} done",
+	"project_add_to": "Add an item to {id} in",
+	"project_no_epics": "No epics yet. Declare one as a {item} item or a {section} section in {backlog}, or in {epics} with a description and a {target} line, and join it with {join}.",
+	"project_item_changed": "{id} changed on main since you opened it.",
+	"project_nothing_saved": "Nothing has been saved.",
+	"project_conflict_how": "Save again to {keep} (it replaces main’s version), {reopen} to {take}, or edit the fields below to combine them.",
+	"project_commits_merged_as_you": "Commits to {main} through the {branch} branch, as you; its pull request is merged straight away.",
+	"project_commits_merged_named": "Commits to {main} through the {branch} branch, with your name; its pull request is merged straight away.",
+	"project_save_mine": "Save mine",
+	"project_top_of": "Top of {section}",
+	"project_after": "After {id} {title}",
+	"project_moving": "Moving…",
+	"project_remove_item": "Remove {id}…",
+	"project_mark_done": "Mark it done; the agents prune it later",
+	"project_delete_now": "Delete it from the backlog now",
+	"project_mean_it": "I mean it",
+	"project_removing": "Removing…",
+	"project_add_title": "Add an item · {project}",
+	"project_add_bug": "Add a bug",
+	"project_add_item": "Add an item",
+	"project_no_bugs_file": "This project has no bugs file, so it goes in the backlog with {type}.",
+	"project_in_bugs_file": ", in the bugs file.",
+	"project_id_hint": "Next free: {id}. Or a plan task’s number, to add its reasoning.",
+	"project_adding": "Adding…",
+	"project_add": "Add",
 	"error_setting_unknown": "There is no setting of that name here.",
 	"error_setting_invalid": "That value isn’t one this setting takes.",
 	"error_setting_required": "This one can be replaced, not cleared: sign-in or a signature check needs it.",

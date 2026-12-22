@@ -86,7 +86,8 @@ export default defineConfig(
 			'src/routes/tenant/delete/+page.svelte',
 			'src/routes/tenant/installations/+page.svelte',
 			'src/routes/tenant/settings/+page.svelte',
-			'src/routes/welcome/+page.svelte'
+			'src/routes/welcome/+page.svelte',
+			'src/routes/p/**/*.svelte'
 		],
 		plugins: { projectmagic },
 		rules: { 'projectmagic/no-raw-text': 'error' }

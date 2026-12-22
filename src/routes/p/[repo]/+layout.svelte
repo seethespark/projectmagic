@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
+	import Words from '#lib/components/Words.svelte';
 	import { refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import ProjectTabs from '#lib/components/ProjectTabs.svelte';
@@ -17,14 +19,19 @@
 	const p = $derived(data.project);
 	const base = $derived(p.base);
 	const tabs = $derived([
-		{ href: base, label: 'List', count: p.counts.items },
-		{ href: `${base}/board`, label: 'Board' },
-		{ href: `${base}/epics`, label: 'Epics', count: p.counts.epics, hide: !p.counts.epics },
-		{ href: `${base}/plan`, label: 'Plan', hide: !p.hasPlan },
-		{ href: `${base}/done`, label: 'Done', count: p.counts.done },
-		{ href: `${base}/delivery`, label: 'Delivery' },
-		{ href: `${base}/branches`, label: 'Branches', count: p.counts.branches },
-		{ href: `${base}/docs`, label: 'Docs' }
+		{ href: base, label: m.project_list(), count: p.counts.items },
+		{ href: `${base}/board`, label: m.project_board() },
+		{
+			href: `${base}/epics`,
+			label: m.project_epics(),
+			count: p.counts.epics,
+			hide: !p.counts.epics
+		},
+		{ href: `${base}/plan`, label: m.project_plan(), hide: !p.hasPlan },
+		{ href: `${base}/done`, label: m.project_done(), count: p.counts.done },
+		{ href: `${base}/delivery`, label: m.project_delivery() },
+		{ href: `${base}/branches`, label: m.project_branches(), count: p.counts.branches },
+		{ href: `${base}/docs`, label: m.project_docs_tab() }
 	]);
 	// Until the first read ends, every page would say that the project has nothing in it (BUG11).
 	const read = $derived(firstRead({ ...p, syncing: p.sync.syncing }));
@@ -56,6 +63,11 @@
 	}
 </script>
 
+{#snippet prLink()}<a href="https://github.com/{p.owner}/{p.repo}/pull/{p.edits?.pr}"
+		>{m.project_pr({ number: String(p.edits?.pr) })}</a
+	>{/snippet}
+{#snippet refreshWord()}<em>{m.ui_project_refresh()}</em>{/snippet}
+
 <div class="head">
 	<div>
 		<p class="crumb muted">
@@ -67,18 +79,24 @@
 		<!-- The last runs, for anyone wondering whether the page is current (PM50). -->
 		<details class="history">
 			<summary class="muted"
-				>{p.lastSyncAt ? `synced ${ago(p.lastSyncAt)}` : 'not synced yet'}{p.sync.syncing
-					? ' · syncing now'
+				>{p.lastSyncAt ? m.project_synced({ when: ago(p.lastSyncAt) }) : m.project_not_synced()}{p
+					.sync.syncing
+					? m.project_syncing_now()
 					: ''}</summary
 			>
 			<div class="runs small">
 				<p class="muted">
-					Last webhook {ago(p.sync.lastWebhookAt)}. A push or a PR on GitHub syncs within seconds;
-					the daily cron catches anything missed.
+					{m.project_last_webhook({ when: ago(p.sync.lastWebhookAt) })}
 				</p>
 				{#if p.sync.runs.length}
 					<table>
-						<thead><tr><th>When</th><th>Started by</th><th>Took</th><th>Result</th></tr></thead>
+						<thead
+							><tr
+								><th>{m.ui_team_when()}</th><th>{m.ui_project_started_by()}</th><th
+									>{m.ui_project_took()}</th
+								><th>{m.ui_project_result()}</th></tr
+							></thead
+						>
 						<tbody>
 							{#each p.sync.runs as r (r.at)}
 								<tr class:bad={r.outcome !== 'ok' && r.outcome !== 'running'}>
@@ -93,25 +111,24 @@
 						</tbody>
 					</table>
 				{:else}
-					<p class="muted">No sync runs recorded yet.</p>
+					<p class="muted">{m.ui_project_no_sync_runs_recorded_yet()}</p>
 				{/if}
 			</div>
 		</details>
 		<form method="POST" action="{base}/sync" onsubmit={inPlace}>
 			<button class="button" disabled={!!sending}
-				>{sending === `${base}/sync` ? 'Refreshing…' : 'Refresh'}</button
+				>{sending === `${base}/sync` ? m.project_refreshing() : m.ui_project_refresh()}</button
 			>
 		</form>
 	</div>
 </div>
 {#if p.syncFailure}<p class="error" role="alert">{p.syncFailure}</p>{/if}
 {#if page.url.searchParams.get('lag')}<p class="note" role="status">
-		Saved on GitHub. This page may be a few seconds behind; Refresh shows it.
+		{m.ui_project_saved_on_github_this_page()}
 	</p>{/if}
 {#each p.sync.held as h (h.login)}
 	<p class="note" role="status">
-		{h.n} edit{h.n === 1 ? ' is' : 's are'} held: {h.login} must sign in to Project Magic again before
-		{h.n === 1 ? 'it' : 'they'} can be saved as them.
+		{m.project_edits_held({ n: h.n, login: h.login })}
 	</p>
 {/each}
 {#if note && note.repo === p.param}<p class="note" role="status">{note.text}</p>
@@ -122,26 +139,28 @@
 	<div class="edits" role="status">
 		{#if p.edits.state === 'pending'}
 			<span>
-				Edits are waiting in
-				<a href="https://github.com/{p.owner}/{p.repo}/pull/{p.edits.pr}">PR #{p.edits.pr}</a>
-				and aren’t on {p.main} yet: {p.edits.detail}
+				<Words
+					message={m.project_edits_waiting}
+					parts={{ pr: prLink }}
+					values={{ main: p.main, detail: p.edits.detail ?? '' }}
+				/>
 				{#if p.canMerge && wantsReview(p.edits.detail ?? '')}
-					<a href="{base}/edits">Approval settings</a>
+					<a href="{base}/edits">{m.ui_project_approval_settings()}</a>
 				{/if}
 			</span>
 			{#if p.canMerge}
 				<form method="POST" action="{base}/edits/merge" onsubmit={inPlace}>
-					<button class="button" disabled={!!sending}>Merge</button>
+					<button class="button" disabled={!!sending}>{m.ui_project_merge()}</button>
 				</form>
 			{/if}
 		{:else if p.edits.state === 'edits-not-merged'}
-			<span><strong>Edits not merged.</strong> {p.edits.detail}</span>
+			<span><strong>{m.ui_project_edits_not_merged()}</strong> {p.edits.detail}</span>
 		{:else}
 			<span
-				><strong>Edits need a merge by hand.</strong>
+				><strong>{m.ui_project_edits_need_a_merge_by()}</strong>
 				{p.edits.detail}
 				{#if p.edits.pr}<a href="https://github.com/{p.owner}/{p.repo}/pull/{p.edits.pr}"
-						>PR #{p.edits.pr}</a
+						>{m.project_pr({ number: String(p.edits.pr) })}</a
 					>{/if}</span
 			>
 		{/if}
@@ -151,13 +170,13 @@
 {#if p.canEdit && b.allowed && b.pending.length}
 	<div class="batch" role="status">
 		<span>
-			<strong>{b.pending.length} unsaved edit{b.pending.length === 1 ? '' : 's'}</strong
-			>{#if b.saving}, saving now…{:else}, saved together after a quiet minute.{/if}
+			<strong>{m.project_unsaved_edits({ count: b.pending.length })}</strong
+			>{#if b.saving}{m.ui_project_saving_now()}{:else}{m.ui_project_saved_together_after_a_quiet()}{/if}
 		</span>
 		<span class="acts">
 			<form method="POST" action="{base}/pending" onsubmit={inPlace}>
 				<input type="hidden" name="back" value={back} />
-				<button class="button" disabled={!!sending}>Save now</button>
+				<button class="button" disabled={!!sending}>{m.ui_project_save_now()}</button>
 			</form>
 		</span>
 	</div>
@@ -166,16 +185,18 @@
 			{#each b.pending as e (e.id)}
 				<li class:conflict={e.conflict}>
 					<span>
-						{e.label}{#if e.by}{SP}<span class="muted">by {e.by}</span>{/if}
-						{#if e.conflict}<strong> — not saved: {e.conflict}.</strong>{:else}<span class="muted">
-								· unsaved</span
+						{e.label}{#if e.by}{SP}<span class="muted">{m.project_by({ name: e.by })}</span>{/if}
+						{#if e.conflict}<strong>{m.project_not_saved({ why: e.conflict })}</strong>{:else}<span
+								class="muted"
+							>
+								{m.ui_project_unsaved()}</span
 							>{/if}
 					</span>
 					<form method="POST" action="{base}/pending" onsubmit={inPlace}>
 						<input type="hidden" name="do" value="discard" />
 						<input type="hidden" name="id" value={e.id} />
 						<input type="hidden" name="back" value={back} />
-						<button class="button" disabled={!!sending}>Discard</button>
+						<button class="button" disabled={!!sending}>{m.ui_project_discard()}</button>
 					</form>
 				</li>
 			{/each}
@@ -187,12 +208,11 @@
 	<ProjectTabs {base} {tabs}>{@render children()}</ProjectTabs>
 {:else if read === 'reading'}
 	<p role="status">
-		Reading this repository for the first time. Its backlog, branches and documents appear here,
-		usually within a minute.
+		{m.ui_project_reading_this_repository_for_the()}
 	</p>
 {:else}
 	<p>
-		This repository couldn’t be read yet, so there is nothing to show. <em>Refresh</em> tries again.
+		<Words message={m.project_not_read} parts={{ refresh: refreshWord }} />
 	</p>
 {/if}
 

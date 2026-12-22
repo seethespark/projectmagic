@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
+	import Words from '#lib/components/Words.svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -37,43 +39,57 @@
 				busy = null;
 			};
 		};
+	// Names from the files and GitHub: the same in every language.
+	const EDITS_BRANCH = 'projectmagic';
 </script>
 
-<svelte:head><title>Edit {id} · {page.data.project.name}</title></svelte:head>
+{#snippet idName()}<code>{id}</code>{/snippet}
+{#snippet keepName()}<strong>{m.ui_project_keep_yours()}</strong>{/snippet}
+{#snippet reopenLink()}<a href="/p/{repo}/i/{encodeURIComponent(id)}/edit"
+		>{m.ui_project_reopen_the_form()}</a
+	>{/snippet}
+{#snippet takeName()}<strong>{m.ui_project_take_theirs()}</strong>{/snippet}
+{#snippet mainName()}<code>{page.data.project.main}</code>{/snippet}
+{#snippet editsName()}<code>{EDITS_BRANCH}</code>{/snippet}
+
+<svelte:head
+	><title>{m.project_edit_title({ name: id, project: page.data.project.name })}</title></svelte:head
+>
 
 <div class="head">
-	<h2>Edit <code>{id}</code></h2>
-	<a class="button" href="/p/{repo}/i/{encodeURIComponent(id)}">Cancel</a>
+	<h2><Words message={m.project_edit_heading} parts={{ name: idName }} /></h2>
+	<a class="button" href="/p/{repo}/i/{encodeURIComponent(id)}">{m.ui_project_cancel()}</a>
 </div>
 
 {#if form?.message}
 	<p class="message" role="alert">
 		{form.message}
 		{#if form.reauth}<a href="/auth/github?next={encodeURIComponent(page.url.pathname)}"
-				>Sign in again</a
+				>{m.ui_team_sign_in_again()}</a
 			>{/if}
 	</p>
 {/if}
 
 {#if conflict}
 	<section class="conflict" role="alert">
-		<p><strong>{id} changed on main since you opened it.</strong> Nothing has been saved.</p>
+		<p><strong>{m.project_item_changed({ id })}</strong> {m.project_nothing_saved()}</p>
 		{#if conflict.theirs}
-			<p class="small">What changed on main:</p>
+			<p class="small">{m.ui_project_what_changed_on_main()}</p>
 			<pre class="diff">{#each conflict.theirs as l, i (i)}<span class={l.kind}
 						>{l.kind === 'add' ? '+ ' : l.kind === 'del' ? '- ' : '  '}{l.text}
 </span>{/each}</pre>
 		{:else}
-			<p class="small">It has been removed from main.</p>
+			<p class="small">{m.ui_project_it_has_been_removed_from()}</p>
 		{/if}
-		<p class="small">What your edit would change, against main’s version now:</p>
+		<p class="small">{m.ui_project_what_your_edit_would_change()}</p>
 		<pre class="diff">{#each conflict.mine as l, i (i)}<span class={l.kind}
 					>{l.kind === 'add' ? '+ ' : l.kind === 'del' ? '- ' : '  '}{l.text}
 </span>{/each}</pre>
 		<p class="small">
-			Save again to <strong>keep yours</strong> (it replaces main’s version),
-			<a href="/p/{repo}/i/{encodeURIComponent(id)}/edit">reopen the form</a>
-			to <strong>take theirs</strong>, or edit the fields below to combine them.
+			<Words
+				message={m.project_conflict_how}
+				parts={{ keep: keepName, reopen: reopenLink, take: takeName }}
+			/>
 		</p>
 	</section>
 {/if}
@@ -90,51 +106,64 @@
 		/>{/key}
 	<div class="foot">
 		<p class="muted small">
-			Commits to <code>{page.data.project.main}</code> through the <code>projectmagic</code> branch, {page
-				.data.project.canEditFiles
-				? 'as you'
-				: 'with your name'}; its pull request is merged straight away.
+			<Words
+				message={page.data.project.canEditFiles
+					? m.project_commits_merged_as_you
+					: m.project_commits_merged_named}
+				parts={{ main: mainName, branch: editsName }}
+			/>
 		</p>
 		<button class="button primary" disabled={!!busy} aria-busy={busy === 'save'}
-			>{busy === 'save' ? 'Saving…' : conflict ? 'Save mine' : 'Save'}</button
+			>{busy === 'save'
+				? m.project_saving()
+				: conflict
+					? m.project_save_mine()
+					: m.project_save()}</button
 		>
 	</div>
 </form>
 
 <div class="side">
 	<form method="POST" action="?/move" class="panel" use:enhance={track('move')}>
-		<div class="label">Move</div>
+		<div class="label">{m.ui_project_move()}</div>
 		<select name="to" required>
-			<option value="">Choose a place…</option>
+			<option value="">{m.ui_project_choose_a_place()}</option>
 			{#each data.sections as sec (sec.index)}
 				<optgroup label={sec.title}>
-					<option value="start:{sec.index}">Top of {sec.title}</option>
+					<option value="start:{sec.index}">{m.project_top_of({ section: sec.title })}</option>
 					{#each others.filter((o) => o.section === sec.index) as o, ix (ix)}
-						<option value="after:{o.id}">After {o.id} {o.title.slice(0, 50)}</option>
+						<option value="after:{o.id}"
+							>{m.project_after({ id: o.id, title: o.title.slice(0, 50) })}</option
+						>
 					{/each}
 				</optgroup>
 			{/each}
 		</select>
 		<button class="button" disabled={!!busy} aria-busy={busy === 'move'}
-			>{busy === 'move' ? 'Moving…' : 'Move'}</button
+			>{busy === 'move' ? m.project_moving() : m.ui_project_move()}</button
 		>
 	</form>
 
 	<form method="POST" action="?/remove" class="panel danger" use:enhance={track('remove')}>
-		<div class="label">Remove</div>
+		<div class="label">{m.ui_team_remove()}</div>
 		{#if !removing}
-			<button type="button" class="button" onclick={() => (removing = true)}>Remove {id}…</button>
+			<button type="button" class="button" onclick={() => (removing = true)}
+				>{m.project_remove_item({ id })}</button
+			>
 		{:else}
 			{#if page.data.project.canAccept}<label
-					><input type="radio" name="mode" value="done" checked /> Mark it done; the agents prune it later</label
+					><input type="radio" name="mode" value="done" checked />
+					{m.project_mark_done()}</label
 				>{/if}
 			<label
-				><input type="radio" name="mode" value="delete" checked={!page.data.project.canAccept} /> Delete
-				it from the backlog now</label
+				><input type="radio" name="mode" value="delete" checked={!page.data.project.canAccept} />
+				{m.project_delete_now()}</label
 			>
-			<label><input type="checkbox" name="confirm" value="yes" required /> I mean it</label>
+			<label
+				><input type="checkbox" name="confirm" value="yes" required /> {m.project_mean_it()}</label
+			>
 			<button class="button" disabled={!!busy} aria-busy={busy === 'remove'}
-				>{busy === 'remove' ? 'Removing…' : 'Remove'}</button
+				>{busy === 'remove' ? m.project_removing() : m.ui_team_remove()}</button
 			>
 		{/if}
 	</form>

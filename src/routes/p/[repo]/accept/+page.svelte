@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
+	import Words from '#lib/components/Words.svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import Evidence from '#lib/components/Evidence.svelte';
-	import { plural } from '#lib/format.ts';
 
 	let { data, form } = $props();
 	const base = $derived(page.data.project.base as string);
@@ -15,51 +16,57 @@
 	const count = $derived(data.covered.filter(ticked).length);
 	const toggle = (seen: string) =>
 		(changed = changed.includes(seen) ? changed.filter((s) => s !== seen) : [...changed, seen]);
+	// Names from the files and GitHub: the same in every language.
+	const ACCEPT = 'accept';
+	const SETTINGS_FILE = '.projectmagic.yml';
+	const INTERNAL = 'internal';
+	const ALL = 'all';
 </script>
 
-<svelte:head><title>Accept · {page.data.project.name}</title></svelte:head>
+{#snippet keyName()}<code>{ACCEPT}</code>{/snippet}
+{#snippet fileName()}<code>{SETTINGS_FILE}</code>{/snippet}
+{#snippet internalName()}<code>{INTERNAL}</code>{/snippet}
+{#snippet allName()}<code>{ALL}</code>{/snippet}
 
-<h2>Accept built items</h2>
+<svelte:head
+	><title>{m.project_accept_title({ project: page.data.project.name })}</title></svelte:head
+>
+
+<h2>{m.ui_project_accept_built_items()}</h2>
 
 {#if data.accepted || data.skipped}
 	<p role="status">
-		{#if data.accepted}Accepted {plural(data.accepted, 'item')}{#if data.pendingMerge}; {data.accepted ===
-				1
-					? 'it reaches'
-					: 'they reach'}
-				{data.main}
-				when the edits PR is merged{/if}.{/if}
+		{#if data.accepted}{data.pendingMerge
+				? m.project_accepted_pending({ count: data.accepted, main: data.main })
+				: m.project_accepted({ count: data.accepted })}{/if}
 		{#if data.skipped}
-			{plural(data.skipped, 'item')} changed meanwhile, so {data.skipped === 1
-				? 'it was'
-				: 'they were'}
-			left alone.{/if}
+			{m.project_skipped({ count: data.skipped })}{/if}
 	</p>
 {/if}
 {#if form?.message}
 	<p class="error" role="alert">
 		{form.message}
 		{#if form.reauth}<a href="/auth/github?next={encodeURIComponent(page.url.pathname)}"
-				>Sign in again</a
+				>{m.ui_team_sign_in_again()}</a
 			>{/if}
 	</p>
 {/if}
 
 {#if data.policy === 'none'}
 	<p class="intro">
-		This project accepts each built item by hand. To accept several at once, set
-		<code>accept</code> in <code>.projectmagic.yml</code> to <code>internal</code>, which covers
-		changes customers won’t notice, or to <code>all</code>.
+		<Words
+			message={m.project_accept_by_hand}
+			parts={{ key: keyName, file: fileName, internal: internalName, all: allName }}
+		/>
 	</p>
 {:else}
 	<p class="intro muted">
 		{#if data.policy === 'internal'}
-			This project’s rule covers internal changes: routine ones, and reviewed ones once a person has
-			approved the pull request. Customer-facing changes wait for a person.
+			{m.ui_project_this_projects_rule_covers_internal()}
 		{:else}
-			This project’s rule covers every built item, except one that waits on something specific.
+			{m.ui_project_this_projects_rule_covers_every()}
 		{/if}
-		{#if data.auto}An item whose pull request passed CI is accepted automatically after a sync.{/if}
+		{#if data.auto}{m.ui_project_an_item_whose_pull_request()}{/if}
 	</p>
 
 	{#if data.covered.length}
@@ -88,22 +95,24 @@
 							<label for="pick-{i.id}"><code>{i.id}</code> {@html i.titleHtml}</label>
 							<div class="small"><Evidence evidence={i.evidence} /></div>
 							<div class="muted small">
-								{i.change} · <a href="{base}/i/{encodeURIComponent(i.id)}">Open {i.id}</a>
+								{i.change} ·
+								<a href="{base}/i/{encodeURIComponent(i.id)}">{m.project_open_item({ id: i.id })}</a
+								>
 							</div>
 						</div>
 					</li>
 				{/each}
 			</ul>
 			<button class="button primary" disabled={saving || !count} aria-busy={saving}
-				>{saving ? 'Accepting…' : `Accept ${plural(count, 'item')}`}</button
+				>{saving ? m.project_accepting() : m.project_accept_count({ count })}</button
 			>
 		</form>
 	{:else}
-		<p>The rule covers no built items right now.</p>
+		<p>{m.ui_project_the_rule_covers_no_built()}</p>
 	{/if}
 
 	{#if data.waiting.length}
-		<h3>Still waiting for a person</h3>
+		<h3>{m.ui_project_still_waiting_for_a_person()}</h3>
 		<ul>
 			{#each data.waiting as i (i.id)}
 				<li>
@@ -111,7 +120,8 @@
 						<a href="{base}/i/{encodeURIComponent(i.id)}"><code>{i.id}</code> {@html i.titleHtml}</a
 						>
 						<div class="muted small">
-							Because {i.why}{#if i.waitingHtml}. Waiting on {@html i.waitingHtml}{/if}
+							{m.project_because({ why: i.why ?? '' })}{#if i.waitingHtml}{m.project_waiting_on()}
+								{@html i.waitingHtml}{/if}
 						</div>
 					</div>
 				</li>
