@@ -111,6 +111,38 @@ describe('initialiseRepo', () => {
 		expect(b.sha).toBe('old');
 		expect(text.startsWith('# Mine\n\n## Project Magic')).toBe(true);
 	});
+	it('leaves a CLAUDE.md that imports AGENTS.md alone, and adds the section to AGENTS.md (BUG22)', async () => {
+		const files = (claude: string) => ({
+			...base,
+			'GET /repos/acme/furniture-magic/contents': {
+				status: 200,
+				body: ['backlog.md', '.projectmagic.yml', 'AGENTS.md', 'CLAUDE.md'].map((name) => ({
+					name,
+					type: 'file'
+				}))
+			},
+			'GET /repos/acme/furniture-magic/contents/AGENTS.md': {
+				status: 200,
+				body: { sha: 'a', content: Buffer.from('# Mine\n').toString('base64') }
+			},
+			'GET /repos/acme/furniture-magic/contents/CLAUDE.md': {
+				status: 200,
+				body: { sha: 'c', content: Buffer.from(claude).toString('base64') }
+			}
+		});
+		const written = async (claude: string) => {
+			const g = fake(files(claude));
+			expect(await initialiseRepo(g.gh, repo)).toBe('done');
+			return g
+				.keys()
+				.filter((k) => k.startsWith('PUT') && k.includes('/contents/'))
+				.map((k) => k.split('/contents/')[1]);
+		};
+		expect(await written('@AGENTS.md\n')).toEqual(['AGENTS.md']);
+		expect(await written('# Claude\r\n\r\n@./AGENTS.md\r\n')).toEqual(['AGENTS.md']);
+		// Naming the file in prose imports nothing.
+		expect(await written('See AGENTS.md.\n')).toEqual(['AGENTS.md', 'CLAUDE.md']);
+	});
 	it('commits straight to the default branch of an empty repository, the first file making it', async () => {
 		const g = fake({
 			...base,

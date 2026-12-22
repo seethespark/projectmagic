@@ -212,7 +212,8 @@ changes that for a hosted service (`specs/tenants.md`).
    links to this documentation), and `AGENTS.md` and `CLAUDE.md`, which tell agents how to use
    Project Magic. A repository that already has a backlog gets no backlog or bugs file. Nothing
    that exists is changed, except that a "Project Magic" section is added to the end of an
-   existing `AGENTS.md` or `CLAUDE.md` that lacks one. If branch protection refuses the merge,
+   existing `AGENTS.md` or `CLAUDE.md` that lacks one, and a `CLAUDE.md` that only needs
+   `@AGENTS.md` to have it is left alone. If branch protection refuses the merge,
    the PR is left open for you to merge. A completely empty repository has no commit to open a
    PR against, so the same files are committed straight to its default branch.
 2. **Check the agent instructions.** Step 1 added the conventions in short form; the full version
