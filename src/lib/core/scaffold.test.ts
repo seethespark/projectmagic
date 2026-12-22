@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from './config.ts';
 import { parseBacklog } from './backlog.ts';
-import { agentSection, configTemplate, idPrefix, scaffold } from './scaffold.ts';
+import { agentSection, configTemplate, idPrefix, importsAgents, scaffold } from './scaffold.ts';
 
 describe('idPrefix', () => {
 	it('takes initials of several words, two letters of one', () => {
@@ -69,6 +69,18 @@ describe('scaffold', () => {
 	it('writes a backlog with no items for the parser to trip on', () => {
 		const [b] = scaffold('x', 'main', []);
 		expect(parseBacklog(b.content).items).toEqual([]);
+	});
+});
+
+describe('importsAgents (BUG22)', () => {
+	it.each([
+		['@AGENTS.md', true],
+		['# Claude\n\n@./AGENTS.md \t\r\nMore', true],
+		['See AGENTS.md.', false],
+		['See @AGENTS.md for the rules.', false],
+		['@docs/AGENTS.md', false]
+	])('reads %j as %s', (text, yes) => {
+		expect(importsAgents(text)).toBe(yes);
 	});
 });
 

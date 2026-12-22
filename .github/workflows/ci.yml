@@ -17,9 +17,9 @@ permissions:
 
 # src/env.ts validates the environment on `svelte-kit sync`, on build and when a server module is
 # imported, so a run without these fails before any test does. None of them reaches a real service:
-# the database tests use TEST_DATABASE_URL, and the e2e suite stays on signed-out pages.
+# the unit job's database tests use TEST_DATABASE_URL, and DATABASE_URL is the e2e job's own.
 env:
-  DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+  DATABASE_URL: postgresql://postgres:pm@localhost:54329/postgres
   GITHUB_APP_ID: '1'
   GITHUB_CLIENT_ID: ci
   GITHUB_CLIENT_SECRET: ci
@@ -36,10 +36,10 @@ jobs:
     name: Unit tests, type check, lint and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The same image the database tests name in their header comments.
+    # The schema needs 18, for uuidv7() (docs/data-design.md §5.1). Keep both jobs on the same image.
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_PASSWORD: pm
         ports:
@@ -81,6 +81,19 @@ jobs:
     name: Playwright
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The schema needs 18, for uuidv7() (docs/data-design.md §5.1). Keep both jobs on the same image.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: pm
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
 
@@ -95,9 +108,14 @@ jobs:
       - name: Install Playwright's Chromium
         run: npx playwright install --with-deps chromium
 
+      # The signed-out pages read the sign-up mode, and navigation.e2e.ts signs in as the demo's admin.
+      - name: Make and fill the database
+        run: |
+          node scripts/migrate.ts
+          node scripts/seed.ts
+
       - name: E2E tests
-        # playwright.config.ts builds and previews the app itself. navigation.e2e.ts needs .env and
-        # a synced database, so it skips here.
+        # playwright.config.ts builds and previews the app itself.
         run: npx playwright test
 
       # A failed browser run is otherwise opaque: the report carries the trace for every failure.

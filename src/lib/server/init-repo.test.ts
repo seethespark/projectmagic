@@ -143,6 +143,29 @@ describe('initialiseRepo', () => {
 		// Naming the file in prose imports nothing.
 		expect(await written('See AGENTS.md.\n')).toEqual(['AGENTS.md', 'CLAUDE.md']);
 	});
+	it('adds the section to a CLAUDE.md that imports an AGENTS.md which isn’t there (BUG22)', async () => {
+		const g = fake({
+			...base,
+			'GET /repos/acme/furniture-magic/contents': {
+				status: 200,
+				body: ['backlog.md', '.projectmagic.yml', 'CLAUDE.md'].map((name) => ({
+					name,
+					type: 'file'
+				}))
+			},
+			'GET /repos/acme/furniture-magic/contents/CLAUDE.md': {
+				status: 200,
+				body: { sha: 'c', content: Buffer.from('@AGENTS.md\n').toString('base64') }
+			}
+		});
+		expect(await initialiseRepo(g.gh, repo)).toBe('done');
+		expect(
+			g
+				.keys()
+				.filter((k) => k.startsWith('PUT') && k.includes('/contents/'))
+				.map((k) => k.split('/contents/')[1])
+		).toEqual(['CLAUDE.md']);
+	});
 	it('commits straight to the default branch of an empty repository, the first file making it', async () => {
 		const g = fake({
 			...base,
