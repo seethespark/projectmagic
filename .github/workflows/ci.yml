@@ -108,14 +108,15 @@ jobs:
       - name: Install Playwright's Chromium
         run: npx playwright install --with-deps chromium
 
-      # The signed-out pages read the sign-up mode, and navigation.e2e.ts signs in as the demo's admin.
+      # The signed-out pages read the sign-up mode, and the signed-in tests use the demo's people.
       - name: Make and fill the database
         run: |
           node scripts/migrate.ts
           node scripts/seed.ts
 
       - name: E2E tests
-        # playwright.config.ts builds and previews the app itself.
+        # playwright.config.ts builds and previews the app itself, with GitHub and Postmark stood in for
+        # (test/e2e/stand-in.mjs), so nothing here reaches either.
         run: npx playwright test
 
       # A failed browser run is otherwise opaque: the report carries the trace for every failure.

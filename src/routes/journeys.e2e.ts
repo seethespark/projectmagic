@@ -1,0 +1,126 @@
+// The main journeys (PM100), against the production build and a database filled by `make seed`, with
+// GitHub and Postmark stood in for (test/e2e/stand-in.mjs). In order, as each goes on from the last:
+// one database serves the run, and the stand-in's repositories last as long as the server.
+import { expect, test, type Page } from '@playwright/test';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+
+// Each has several steps that commit, merge and sync, so the usual 30 seconds isn't enough on a busy machine.
+test.describe.configure({ mode: 'serial', timeout: 90_000 });
+test.skip(!process.env.CI, 'changes the database it runs on: set CI=1 on one made for it');
+
+/** GitHub's own two pages, signing in as `login` and installing the App. The app's redirect to each is
+ * caught before the browser follows it, and turned into the one GitHub would send back. */
+async function atGithub(page: Page, login: string, installation?: number) {
+	await page.route(/\/auth\/github(\?|$)|\/tenant\/installations\/connect$/, async (route) => {
+		const res = await route.fetch({ maxRedirects: 0 });
+		const github = new URL(res.headers().location);
+		expect(github.origin).toBe('https://github.com');
+		const state = github.searchParams.get('state')!;
+		const back = github.pathname.startsWith('/login/oauth/authorize')
+			? `${github.searchParams.get('redirect_uri')}?${new URLSearchParams({ code: login, state })}`
+			: `/tenant/installations/setup?${new URLSearchParams({ installation_id: String(installation), setup_action: 'install', state })}`;
+		await route.fulfill({ response: res, headers: { ...res.headers(), location: back } });
+	});
+}
+async function signIn(page: Page, login: string, installation?: number) {
+	await atGithub(page, login, installation);
+	await page.goto('/signin');
+	await page.getByRole('link', { name: 'Sign in with GitHub' }).click();
+	await page.waitForURL(
+		(u) => !u.pathname.startsWith('/signin') && !u.pathname.startsWith('/auth')
+	);
+}
+
+test('a platform admin signs in with GitHub and opens sign-up', async ({ page }) => {
+	await signIn(page, 'ada-demo');
+	await expect(page.getByRole('link', { name: 'orchard' }).first()).toBeVisible();
+	await page.goto('/admin/settings');
+	await page.getByRole('radio', { name: /^open/ }).check();
+	await page.getByRole('button', { name: 'Save', exact: true }).first().click();
+	await expect(page.getByRole('status')).toHaveText('Saved.');
+});
+
+test('someone new makes a team, connects GitHub and sees their project', async ({ page }) => {
+	await signIn(page, 'fay-e2e', 910000);
+	await expect(page.getByRole('heading', { name: 'Welcome to Project Magic' })).toBeVisible();
+	await page.getByLabel('Name').fill('Fay’s Pottery');
+	await page.getByRole('button', { name: 'Create team' }).click();
+	await page.waitForURL((u) => u.pathname !== '/welcome');
+
+	await page.goto('/tenant/installations');
+	await page.getByRole('button', { name: 'Install on a GitHub account' }).click();
+	await expect(page.getByText('Connected fay-e2e.')).toBeVisible();
+	await expect(page.getByText('1 repository is ready.')).toBeVisible({ timeout: 20_000 });
+
+	await page.goto('/p/kiln');
+	await expect(page.getByText('Glaze recipes')).toBeVisible();
+});
+
+test('they add an item, edit it, and accept what is built', async ({ page }) => {
+	await signIn(page, 'fay-e2e');
+	await page.goto('/p/kiln/new');
+	await page.getByRole('textbox', { name: 'Title' }).fill('Firing log');
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await page.waitForURL(/\/p\/kiln(\/i\/|\?|$)/, { timeout: 20_000 });
+	await page.goto('/p/kiln');
+	// Held until a quiet minute has passed, or they save (PM25).
+	await expect(page.getByText('Firing log', { exact: true })).toBeVisible();
+	await expect(page.getByText('1 unsaved edit')).toBeVisible();
+
+	await page.goto('/p/kiln/i/KI2/edit');
+	await page.getByRole('textbox', { name: 'Title' }).fill('Firing log, with photographs');
+	await page.getByRole('button', { name: /^Save/ }).last().click();
+	await page.waitForURL(/\/p\/kiln\/i\/KI2(\?|$)/, { timeout: 20_000 });
+
+	await page.goto('/p/kiln/i/KI1');
+	await page.getByRole('button', { name: 'Accept', exact: true }).click();
+	await expect(page.getByText('3 unsaved edits')).toBeVisible();
+	await page.getByRole('button', { name: 'Save now' }).click();
+	await expect(page.getByText('unsaved edit')).toHaveCount(0, { timeout: 20_000 });
+
+	// Read again from the repository, where they are now.
+	await page.goto('/p/kiln?done=1');
+	await expect(page.getByText('Firing log, with photographs')).toBeVisible();
+	await page.goto('/p/kiln/i/KI1');
+	await expect(page.getByText(/Accepted .* by/).first()).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Accept', exact: true })).toHaveCount(0);
+});
+
+test('someone with no GitHub account signs in by email and comments', async ({ page }) => {
+	const file = process.env.E2E_MAIL!;
+	rmSync(file, { force: true }); // an earlier run's
+	await page.goto('/signin');
+	await page.getByLabel('Email address').fill('dee@example.com');
+	await page.getByRole('button', { name: 'Email me a link' }).click();
+	await expect(page.getByRole('status')).toContainText('dee@example.com');
+	const link = () =>
+		existsSync(file)
+			? (JSON.parse(readFileSync(file, 'utf8')) as { to: string; text: string }[])
+					.findLast((m) => m.to === 'dee@example.com')
+					?.text.match(/http:\/\/localhost:4173\/signin\/email\/\S+/)?.[0]
+			: undefined;
+	await expect.poll(link, { timeout: 20_000 }).toBeTruthy();
+	await page.goto(link()!);
+	await page.getByRole('button', { name: 'Sign in' }).click();
+	await page.waitForURL('/');
+
+	await page.goto('/p/orchard/i/NW9');
+	await page.getByLabel('Comment for the agents').fill('Please add a header row.');
+	await page.getByRole('button', { name: 'Comment', exact: true }).click();
+	await expect(page.locator('.prose').getByText('Please add a header row.')).toBeVisible({
+		timeout: 20_000
+	});
+	// A comment on a built item sends it back.
+	await expect(page.getByText('Dee Client').first()).toBeVisible();
+	expect((await page.goto('/tenant/members'))!.status()).toBe(403);
+});
+
+test('the platform admin sees the new team’s counts, and not its projects', async ({ page }) => {
+	await signIn(page, 'ada-demo');
+	await page.goto('/admin/tenants');
+	await page.getByRole('link', { name: 'Fay’s Pottery' }).click();
+	await expect(page.getByRole('heading', { name: /Fay’s Pottery/ })).toContainText('active');
+	await expect(page.locator('.stats')).toContainText('1projects');
+	await expect(page.getByText('Glaze recipes')).toHaveCount(0);
+	expect((await page.goto('/p/kiln'))!.status()).toBe(404);
+});
