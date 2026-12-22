@@ -1,34 +1,42 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	// What a person checks before accepting a built item (PM39): its PR's diff, CI and preview, and
 	// the item's acceptance criteria. Missing facts are left out, never shown as unknown.
 	import type { Evidence } from '#lib/core/evidence.ts';
 
 	let { evidence }: { evidence: Evidence } = $props();
-	const CI = { success: 'CI passed', failure: 'CI failed', pending: 'CI running' } as const;
-	const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+	const CI = {
+		success: m.ui_evidence_ci_passed,
+		failure: m.ui_evidence_ci_failed,
+		pending: m.ui_evidence_ci_running
+	} as const;
 </script>
 
 <span class="evidence small">
 	{#if evidence.pr}
 		<span
-			>{#if evidence.pr.url}<a href={evidence.pr.url}>PR #{evidence.pr.number}</a>{:else}PR #{evidence
-					.pr.number}{/if}</span
+			>{#if evidence.pr.url}<a href={evidence.pr.url}
+					>{m.ui_evidence_pr({ number: evidence.pr.number })}</a
+				>{:else}{m.ui_evidence_pr({ number: evidence.pr.number })}{/if}</span
 		>
 		{#if evidence.additions !== undefined && evidence.files !== undefined}
 			<span
 				>+{evidence.additions}
-				<span class="del">−{evidence.deletions}</span> in {plural(evidence.files, 'file')}</span
+				<span class="del">−{evidence.deletions}</span>
+				{m.ui_evidence_files({ count: evidence.files })}</span
 			>
 		{/if}
-		{#if evidence.ci}<span class="ci {evidence.ci}">{CI[evidence.ci]}</span>{/if}
-		{#if evidence.preview}<span><a href={evidence.preview}>Preview</a></span>{/if}
+		{#if evidence.ci}<span class="ci {evidence.ci}">{CI[evidence.ci]()}</span>{/if}
+		{#if evidence.preview}<span><a href={evidence.preview}>{m.ui_signin_preview()}</a></span>{/if}
 	{:else}
-		<span class="muted">No merged PR names it</span>
+		<span class="muted">{m.ui_evidence_no_merged_pr_names_it()}</span>
 	{/if}
 	{#if evidence.criteria}
 		<span
-			>{evidence.criteria.done} of {evidence.criteria.total}
-			{evidence.criteria.total === 1 ? 'criterion' : 'criteria'} ticked</span
+			>{m.ui_evidence_criteria({
+				done: evidence.criteria.done,
+				total: evidence.criteria.total
+			})}</span
 		>
 	{/if}
 </span>

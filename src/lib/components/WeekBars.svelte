@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	// Weekly bars with a 4-week rolling line, and no thresholds or colours that judge (spec §16.3).
 	let {
 		points,
@@ -21,11 +22,11 @@
 <svg
 	viewBox="0 0 {points.length * (w + gap)} {h + 2}"
 	role="img"
-	aria-label="{label}, by week: {points.map((p) => p.value).join(', ')}"
+	aria-label={m.ui_bars_by_week({ label, values: points.map((p) => p.value).join(', ') })}
 >
 	{#each points as p, i (p.week)}
 		<rect x={x(i)} y={y(p.value)} width={w} height={Math.max(0, h - y(p.value))} class="bar">
-			<title>Week of {p.week}: {p.value}{unit}</title>
+			<title>{m.ui_bars_week_of({ week: p.week, value: p.value, unit })}</title>
 		</rect>
 	{/each}
 	<polyline points={line} class="line" />

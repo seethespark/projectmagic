@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	// A project's views as tabs, a menu on a phone, with the open one below.
 	import { goto } from '$app/navigation';
 	import { navigating, page } from '$app/state';
@@ -25,7 +26,7 @@
 <div class="view">
 	<select
 		class="tabs-select"
-		aria-label="View"
+		aria-label={m.ui_tabs_view()}
 		value={tabs.find((t) => !t.hide && current(t.href))?.href ?? base}
 		onchange={(e) => void goto(e.currentTarget.value)}
 	>
@@ -34,7 +35,7 @@
 		{/each}
 	</select>
 
-	<nav class="tabs" aria-label="Project">
+	<nav class="tabs" aria-label={m.ui_team_project()}>
 		{#each tabs.filter((t) => !t.hide) as t (t.href)}
 			<a
 				href={t.href}
