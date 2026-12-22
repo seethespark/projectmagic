@@ -78,6 +78,8 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 	let web = '';
 	let replies: { to: string; text: string }[] = [];
 	let slack: { method: string; params: Record<string, string> }[] = [];
+	/** Holds Slack's answers back, while it is set. */
+	let stall: Promise<void> | null = null;
 	const press = async (payload: Record<string, unknown>, headers?: Record<string, string>) => {
 		const body = new URLSearchParams({ payload: JSON.stringify(payload) }).toString();
 		const res = await POST({
@@ -140,8 +142,10 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 			if (to.startsWith('https://slack.com/api/')) {
 				const params = Object.fromEntries(new URLSearchParams(String(init.body)));
 				slack.push({ method: to.slice(22), params });
+				if (stall) await stall;
 				return Response.json({
 					ok: true,
+					view: { id: 'V1' },
 					channel: { id: 'D1' },
 					permalink: 'https://acme.slack.com/archives/C1/p9'
 				});
@@ -158,23 +162,28 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 	it('reads only what Slack signed in the last five minutes', async () => {
 		const body = 'payload=%7B%7D';
 		const h = sign(body);
-		expect(A.fromSlack(body, h['x-slack-request-timestamp'], h['x-slack-signature'])).toBe(true);
-		expect(A.fromSlack(`${body}x`, h['x-slack-request-timestamp'], h['x-slack-signature'])).toBe(
-			false
-		);
+		const at = 'x-slack-request-timestamp';
+		const by = 'x-slack-signature';
 		const old = sign(body, Math.floor(Date.now() / 1000) - 600);
-		expect(A.fromSlack(body, old['x-slack-request-timestamp'], old['x-slack-signature'])).toBe(
-			false
-		);
-		expect(
-			A.fromSlack(body, h['x-slack-request-timestamp'], h['x-slack-signature'], Date.now(), '')
-		).toBe(false);
-		const res = await press(button('U-BO', 'accept', `${web}:WE1`), {
-			'x-slack-request-timestamp': h['x-slack-request-timestamp'],
-			'x-slack-signature': 'v0=00'
-		});
+		expect(A.refusal(body, h[at], h[by])).toBeNull();
+		expect(A.refusal(`${body}x`, h[at], h[by])).toMatch(/doesn’t match/);
+		expect(A.refusal(body, old[at], old[by])).toMatch(/five minutes/);
+		expect(A.refusal(body, h[at], null)).toMatch(/not signed/);
+		expect(A.refusal(body, h[at], h[by], Date.now(), '')).toMatch(/not set/);
+		const res = await press({}, { ...h, [by]: 'v0=00' });
 		expect(res.status).toBe(401);
-		expect(made).toEqual([]);
+		expect(await res.text()).toBe('Not from Slack');
+	});
+
+	it('records a refused signature once an hour, and nothing for a request with none (BUG26)', async () => {
+		const seen = () => sql!`select error from job_run where kind = 'slack signature'`;
+		await sql!`delete from job_run`;
+		await press({}, {});
+		expect(await seen()).toHaveLength(0);
+		for (let n = 0; n < 3; n++) await press({}, { ...sign('x'), 'x-slack-signature': 'v0=00' });
+		expect(await seen()).toEqual([
+			{ error: expect.stringContaining('doesn’t match SLACK_SIGNING_SECRET') }
+		]);
 	});
 
 	it('accepts as the linked person, recorded as an acceptance', async () => {
@@ -261,6 +270,43 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 		);
 	});
 
+	it('logs what a press changes as its person’s, for an acceptance and a raised item (PM90)', async () => {
+		const { actAs, write } = await import('./actor.ts');
+		// As the hook wraps every request; and an edit that changes the database, as a held one does.
+		outcome = () =>
+			write`insert into pending_edit (project_id, account_id, item_id, op)
+				values (${ids.web}, ${ids.bo}, 'WE1', '{}')`.then(() => ({ kind: 'queued' }));
+		const by = async (payload: Record<string, unknown>) => {
+			await sql!`delete from projectmagic_log.pending_edit_log`;
+			await actAs(null, () => press(payload));
+			return (await sql!`select modified_by from projectmagic_log.pending_edit_log`).map(
+				(r) => r.modified_by
+			);
+		};
+		expect(await by(button('U-BO', 'accept', `${web}:WE1`))).toEqual([ids.bo]);
+		const pick = (v: string) => ({ value: { selected_option: { value: v } } });
+		expect(
+			await by({
+				type: 'view_submission',
+				team: { id: 'T1' },
+				user: { id: 'U-BO' },
+				view: {
+					callback_id: 'raise',
+					private_metadata: '{}',
+					state: {
+						values: {
+							project: pick(web),
+							type: pick('feature'),
+							title: { value: { value: 'Export' } },
+							detail: { value: { value: '' } }
+						}
+					}
+				}
+			})
+		).toEqual([ids.bo]);
+		await sql!`delete from pending_edit`;
+	});
+
 	it('posts replies only to Slack', async () => {
 		await A.reply('https://evil.test/x', 'hi');
 		expect(replies).toEqual([]);
@@ -275,7 +321,8 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 			trigger_id: 'trig',
 			...extra
 		});
-		const viewOf = () => JSON.parse(slack.find((c) => c.method === 'views.open')!.params.view);
+		/** What the form ends up showing: it opens at once, then is filled in (BUG26). */
+		const viewOf = () => JSON.parse(slack.find((c) => c.method === 'views.update')!.params.view);
 		const submit = (values: Record<string, unknown>, meta = '{}') =>
 			press({
 				type: 'view_submission',
@@ -305,6 +352,31 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 			expect(JSON.parse(view.private_metadata)).toEqual({
 				link: 'https://acme.slack.com/archives/C1/p9'
 			});
+		});
+
+		it('answers Slack before anything else, and opens the form before it knows what goes in it', async () => {
+			let go = () => {};
+			stall = new Promise((r) => (go = r));
+			const payload = JSON.stringify(shortcut('U-BO'));
+			const body = new URLSearchParams({ payload }).toString();
+			const res = await POST({
+				request: new Request(`${O}/api/slack/interact`, {
+					method: 'POST',
+					body,
+					headers: { 'content-type': 'application/x-www-form-urlencoded', ...sign(body) }
+				})
+			} as never);
+			// Answered, though Slack has answered nothing yet.
+			expect(res.status).toBe(200);
+			expect(slack.filter((c) => c.method === 'views.update')).toEqual([]);
+			go();
+			stall = null;
+			await Promise.all(later.splice(0));
+			expect(slack.map((c) => c.method)).toEqual(['views.open', 'views.update']);
+			expect(slack[0].params.trigger_id).toBe('trig');
+			expect(JSON.parse(slack[0].params.view).title.text).toBe('Raise Project Magic item');
+			expect(slack[1].params.view_id).toBe('V1');
+			expect(viewOf().callback_id).toBe('raise');
 		});
 
 		it('says why there is nothing to raise for someone who may only look or isn’t linked', async () => {
