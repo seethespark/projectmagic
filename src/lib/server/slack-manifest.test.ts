@@ -40,6 +40,11 @@ describe('docs/slack-app.yaml', () => {
 		expect(m.settings.interactivity.is_enabled).toBe(true);
 		expect(m.features.app_home.messages_tab_enabled).toBe(true);
 	});
+	it('sends presses to the address that answers them, not the one that redirects', () => {
+		expect(m.settings.interactivity.request_url).toBe(
+			'https://www.projectmagic.work/api/slack/interact'
+		);
+	});
 	it('keeps to Slack’s lengths', () => {
 		const d = m.display_information;
 		expect(d.name.length).toBeLessThanOrEqual(35);

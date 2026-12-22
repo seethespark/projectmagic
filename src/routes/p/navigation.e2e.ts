@@ -4,12 +4,13 @@ import { existsSync } from 'node:fs';
 import postgres from 'postgres';
 import { formatId } from '../../lib/core/ids.ts';
 
-// Signed in against the configured database, so it runs where .env is set up, and is skipped
-// elsewhere. It guards PM13's bug: moving between projects in the browser kept the first one's page.
-test.skip(!existsSync('.env'), 'needs .env and a synced database');
+// Signed in against the configured database, so it runs in CI, which seeds one, and where .env is set
+// up, and is skipped elsewhere. It guards PM13's bug: moving between projects in the browser kept the first one's page.
+const env = existsSync('.env');
+test.skip(!env && !process.env.CI, 'needs .env and a synced database');
 
 test('moving from one project to another shows the other project', async ({ page, context }) => {
-	process.loadEnvFile('.env');
+	if (env) process.loadEnvFile('.env');
 	// The longest-standing platform admin, such as `make seed`'s ada-demo.
 	const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
 	const [admin] = await sql<{ account_id: string }[]>`

@@ -206,7 +206,8 @@ changes that for a hosted service (`specs/tenants.md`).
 A Slack app sends each person who links their account a daily message of what waits on them, with *Accept* and
 *Send back*, and lets them raise an item from Slack. Its settings are in [`docs/slack-app.yaml`](docs/slack-app.yaml):
 
-1. For your own copy, change the `projectmagic.work` addresses in that file to your deployment's.
+1. For your own copy, change the `projectmagic.work` addresses in that file to your deployment's. The request
+   URL must be the address that answers, not one that redirects.
 2. At [api.slack.com/apps](https://api.slack.com/apps), choose **Create New App → From a manifest**, pick a
    workspace, and paste the file.
 3. From **Basic Information**, put the **Client ID**, **Client Secret** and **Signing Secret** in

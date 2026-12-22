@@ -47,7 +47,8 @@ oauth_config:
 settings:
   interactivity:
     is_enabled: true
-    request_url: https://projectmagic.work/api/slack/interact
+    # The www address: the bare one answers with a redirect, which Slack may not follow for a press.
+    request_url: https://www.projectmagic.work/api/slack/interact
   org_deploy_enabled: false
   socket_mode_enabled: false
   token_rotation_enabled: false
