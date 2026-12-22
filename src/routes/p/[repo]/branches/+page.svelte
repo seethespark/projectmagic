@@ -1,24 +1,28 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { page } from '$app/state';
 	import { ago } from '#lib/format.ts';
 
 	let { data } = $props();
 	const repo = $derived(page.params.repo!);
+	// Names from the files and GitHub: the same in every language.
+	const MAIN = 'main';
 </script>
 
-<svelte:head><title>Branches · {page.data.project.name}</title></svelte:head>
+<svelte:head
+	><title>{m.project_branches_title({ project: page.data.project.name })}</title></svelte:head
+>
 
 <p class="muted small">
-	Every branch on GitHub. Active work the backlog doesn’t know about comes first. A branch is active
-	when it is ahead of main and was committed to recently, or has an open PR.
+	{m.ui_project_every_branch_on_github_active()}
 </p>
 
 <table>
 	<thead
 		><tr
-			><th>Branch</th><th>Linked to</th><th>Ahead · behind</th><th>Pull request</th><th
-				>Last commit</th
-			></tr
+			><th>{m.ui_project_branch()}</th><th>{m.ui_project_linked_to()}</th><th
+				>{m.ui_project_ahead_behind()}</th
+			><th>{m.ui_project_pull_request()}</th><th>{m.ui_project_last_commit()}</th></tr
 		></thead
 	>
 	<tbody>
@@ -26,10 +30,10 @@
 			<tr class:stale={!b.active} class:unlinked={b.unlinked}>
 				<td>
 					<a href="{data.repoUrl}/tree/{b.name}"><code>{b.name}</code></a>
-					{#if b.isMain}<span class="tag">main</span>{/if}
-					{#if b.isEdits}<span class="tag">Project Magic edits</span>{/if}
-					{#if b.isDeploy}<span class="tag">deploys</span>{/if}
-					{#if !b.active}<span class="tag">stale</span>{/if}
+					{#if b.isMain}<span class="tag">{MAIN}</span>{/if}
+					{#if b.isEdits}<span class="tag">{m.ui_project_project_magic_edits()}</span>{/if}
+					{#if b.isDeploy}<span class="tag">{m.ui_project_deploys()}</span>{/if}
+					{#if !b.active}<span class="tag">{m.ui_project_stale()}</span>{/if}
 				</td>
 				<td>
 					{#if b.items.length}
@@ -37,21 +41,21 @@
 								href="/p/{repo}/i/{encodeURIComponent(it.id)}"><code>{it.id}</code> {it.title}</a
 							>{/each}
 					{:else if b.tasks.length}
-						plan {b.tasks.join(', ')}
+						{m.project_plan_tasks({ tasks: b.tasks.join(', ') })}
 					{:else if b.inferred}
 						<a class="inferred" href="/p/{repo}/i/{encodeURIComponent(b.inferred)}"
 							><code>{b.inferred}</code></a
 						>
-						<span class="muted">inferred</span>
+						<span class="muted">{m.ui_project_inferred()}</span>
 					{:else if b.unlinked}
-						<span class="warn">not in the backlog</span>
+						<span class="warn">{m.ui_project_not_in_the_backlog()}</span>
 					{/if}
 				</td>
 				<td class="mono">{b.isMain ? '' : `${b.ahead} · ${b.behind}`}</td>
 				<td>
 					{#each b.prs.slice(0, 2) as p (p.number)}<div>
 							<a href={p.url}>#{p.number}</a>
-							<span class="muted">{p.state.toLowerCase()}{p.draft ? ', draft' : ''}</span>
+							<span class="muted">{p.state.toLowerCase()}{p.draft ? m.project_draft() : ''}</span>
 						</div>{/each}
 				</td>
 				<td><span class="muted">{ago(b.committedAt)}</span> <span class="msg">{b.message}</span></td

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
+	import Words from '#lib/components/Words.svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -23,27 +25,37 @@
 	const values = $derived(form?.values ?? opened.values);
 	// Adding commits, merges and syncs, which takes seconds: say so (PM17).
 	let adding = $state(false);
+	// Names from the files and GitHub: the same in every language.
+	const EDITS_BRANCH = 'projectmagic';
+	const TYPE_BUG = 'Type: bug';
 </script>
 
-<svelte:head><title>Add an item · {page.data.project.name}</title></svelte:head>
+{#snippet bugType()}<code>{TYPE_BUG}</code>{/snippet}
+{#snippet mainName()}<code>{page.data.project.main}</code>{/snippet}
+{#snippet editsName()}<code>{EDITS_BRANCH}</code>{/snippet}
 
-<h2>{data.bugs ? 'Add a bug' : 'Add an item'}</h2>
+<svelte:head><title>{m.project_add_title({ project: page.data.project.name })}</title></svelte:head>
+
+<h2>{data.bugs ? m.project_add_bug() : m.project_add_item()}</h2>
 {#if data.bugs}
 	<p class="muted small">
-		{#if data.hasBugsFile}It goes in the bugs file.{:else}This project has no bugs file, so it goes
-			in the backlog with <code>Type: bug</code>.{/if}
-		<a href="/p/{page.params.repo}/new">Add an item instead</a>.
+		{#if data.hasBugsFile}{m.ui_project_it_goes_in_the_bugs()}{:else}<Words
+				message={m.project_no_bugs_file}
+				parts={{ type: bugType }}
+			/>{/if}
+		<a href="/p/{page.params.repo}/new">{m.ui_project_add_an_item_instead()}</a>.
 	</p>
 {:else if data.hasBugsFile}
 	<p class="muted small">
-		<a href="/p/{page.params.repo}/new?bug=1">Add a bug instead</a>, in the bugs file.
+		<a href="/p/{page.params.repo}/new?bug=1">{m.ui_project_add_a_bug_instead()}</a
+		>{m.project_in_bugs_file()}
 	</p>
 {/if}
 {#if form?.message}
 	<p class="message" role="alert">
 		{form.message}
 		{#if form.reauth}<a href="/auth/github?next={encodeURIComponent(page.url.pathname)}"
-				>Sign in again</a
+				>{m.ui_team_sign_in_again()}</a
 			>{/if}
 	</p>
 {/if}
@@ -68,12 +80,12 @@
 			hasPlan={data.hasPlan}
 			assignees={data.assignees}
 			epics={data.epics}
-			idHint="Next free: {data.suggested}. Or a plan task’s number, to add its reasoning."
+			idHint={m.project_id_hint({ id: data.suggested })}
 		/>
 	{/key}
 	<div class="where">
 		<label>
-			<span class="label">Section</span>
+			<span class="label">{m.ui_project_section()}</span>
 			<select name="section">
 				{#each data.sections as sec (sec.index)}
 					<option value={sec.index} selected={sec.index === data.section}>{sec.title}</option>
@@ -81,20 +93,19 @@
 			</select>
 		</label>
 		<label>
-			<span class="label">Position</span>
+			<span class="label">{m.ui_project_position()}</span>
 			<select name="at">
-				<option value="end">At the end (lowest priority in it)</option>
-				<option value="start">At the top</option>
+				<option value="end">{m.ui_project_at_the_end_lowest_priority()}</option>
+				<option value="start">{m.ui_project_at_the_top()}</option>
 			</select>
 		</label>
 	</div>
 	<div class="foot">
 		<p class="muted small">
-			Commits to <code>{page.data.project.main}</code> through the <code>projectmagic</code> branch, as
-			you.
+			<Words message={m.project_commits_as_you} parts={{ main: mainName, branch: editsName }} />
 		</p>
 		<button class="button primary" disabled={adding} aria-busy={adding}
-			>{adding ? 'Adding…' : 'Add'}</button
+			>{adding ? m.project_adding() : m.project_add()}</button
 		>
 	</div>
 </form>
