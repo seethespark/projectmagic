@@ -40,6 +40,8 @@ databases; each test file makes its own database (`src/lib/server/test-database.
 - **Degrade, don't fail.** Migrations run after a merge, so code that needs a new table or column catches
   `42P01` and `42703` and turns the feature off until then (`spec.md` §2).
 - **Customers see "team", never "tenant".** The code and the specs say tenant.
+- **Before them it names its `**Success signal (PM97).**`**: the event or count that shows it worked. A new
+  event is declared in `src/lib/core/events.ts`, sent with `countEvent`, and reaches the Insights API.
 - **Every feature section of `spec.md` ends with `**Threats (STRIDE).**`** (standards.md §3): spoofing,
   tampering, repudiation, information disclosure, denial of service and elevation of privilege, each checked
   against the code. A finding is filed in `bugs.md`.

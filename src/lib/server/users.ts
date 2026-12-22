@@ -1,6 +1,7 @@
 // Who may sign in (specs/tenants.md §3.1): anyone with a GitHub account while sign-up is open or
 // waits for approval, and otherwise only people who already have an account row. The first
 // platform admin comes from BOOTSTRAP_ADMIN_GITHUB_LOGIN, on first sign-in, while none exists.
+import { countEvent } from './events.ts';
 import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { text } from './settings.ts';
 import type { Membership, User } from '#lib/core/access.ts';
@@ -134,6 +135,7 @@ export async function signIn(
 		if (r.ok && sealed)
 			await write`update account set refresh_error = null, refresh_error_at = null
 				where account_id = ${r.user.id} and refresh_error is not null`;
+		if (r.ok) await countEvent('sign_in.completed', 'github');
 		return r;
 	});
 }

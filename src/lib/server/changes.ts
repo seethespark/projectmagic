@@ -30,7 +30,9 @@ export const LOGGED: Record<string, { key: string; kind?: IdKind }> = {
 	tenant_setting: { key: 'tenant_id', kind: 'tenant' },
 	tier: { key: 'tier_id', kind: 'tier' },
 	tier_quota: { key: 'tier_quota_id' },
-	setting: { key: 'setting_id' }
+	setting: { key: 'setting_id' },
+	service_account: { key: 'service_account_id' },
+	service_account_token: { key: 'service_account_token_id' }
 };
 const KINDS = [...new Set(Object.values(LOGGED).flatMap((t) => t.kind ?? []))];
 
@@ -76,7 +78,12 @@ export async function changes(
 ): Promise<{ rows: Change[]; next: string | null } | null> {
 	const sql = db();
 	const none = { rows: [], next: null };
-	const tables = f.table ? [f.table].filter((t) => Object.hasOwn(LOGGED, t)) : Object.keys(LOGGED);
+	const asked = f.table ? [f.table].filter((t) => Object.hasOwn(LOGGED, t)) : Object.keys(LOGGED);
+	// A migration runs after its deploy, so a table's log may not be there yet.
+	const tables = (
+		await sql<{ t: string }[]>`select t from unnest(${asked}::text[]) t
+			where to_regclass('projectmagic_log.' || t || '_log') is not null`
+	).map((r) => r.t);
 	const row = f.row ? anyId(f.row.trim()) : null;
 	if (!tables.length || (f.row && !row)) return none;
 	let actors: string[] | null = null;

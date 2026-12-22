@@ -20,7 +20,10 @@ const RECORDS = [
 	'erasure_ledger',
 	'sign_in_link',
 	'setup_state',
-	'communication_log'
+	'communication_log',
+	'insights_request',
+	'feature_event_day',
+	'deploy'
 ];
 /** `platform_setting` is read no more once `setting` is there; a later migration drops it (PM94). */
 const UNDESIGNED = ['platform_setting', 'schema_migration'];

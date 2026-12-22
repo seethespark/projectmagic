@@ -1,5 +1,6 @@
 // Ask across projects (PM4): one question, answered by the configured model from a digest of
 // every project the person can see. Spend is counted per person against the daily token limit.
+import { countEvent } from './events.ts';
 import { askPrompt, digest, linkAnswer } from '#lib/core/ask.ts';
 import { renderMarkdown } from '#lib/core/render.ts';
 import { db } from './db.ts';
@@ -65,6 +66,7 @@ export async function ask(
 		(e) => failed('ask', { tenantId }, e, { step: 'usage' })
 	);
 	if (!text) return { ok: false, reason: sayCode('ask.empty_answer') };
+	await countEvent('question.asked', 'answered');
 	return {
 		ok: true,
 		html: renderMarkdown(linkAnswer(text, d.known, d.names)),

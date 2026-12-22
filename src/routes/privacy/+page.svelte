@@ -144,6 +144,11 @@
 				Your email address: until you remove it in <em>Settings</em>. Each daily email has a link to
 				stop it.
 			</li>
+			<li>
+				Our own automated agents can read counts of how the service is used, and feedback comments
+				with names, addresses and numbers taken out. The counts hold no person or team, and are kept
+				400 days, as is the record of what an agent asked.
+			</li>
 			<li>Fault and background-job records: 90 days. Invitations: 14 days unless accepted.</li>
 			<li>
 				A record of each email and Slack message we send: that it was sent, when, and to which

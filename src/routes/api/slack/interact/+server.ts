@@ -2,6 +2,7 @@
 // signing secret, in the last five minutes, is read. Slack wants an answer within three seconds, and says
 // "that didn't work" without one, so nothing here waits for Slack before answering, nor for the database
 // beyond one short read (BUG26, BUG27): the work happens after it, and its outcome is posted back to the person.
+import { countEvent } from '#lib/server/events.ts';
 import {
 	acceptFromSlack,
 	linkedPerson,
@@ -87,6 +88,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		if (a.action_id === 'accept')
 			later('accept', async () => {
 				const person = await who();
+				if (person) await countEvent('slack.used', 'accept');
 				await reply(
 					respond,
 					person
@@ -150,6 +152,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		const slackUser = p.user.id;
 		later('raise', async () => {
 			const person = await who();
+			if (person) await countEvent('slack.used', 'raise');
 			await tell(
 				team,
 				slackUser,
@@ -174,6 +177,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		}
 		later('send back', async () => {
 			const person = await who();
+			if (person) await countEvent('slack.used', 'send_back');
 			await reply(
 				meta.responseUrl,
 				person
