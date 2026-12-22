@@ -1,197 +1,216 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
+	import Words from '#lib/components/Words.svelte';
 	import PublicPage from '#lib/components/PublicPage.svelte';
 	import { CONTACT } from '#lib/site.ts';
 </script>
 
 <svelte:head>
-	<title>Privacy · Project Magic</title>
-	<meta
-		name="description"
-		content="What the hosted Project Magic service collects, why, and your rights."
-	/>
+	<title>{m.ui_privacy_title()}</title>
+	<meta name="description" content={m.ui_privacy_description()} />
 </svelte:head>
 
 <PublicPage>
 	<article class="prose">
-		<h1>Privacy policy</h1>
-		<p class="muted">Last updated 22 December 2026</p>
+		<h1>{m.ui_privacy_privacy_policy()}</h1>
+		<p class="muted">{m.ui_privacy_last_updated_22_december_2026()}</p>
 
-		<h2>Who we are</h2>
+		<h2>{m.ui_privacy_who_we_are()}</h2>
 		<p>
-			The hosted Project Magic service is run by Nick Whiteley, in the United Kingdom, who is the
-			controller of the personal data it holds under UK data protection law (the UK GDPR and the
-			Data Protection Act 2018). Contact: <a href="mailto:{CONTACT}">{CONTACT}</a>.
+			{#snippet contactLink()}<a href="mailto:{CONTACT}">{CONTACT}</a>{/snippet}<Words
+				message={m.ui_privacy_the_hosted_project_magic_service}
+				parts={{ link: contactLink }}
+			/>
 		</p>
-		<p>
-			Project Magic is also open source. A copy that someone else runs is theirs, and this policy
-			does not cover it.
-		</p>
+		<p>{m.ui_privacy_project_magic_is_also_open()}</p>
 
-		<h2>What we collect</h2>
+		<h2>{m.ui_privacy_what_we_collect()}</h2>
 		<ul>
 			<li>
-				<strong>Your GitHub account</strong>, when you sign in with GitHub: your numeric GitHub id,
-				your login and your name. We also keep a GitHub sign-in token, encrypted, so the edits you
-				make here are made as you.
+				{#snippet yourGithubAccountName()}<strong>{m.ui_privacy_your_github_account()}</strong
+					>{/snippet}<Words
+					message={m.ui_privacy_when_you_sign_in_with}
+					parts={{ name: yourGithubAccountName }}
+				/>
 			</li>
 			<li>
-				<strong>Your teams</strong>: the teams you belong to, your role in each, invitations (by
-				GitHub login), and a record of admin actions such as inviting or removing someone.
+				{#snippet yourTeamsName()}<strong>{m.ui_privacy_your_teams()}</strong>{/snippet}<Words
+					message={m.ui_privacy_the_teams_you_belong_to}
+					parts={{ name: yourTeamsName }}
+				/>
 			</li>
 			<li>
-				<strong>The repositories you connect</strong>: the backlog, bugs, plan, epics and settings
-				files on each active branch, the docs you open, branch names, commit headlines, pull request
-				titles and descriptions, and deployment and CI results. These can include names and anything
-				else written in them.
+				{#snippet theRepositoriesYouConnectName()}<strong
+						>{m.ui_privacy_the_repositories_you_connect()}</strong
+					>{/snippet}<Words
+					message={m.ui_privacy_the_backlog_bugs_plan_epics}
+					parts={{ name: theRepositoriesYouConnectName }}
+				/>
 			</li>
 			<li>
-				<strong>What you do here</strong>: the edits and comments you make (which are also commits
-				in your repositories on GitHub), your preferences, and feedback you send.
+				{#snippet whatYouDoHereName()}<strong>{m.ui_privacy_what_you_do_here()}</strong
+					>{/snippet}<Words
+					message={m.ui_privacy_the_edits_and_comments_you}
+					parts={{ name: whatYouDoHereName }}
+				/>
 			</li>
 			<li>
-				<strong>If you have no GitHub account</strong> and a team invites you: the address the invitation
-				is sent to and the name you give. The address is how you sign in, and your team’s admins see it.
-				The name is written in the repository with the edits and comments you make; the address never
-				is. An invitation’s address is deleted if you don’t accept within 14 days, or it is withdrawn.
+				{#snippet ifYouHaveNoGithubName()}<strong>{m.ui_privacy_if_you_have_no_github()}</strong
+					>{/snippet}<Words
+					message={m.ui_privacy_and_a_team_invites_you}
+					parts={{ name: ifYouHaveNoGithubName }}
+				/>
 			</li>
 			<li>
-				<strong>Your email address</strong>, only if you give one, for the daily email. It is sent
-				nothing else, apart from a link to confirm it, and other people in your teams don’t see it.
+				{#snippet yourEmailAddressName()}<strong>{m.ui_privacy_your_email_address()}</strong
+					>{/snippet}<Words
+					message={m.ui_privacy_only_if_you_give_one}
+					parts={{ name: yourEmailAddressName }}
+				/>
 			</li>
 			<li>
-				<strong>A team’s Slack webhook</strong>, encrypted, if a team admin sets up the daily
-				digest. If a team admin connects our Slack app instead, its access to their Slack workspace,
-				encrypted, and the workspace’s name.
+				{#snippet aTeamsSlackWebhookName()}<strong>{m.ui_privacy_a_teams_slack_webhook()}</strong
+					>{/snippet}<Words
+					message={m.ui_privacy_encrypted_if_a_team_admin}
+					parts={{ name: aTeamsSlackWebhookName }}
+				/>
 			</li>
 			<li>
-				<strong>Your Slack account’s ID</strong> in a workspace, only if you link it, for your daily message
-				there. We learn it when you sign in with Slack, and nothing else about you there. Unlinking deletes
-				it.
+				{#snippet yourSlackAccountsIdName()}<strong>{m.ui_privacy_your_slack_accounts_id()}</strong
+					>{/snippet}<Words
+					message={m.ui_privacy_in_a_workspace_only_if}
+					parts={{ name: yourSlackAccountsIdName }}
+				/>
 			</li>
 			<li>
-				<strong>Fault records</strong>: when something fails, the page, the error and the time,
-				linked to your account and team so it can be put right.
+				{#snippet faultRecordsName()}<strong>{m.ui_privacy_fault_records()}</strong>{/snippet}<Words
+					message={m.ui_privacy_when_something_fails_the_page}
+					parts={{ name: faultRecordsName }}
+				/>
 			</li>
 		</ul>
-		<p>
-			We don’t collect payment details today. When paid plans start, this policy will say what is
-			collected and by whom before anything is.
-		</p>
+		<p>{m.ui_privacy_we_dont_collect_payment_details()}</p>
 
-		<h2>Cookies</h2>
-		<p>
-			Two cookies, both needed for the service to work: one keeps you signed in (for up to 30 days),
-			and one holds the state of a sign-in while you are on GitHub. There are no analytics,
-			advertising or tracking cookies.
-		</p>
+		<h2>{m.ui_privacy_cookies()}</h2>
+		<p>{m.ui_privacy_two_cookies_both_needed_for()}</p>
 
-		<h2>Why, and on what basis</h2>
+		<h2>{m.ui_privacy_why_and_on_what_basis()}</h2>
 		<ul>
 			<li>
-				<strong>To provide the service you asked for</strong> (performing our contract with you): signing
-				you in, showing your teams’ projects, and making your edits.
+				{#snippet toProvideTheServiceYouName()}<strong
+						>{m.ui_privacy_to_provide_the_service_you()}</strong
+					>{/snippet}<Words
+					message={m.ui_privacy_performing_our_contract_with_you}
+					parts={{ name: toProvideTheServiceYouName }}
+				/>
 			</li>
 			<li>
-				<strong>To keep it secure and working</strong> (our legitimate interests): fault records, limits
-				on use, and the record of admin actions.
+				{#snippet toKeepItSecureAndName()}<strong>{m.ui_privacy_to_keep_it_secure_and()}</strong
+					>{/snippet}<Words
+					message={m.ui_privacy_our_legitimate_interests_fault_records}
+					parts={{ name: toKeepItSecureAndName }}
+				/>
 			</li>
 		</ul>
-		<p>We don’t sell personal data, and we don’t use it for advertising.</p>
+		<p>{m.ui_privacy_we_dont_sell_personal_data()}</p>
 
-		<h2>Who else handles it</h2>
+		<h2>{m.ui_privacy_who_else_handles_it()}</h2>
 		<ul>
 			<li>
-				<strong>GitHub</strong>: sign-in, and the source of everything Project Magic reads and
-				writes.
-			</li>
-			<li><strong>Vercel</strong>: hosts the service, and keeps request logs.</li>
-			<li><strong>Neon</strong>: the database, in London.</li>
-			<li>
-				<strong>Ollama</strong>: its hosted models answer <em>Ask</em> and propose a status for an item
-				that has none. They receive the text of items, not your account details.
+				{#snippet githubName()}<strong>{m.ui_privacy_github()}</strong>{/snippet}<Words
+					message={m.ui_privacy_sign_in_and_the_source}
+					parts={{ name: githubName }}
+				/>
 			</li>
 			<li>
-				<strong>Slack</strong>: only if a team admin sets up the digest or connects our app, and
-				then only to that team’s own Slack. A daily message to you there names items in projects you
-				can open, and goes only if you linked your account.
+				{#snippet vercelName()}<strong>{m.ui_privacy_vercel()}</strong>{/snippet}<Words
+					message={m.ui_privacy_hosts_the_service_and_keeps}
+					parts={{ name: vercelName }}
+				/>
 			</li>
 			<li>
-				<strong>Postmark</strong>: sends our email, only if you give an address, or are invited or
-				sign in by email. It receives your address and the email’s text, which names items in your
-				projects. It doesn’t tell us whether you open an email or follow a link.
+				{#snippet neonName()}<strong>{m.ui_privacy_neon()}</strong>{/snippet}<Words
+					message={m.ui_privacy_the_database_in_london}
+					parts={{ name: neonName }}
+				/>
+			</li>
+			<li>
+				{#snippet ollamaName()}<strong>{m.ui_privacy_ollama()}</strong
+					>{/snippet}{#snippet askScreen()}<em>{m.ui_privacy_ask()}</em>{/snippet}<Words
+					message={m.ui_privacy_its_hosted_models_answer_and}
+					parts={{ name: ollamaName, screen: askScreen }}
+				/>
+			</li>
+			<li>
+				{#snippet slackName()}<strong>{m.ui_privacy_slack()}</strong>{/snippet}<Words
+					message={m.ui_privacy_only_if_a_team_admin}
+					parts={{ name: slackName }}
+				/>
+			</li>
+			<li>
+				{#snippet postmarkName()}<strong>{m.ui_privacy_postmark()}</strong>{/snippet}<Words
+					message={m.ui_privacy_sends_our_email_only_if}
+					parts={{ name: postmarkName }}
+				/>
 			</li>
 		</ul>
+		<p>{m.ui_privacy_some_of_these_process_data()}</p>
+
+		<h2>{m.ui_privacy_ai()}</h2>
 		<p>
-			Some of these process data outside the UK, including in the United States. Where they do, the
-			transfer relies on the safeguards they provide, such as the UK International Data Transfer
-			Addendum or the UK Extension to the EU–US Data Privacy Framework.
+			{#snippet projectmagicYmlCode()}<code>{m.ui_privacy_projectmagic_yml()}</code
+				>{/snippet}{#snippet inferenceFalseCode()}<code>{m.ui_privacy_inference_false()}</code
+				>{/snippet}{#snippet settingsScreen()}<em>{m.ui_privacy_settings()}</em
+				>{/snippet}{#snippet askScreen2()}<em>{m.ui_privacy_ask()}</em>{/snippet}<Words
+				message={m.ui_privacy_a_project_can_turn_status}
+				parts={{
+					code: projectmagicYmlCode,
+					code2: inferenceFalseCode,
+					screen: settingsScreen,
+					screen2: askScreen2
+				}}
+			/>
 		</p>
 
-		<h2>AI</h2>
-		<p>
-			A project can turn status proposals off in its <code>.projectmagic.yml</code>
-			(<code>inference: false</code>), and then its items are not sent for them. Each person can
-			hide proposals in <em>Settings</em> and choose not to use <em>Ask</em>.
-		</p>
-
-		<h2>How long we keep it</h2>
+		<h2>{m.ui_privacy_how_long_we_keep_it()}</h2>
 		<ul>
+			<li>{m.ui_privacy_repository_content_is_a_cache()}</li>
 			<li>
-				Repository content is a cache: it is refreshed from GitHub, and file text that is no longer
-				current is dropped after 14 days.
+				{#snippet settingsScreen2()}<em>{m.ui_privacy_settings()}</em>{/snippet}<Words
+					message={m.ui_privacy_your_email_address_until_you}
+					parts={{ screen: settingsScreen2 }}
+				/>
 			</li>
+			<li>{m.ui_privacy_our_own_automated_agents_can()}</li>
+			<li>{m.ui_privacy_fault_and_background_job_records()}</li>
+			<li>{m.ui_privacy_a_record_of_each_email()}</li>
+			<li>{m.ui_privacy_a_deleted_team_with_its()}</li>
 			<li>
-				Your email address: until you remove it in <em>Settings</em>. Each daily email has a link to
-				stop it.
-			</li>
-			<li>
-				Our own automated agents can read counts of how the service is used, and feedback comments
-				with names, addresses and numbers taken out. The counts hold no person or team, and are kept
-				400 days, as is the record of what an agent asked.
-			</li>
-			<li>Fault and background-job records: 90 days. Invitations: 14 days unless accepted.</li>
-			<li>
-				A record of each email and Slack message we send: that it was sent, when, and to which
-				address or Slack user. We don’t keep sign-in links, or what a repository says. The address
-				goes when you remove it or unlink Slack, or when an invitation closes, and the record itself
-				after 400 days.
-			</li>
-			<li>
-				A deleted team, with its projects and records, is removed for good 30 days after it is
-				deleted.
-			</li>
-			<li>
-				Deleting your account (<em>Settings → Delete your account</em>) signs you out and clears
-				your account, your GitHub token and your preferences at once. Within a day your name, login,
-				email address and Slack link, and the words of your feedback, are erased from our records
-				too. An invitation to you that is still open keeps your login or address until it is
-				accepted, withdrawn or 14 days old. Records of edits and admin actions stay with their team,
-				no longer linked to you. If a team is connected to GitHub through your personal account,
-				that connection keeps the account’s login until the team disconnects it. Commits you made
-				stay in your repositories on GitHub.
+				{#snippet settingsDeleteYourAccountScreen()}<em
+						>{m.ui_privacy_settings_delete_your_account()}</em
+					>{/snippet}<Words
+					message={m.ui_privacy_deleting_your_account_signs_you}
+					parts={{ screen: settingsDeleteYourAccountScreen }}
+				/>
 			</li>
 		</ul>
 
-		<h2>Your rights</h2>
+		<h2>{m.ui_privacy_your_rights()}</h2>
 		<p>
-			You can ask for a copy of your personal data, have it corrected or deleted, restrict or object
-			to how it is used, and have it moved to another service. Write to
-			<a href="mailto:{CONTACT}">{CONTACT}</a>; we answer within a month. If you are unhappy with
-			how we handle your data, you can complain to the Information Commissioner’s Office at
-			<a href="https://ico.org.uk/make-a-complaint/">ico.org.uk</a>.
+			{#snippet contactLink2()}<a href="mailto:{CONTACT}">{CONTACT}</a
+				>{/snippet}{#snippet icoOrgUkLink()}<a href="https://ico.org.uk/make-a-complaint/"
+					>{m.ui_privacy_ico_org_uk()}</a
+				>{/snippet}<Words
+				message={m.ui_privacy_you_can_ask_for_a}
+				parts={{ link: contactLink2, link2: icoOrgUkLink }}
+			/>
 		</p>
 
-		<h2>Children</h2>
-		<p>
-			Project Magic needs a GitHub account, which GitHub allows only from the age of 13, and it is
-			meant for people building software at work.
-		</p>
+		<h2>{m.ui_privacy_children()}</h2>
+		<p>{m.ui_privacy_project_magic_needs_a_github()}</p>
 
-		<h2>Changes</h2>
-		<p>
-			When this policy changes, the date at the top changes with it. A change in what we collect or
-			who handles it will be announced in the service before it takes effect.
-		</p>
+		<h2>{m.ui_privacy_changes()}</h2>
+		<p>{m.ui_privacy_when_this_policy_changes_the()}</p>
 	</article>
 </PublicPage>
 
