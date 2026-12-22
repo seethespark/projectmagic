@@ -6,6 +6,8 @@ describe('slugify', () => {
 		['Acme Ltd', 'acme-ltd'],
 		['  Café  Münster! ', 'cafe-munster'],
 		['A&O Shearman', 'a-o-shearman'],
+		["Ana's Bakery", 'anas-bakery'],
+		['Ana’s Bakery', 'anas-bakery'],
 		['x'.repeat(60), 'x'.repeat(40)],
 		['ab-'.repeat(20), 'ab-'.repeat(13) + 'a']
 	])('%j -> %j', (name, slug) => expect(slugify(name)).toBe(slug));

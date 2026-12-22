@@ -6,7 +6,7 @@ an admin of your team, and to own the GitHub account or be an owner of the organ
 ## Create your team
 
 A team holds your people, your GitHub accounts and your settings. After you sign in for the first time, *Welcome* asks
-for its name and its address. The address can't be changed later.
+for its name. Its address is made from the name.
 
 If you see a notice that your team waits for approval, you can connect GitHub once it is approved. If you were invited
 to a team, choose **Join** on the same page instead.

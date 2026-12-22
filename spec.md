@@ -624,7 +624,7 @@ the work is done, `initialised_at` is set. `scripts/sync.ts` (§12) never sets u
   tenants deleted more than 30 days ago (§17.8); erase deleted accounts (§8.1); delete `webhook_delivery` rows older than 14 days;
   and post the **daily digest** (PM39) of each active tenant with a Slack webhook whose
   `digest_sent_on` isn't today: what waits on a person in each project with a backlog (agents'
-  replies, then the founder queue, §16, oldest first, with its age and reason, each linked), sent
+  replies, then what waits on a person, §16, oldest first, with its age and reason, each linked), sent
   only when something waits, then `digest_sent_on` set to today; and send the **daily email** (PM44,
   §17.9) to each person, not disabled, with a confirmed address, `digest` on and
   `account_email.digest_sent_on` before today. It has the same content, across every team they are in, for the
@@ -2258,10 +2258,10 @@ collecting in advance: every source below can be backfilled from GitHub.
 | **Throughput** | items done per week, **weighted by size** (S = 1, M = 3, L = 8; ranges take the mean of their ends; anything else 3) | backlog history (§7.3) |
 | **Item lead time** | an item first appearing in `backlog.md` to its removal | backlog history |
 | **Cycle time** | an item's first `in progress` to its removal | backlog history |
-| **The founder queue** | items in `built` or `blocked` whose waiting reason needs the owner: how many, and how long each has waited | current meta lines, and history for the age |
+| **Waiting on a person** | items in `built` or `blocked` whose waiting reason needs the owner: how many, and how long each has waited | current meta lines, and history for the age |
 | **Main health** | the share of CI runs on main that fail, and how long main stays red. **A run whose jobs never started** (no steps ran, as when Actions billing fails) **is not a failure**: it is left out, and the gap is shown | GitHub Actions runs and their jobs |
 
-**The founder queue is the measure most specific to agent-built projects.** Agents finish work
+**Waiting on a person is the measure most specific to agent-built projects.** Agents finish work
 faster than one person can accept it. Orchard has 14 items `built` and waiting on a step by
 hand, such as opening DXF files in three CAD programs, a console change or the lawyer. The
 bottleneck is the owner, and this shows its size and age.
@@ -2301,7 +2301,7 @@ show production faults that no PR has fixed yet.
 
 - **On the overview card**, when anything is stored or the queue isn't empty: one line of four
   figures (`<n> deploys this week` · `lead time <duration>` · `<n> production bugs in 4 weeks` ·
-  `<n> in the queue`), each linking to its section of the Delivery tab (`#deploys`, `#lead`,
+  `<n> waiting on a person`), each linking to its section of the Delivery tab (`#deploys`, `#lead`,
   `#restore`, `#queue`).
 - **A Delivery tab per project**, "How this project moves, against its own past.": **Deploys** (this
   week; production deploys in 120 days, linking to GitHub's deployments, with how many edit deploys
@@ -2309,7 +2309,7 @@ show production faults that no PR has fixed yet.
   weeks, and the last 15 PRs with theirs); **Change failure** (`n of m deploys`, or `p% (n of m)`);
   **Time to restore** (the median, and the last 15 production bug fixes with theirs, "not deployed
   yet", and where the clock started); **Throughput** (weekly size-weighted bars, and the median item
-  lead and cycle time over items shipped in 4 weeks); **The founder queue**, oldest first, with each
+  lead and cycle time over items shipped in 4 weeks); **Waiting on a person**, oldest first, with each
   item's status, days waiting ("age unknown" without history) and reason; **Main's CI** (runs in 4
   weeks, linking to Actions on main, the failure rate or count, red now or the longest red stretch, and
   how many runs never started). When all the figures are empty, one panel
@@ -2363,7 +2363,7 @@ How the figures are computed, so they are read for what they are:
   Lead time starts at the item's first appearance. Both end at its removal (shipped, not deleted).
 - **Throughput** is items shipped per week, size-weighted by each item's size as removed. Plan tasks
   per week are not counted: `PROGRESS.md` has no history walk.
-- **The founder queue** is the built and blocked items that have a waiting reason or a `For:` that
+- **Waiting on a person** is the built and blocked items that have a waiting reason or a `For:` that
   starts with `person`; its age is whole days since the latest change of the item into its current
   status, from history; oldest first, unknown ages last.
 - **Main's CI**: runs on main in the last 28 days, cancelled ones and runs that never started left
@@ -2458,11 +2458,10 @@ otherwise). The creator is its first `admin` (source `signup`), it starts on the
 becomes their current tenant. With sign-up `approval` (and not a platform admin) it is created
 `pending` ("New tenants wait for approval before they can connect GitHub. You will see a notice here
 until it is approved.") and they go to `/`; otherwise `active`, and they go to *Installations*. The
-form has **Name** and **Address** (the slug, filled from the name until edited; "Lower-case letters,
-numbers and hyphens. It cannot be changed later."); a blank address is made from the name. Problems:
-"Give the tenant a name.", "Keep the name under 80 characters.", "Use 3 to 40 lower-case letters,
-numbers and hyphens.", "A slug cannot start or end with a hyphen.", "That name is reserved.", "That
-address is taken. Choose another." The page opens "Welcome to Project Magic" with either "You already
+form has **Name** only; the address is made from the name (lower-case letters, numbers and hyphens,
+at most 40, apostrophes dropped first, so "Ana's Bakery" is `anas-bakery`). Problems:
+"Give the tenant a name.", "Keep the name under 80 characters.", "That name is reserved.", "That
+address is taken." The page opens "Welcome to Project Magic" with either "You already
 belong to <tenants>. Go to it, or create another tenant here." or "You are not in a tenant yet. A
 tenant is your team: its people, its GitHub accounts and its settings. Create one, or ask a colleague
 to invite you to theirs.", then the full-tenant notice (from `?full=`), "You have been invited"
@@ -2786,7 +2785,9 @@ The actions: `tenant.created`, `tenant.migrated`, `tenant.settings`, `tenant.sla
 `tenant.flag_override`. Targets are
 written `tenant:<id>`, `user:<id>`, `project:<id>`, `installation:<id>`, `github:<login>`,
 `tier:<id>` or `platform_setting:<key>`. The audit pages list the newest 300 (a tenant's overview
-the newest 8, a tenant's admin page the newest 20) with when, who, action, target and detail.
+the newest 8, a tenant's admin page the newest 20) with when, who, action, target and detail; the
+tenant admin's page says each action in plain words ("Created the team", not `tenant.created`), with
+the team itself as its target, and no raw JSON (PM81).
 
 ### 17.10 Migrating an existing deployment, and self-hosting
 

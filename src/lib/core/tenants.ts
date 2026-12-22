@@ -8,11 +8,13 @@ export type SignupMode = (typeof SIGNUP_MODES)[number];
 export const parseSignup = (v: unknown): SignupMode =>
 	(SIGNUP_MODES as readonly unknown[]).includes(v) ? (v as SignupMode) : 'closed';
 
-/** A slug suggested from a name: lower case, `a-z0-9-`, at most 40 characters. */
+/** A slug suggested from a name: lower case, `a-z0-9-`, at most 40 characters. Apostrophes are
+ * dropped first, so "Ana's Bakery" is `anas-bakery`, not `ana-s-bakery` (PM81). */
 export function slugify(name: string): string {
 	return name
 		.normalize('NFKD')
 		.replace(/[̀-ͯ]/g, '')
+		.replace(/['’]/g, '')
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, '-')
 		.replace(/^-+|-+$/g, '')
