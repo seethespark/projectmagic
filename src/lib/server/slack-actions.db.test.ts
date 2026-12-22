@@ -379,6 +379,36 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 			expect(viewOf().callback_id).toBe('raise');
 		});
 
+		it('is never silent in a workspace no team connects (BUG27)', async () => {
+			const stray = { team: { id: 'T-STRAY' }, user: { id: 'U-BO' }, trigger_id: 'trig' };
+			const recorded = () =>
+				sql!`select error from job_run where kind = 'slack' order by created_at`;
+			await sql!`delete from job_run`;
+
+			// A shortcut comes with nowhere to answer, so Slack is left to say it failed.
+			const shortcut = await press({ type: 'shortcut', callback_id: 'raise', ...stray });
+			expect(shortcut.status).toBe(404);
+			expect(slack).toEqual([]);
+			expect((await recorded())[0].error).toMatch(/Connect Slack/);
+
+			// A message's menu can be answered in words.
+			const menu = await press({
+				type: 'message_action',
+				callback_id: 'raise_message',
+				channel: { id: 'C1' },
+				message: { text: 'Broken', ts: '1.2' },
+				response_url: 'https://hooks.slack.com/actions/2',
+				...stray
+			});
+			expect(menu.status).toBe(200);
+			expect(replies).toEqual([
+				{
+					to: 'https://hooks.slack.com/actions/2',
+					text: expect.stringMatching(/connect it in Settings/)
+				}
+			]);
+			expect(await recorded()).toHaveLength(2);
+		});
 		it('says why there is nothing to raise for someone who may only look or isn’t linked', async () => {
 			await press(shortcut('U-CY'));
 			expect(viewOf().blocks[0].text.text).toContain('can’t add items');

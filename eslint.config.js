@@ -64,7 +64,8 @@ export default defineConfig(
 		// components moved so far; PM93 moves the rest and turns it on for all of src/.
 		files: [
 			'src/routes/tenant/members/+page.svelte',
-			'src/routes/admin/audit/changes/+page.svelte'
+			'src/routes/admin/audit/changes/+page.svelte',
+			'src/routes/help/**/*.svelte'
 		],
 		plugins: { projectmagic },
 		rules: { 'projectmagic/no-raw-text': 'error' }

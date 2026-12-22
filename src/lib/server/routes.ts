@@ -75,6 +75,9 @@ export const ROUTES: Record<string, RouteAccess> = {
 	'/demo/github/[...path]': { kind: 'public' },
 	'/about': { kind: 'public' },
 	'/privacy': { kind: 'public' },
+	// Help (PM98), written in help/*.md: the same for everyone, and read from no database.
+	'/help': { kind: 'public' },
+	'/help/[page]': { kind: 'public' },
 	// Links in emails (PM44), opened on any device: the signed token says whose they are.
 	'/email/confirm/[token]': { kind: 'public' },
 	'/email/unsubscribe/[token]': { kind: 'public' },

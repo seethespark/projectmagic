@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { CONTACT } from '#lib/site.ts';
 	import type { Snippet } from 'svelte';
+	import { m } from '#lib/text.ts';
 
 	let {
 		children,
@@ -21,6 +22,7 @@
 			<a class="brand" href="/"><span class="mark">M</span><span>Project Magic</span></a>
 			<nav>
 				<a href="/demo">Demo</a>
+				<a href="/help">{m.help()}</a>
 				<a href="/#self-host">Self-host</a>
 				<a class="button" href="/signin">Sign in</a>
 			</nav>
@@ -34,6 +36,7 @@
 		<nav>
 			<a href="/about">About</a>
 			<a href="/privacy">Privacy</a>
+			<a href="/help">{m.help()}</a>
 			<a href="mailto:{CONTACT}">{CONTACT}</a>
 		</nav>
 	</footer>
