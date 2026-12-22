@@ -16,6 +16,8 @@ or a registered reason for none (PM90). §5 lists what to decide, each with a pr
 | `value_encrypted` | text, null | AES-256-GCM under the settings key, for every setting, secret or not. Null is not set |
 | `updated_by_account_id` | uuid, null | Null when the value came from the environment (below) |
 
+- **Never deleted.** Clearing a setting sets its value to null and keeps its row, so its first value is never copied in
+  again (below).
 - **Shadow log:** yes, without `value_encrypted` (excluded: secret). The log says who changed which setting and when.
 - **Declared in code**, by the module that reads it: a kind (`text`, `secret`, `number`, `choice`, `address`, `object`), a
   default, and message ids for its name and help. The value is JSON inside the encryption, so a number or an object
@@ -80,6 +82,8 @@ isn't one of PM90's logs, which live in their own schema.
   - when an invitation closes, whether accepted, withdrawn or 14 days old. `clear_lapsed_invitations()` does it for the
     ones nobody accepted, so someone who never had an account is covered.
   - when a person removes or changes their address, or unlinks Slack, in the same transaction.
+- **A `sign_in` row always has its account.** A link is only sent to an address an account signs in with; for any other
+  nothing is sent and no row is written, as a row would keep a stranger's address. So removal and erasure reach them all.
 - **A deleted team's rows are removed** by its 30-day purge. The privacy policy gains a line for this log in PM99.
 - **Erasure** (PM90's `erase_account`) clears `recipient`, `subject`, `body` and `error` on the account's rows and any sent
   to its addresses. An alert goes to a shared channel and belongs to no account, yet can quote an error that names
