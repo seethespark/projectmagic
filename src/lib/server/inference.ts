@@ -2,12 +2,7 @@
 // limit, and cache the proposal against the item's text. A project can opt out with
 // `inference: false` in .projectmagic.yml, which stands in for a tenant's opt-out until PM20; a
 // person can hide the proposals from their own views (account.ai_opt_out).
-import {
-	INFERENCE_API_KEY,
-	INFERENCE_BASE_URL,
-	INFERENCE_MODEL,
-	INFERENCE_PROVIDER
-} from '$app/env/private';
+import { isOn, text } from './settings.ts';
 import { inferencePrompt, parseInference, type Inferred } from '#lib/core/inference.ts';
 import { db } from './db.ts';
 import { completer, modelFromEnv, type Complete } from './models.ts';
@@ -82,12 +77,14 @@ export async function inferItems(
 }
 
 export const configured = () =>
-	modelFromEnv({
-		provider: INFERENCE_PROVIDER,
-		model: INFERENCE_MODEL,
-		baseUrl: INFERENCE_BASE_URL,
-		apiKey: INFERENCE_API_KEY
-	});
+	isOn('inference.on')
+		? modelFromEnv({
+				provider: text('inference.provider') ?? undefined,
+				model: text('inference.model') ?? undefined,
+				baseUrl: text('inference.base_url') ?? undefined,
+				apiKey: text('inference.api_key') ?? undefined
+			})
+		: null;
 
 /** Proposes statuses for the project's items that have none and no current proposal. */
 export async function inferProject(projectId: string): Promise<number> {

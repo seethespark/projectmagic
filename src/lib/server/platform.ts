@@ -8,8 +8,11 @@ import { change } from './actor.ts';
 import { db } from './db.ts';
 import { audit } from './tenants.ts';
 import { sayCode } from '#lib/text.ts';
+import { putSetting, stored } from './settings.ts';
 
 export async function getSignup(): Promise<SignupMode> {
+	const value = await stored('signup');
+	if (value !== undefined) return parseSignup(value);
 	const [r] = await db()<{ value_json: unknown }[]>`
 		select value_json from platform_setting where key = 'signup'`;
 	return parseSignup(r?.value_json);
@@ -17,12 +20,13 @@ export async function getSignup(): Promise<SignupMode> {
 
 export async function setSignup(mode: SignupMode, actorId: string): Promise<void> {
 	const before = await getSignup();
-	await db()`
-		insert into platform_setting (key, value_json, updated_by_account_id)
-		values ('signup', ${db().json(mode)}, ${actorId})
-		on conflict (key) do update set value_json = excluded.value_json,
-			updated_by_account_id = excluded.updated_by_account_id`;
-	await audit(null, actorId, 'platform.signup', 'platform_setting:signup', { before, after: mode });
+	if (!(await putSetting('signup', mode, actorId)))
+		await db()`
+			insert into platform_setting (key, value_json, updated_by_account_id)
+			values ('signup', ${db().json(mode)}, ${actorId})
+			on conflict (key) do update set value_json = excluded.value_json,
+				updated_by_account_id = excluded.updated_by_account_id`;
+	await audit(null, actorId, 'platform.signup', 'setting:signup', { before, after: mode });
 }
 
 export interface TenantSummary {

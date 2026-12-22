@@ -1,5 +1,8 @@
 // The app's environment (spec §11.3), checked when it starts. Each is server-only, read from
 // `$app/env/private`. `.env.example` says where each value comes from.
+//
+// Only DATABASE_URL, TOKEN_ENCRYPTION_KEY, VERCEL_ENV and CRON_SECRET stay here (PM94). The rest moved
+// to the `setting` table: each is read once, for the first value of its row, and can then be removed.
 import { defineEnvVars } from '@sveltejs/kit/env';
 
 const required = (name: string) => (value: string | undefined) => {
@@ -10,9 +13,9 @@ const optional = (value: string | undefined) => value?.trim() || undefined;
 
 export const variables = defineEnvVars({
 	DATABASE_URL: { schema: required('DATABASE_URL'), description: 'Neon Postgres, pooled' },
-	GITHUB_APP_ID: { schema: required('GITHUB_APP_ID') },
-	GITHUB_CLIENT_ID: { schema: required('GITHUB_CLIENT_ID') },
-	GITHUB_CLIENT_SECRET: { schema: required('GITHUB_CLIENT_SECRET') },
+	GITHUB_APP_ID: { schema: optional },
+	GITHUB_CLIENT_ID: { schema: optional },
+	GITHUB_CLIENT_SECRET: { schema: optional },
 	GITHUB_APP_PRIVATE_KEY: {
 		schema: optional,
 		description: "The App's private key, as text (on Vercel)"
@@ -25,8 +28,8 @@ export const variables = defineEnvVars({
 		schema: optional,
 		description: "The App's URL name (github.com/apps/<slug>), for the install link"
 	},
-	GITHUB_WEBHOOK_SECRET: { schema: required('GITHUB_WEBHOOK_SECRET') },
-	SESSION_SECRET: { schema: required('SESSION_SECRET') },
+	GITHUB_WEBHOOK_SECRET: { schema: optional },
+	SESSION_SECRET: { schema: optional },
 	TOKEN_ENCRYPTION_KEY: {
 		schema: (value) => {
 			const v = required('TOKEN_ENCRYPTION_KEY')(value);

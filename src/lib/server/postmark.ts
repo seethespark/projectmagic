@@ -1,12 +1,12 @@
 // Sending one email through Postmark (PM44), on its transactional stream: each is asked for by the
 // person it goes to, and is theirs alone. Opens and links aren't tracked.
-import { EMAIL_FROM, POSTMARK_SERVER_TOKEN } from '$app/env/private';
+import { isOn, text } from './settings.ts';
 import type { Email } from '#lib/core/email.ts';
 
 const FROM = 'Project Magic <notifications@projectmagic.work>';
 
 /** Whether this copy of Project Magic can send email at all. */
-export const emailOn = () => !!POSTMARK_SERVER_TOKEN;
+export const emailOn = () => isOn('email.on') && !!text('email.postmark_token');
 
 /** Postmark's refusal. `address` says the address is at fault, not us: it bounced, was suppressed or
  * marked us as spam (406). A request it finds invalid (300) isn't counted: the sender may be what is
@@ -20,17 +20,17 @@ export class EmailRefused extends Error {
 }
 
 export async function sendEmail(to: string, email: Email, unsubscribe?: string): Promise<void> {
-	if (!POSTMARK_SERVER_TOKEN)
-		throw new Error('Email isn’t set up: POSTMARK_SERVER_TOKEN is unset.');
+	const token = text('email.postmark_token');
+	if (!emailOn() || !token) throw new Error('Email isn’t set up: see Admin → Settings.');
 	const res = await fetch('https://api.postmarkapp.com/email', {
 		method: 'POST',
 		headers: {
 			accept: 'application/json',
 			'content-type': 'application/json',
-			'x-postmark-server-token': POSTMARK_SERVER_TOKEN
+			'x-postmark-server-token': token
 		},
 		body: JSON.stringify({
-			From: EMAIL_FROM ?? FROM,
+			From: text('email.from') ?? FROM,
 			To: to,
 			Subject: email.subject,
 			HtmlBody: email.html,

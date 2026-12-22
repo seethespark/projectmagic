@@ -374,5 +374,10 @@
 	"help_on_this_page": "On this page",
 	"problem_get_help": "Get help",
 	"problem_write_to_us": "Tell us what you were doing",
-	"problem_report_subject": "Project Magic error {ref}"
+	"problem_report_subject": "Project Magic error {ref}",
+	"error_setting_unknown": "There is no setting of that name here.",
+	"error_setting_invalid": "That value isn’t one this setting takes.",
+	"error_setting_required": "This one can be replaced, not cleared: sign-in or a signature check needs it.",
+	"error_setting_incomplete": "Set these first: {missing}.",
+	"error_setting_no_table": "Settings are saved once the database is migrated (make migrate)."
 }

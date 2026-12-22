@@ -1,13 +1,6 @@
 // The GitHub App's own credentials (spec §11): a JWT signed with its private key, exchanged for
 // installation tokens, which every read uses. Writes use the acting user's token instead.
-import {
-	GITHUB_APP_ID,
-	GITHUB_APP_PRIVATE_KEY,
-	GITHUB_APP_PRIVATE_KEY_PATH,
-	GITHUB_CLIENT_ID,
-	GITHUB_CLIENT_SECRET
-} from '$app/env/private';
-import { readFileSync } from 'node:fs';
+import { text } from './settings.ts';
 
 import {
 	API,
@@ -47,7 +40,7 @@ async function noteToken(installationId: number, error: string | null): Promise<
 /** Asks GitHub for the installation's token again, for the Operations tab's *Check again*. */
 export async function checkInstallationToken(installationId: number): Promise<string | null> {
 	try {
-		await tokenFor(GITHUB_APP_ID, privateKey(), installationId, true);
+		await tokenFor(appId(), privateKey(), installationId, true);
 		await noteToken(installationId, null);
 		return null;
 	} catch (e) {
@@ -61,20 +54,19 @@ export async function checkInstallationToken(installationId: number): Promise<st
 export { GitHubError };
 const HEADERS = { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
 
-let key: string | null = null;
 export function privateKey(): string {
-	if (key) return key;
-	if (GITHUB_APP_PRIVATE_KEY) key = GITHUB_APP_PRIVATE_KEY.replace(/\\n/g, '\n');
-	else if (GITHUB_APP_PRIVATE_KEY_PATH) key = readFileSync(GITHUB_APP_PRIVATE_KEY_PATH, 'utf8');
-	else throw new Error('Set GITHUB_APP_PRIVATE_KEY or GITHUB_APP_PRIVATE_KEY_PATH');
+	const key = text('github.private_key');
+	if (!key) throw new Error('The GitHub App’s private key is not set: see Admin → Settings.');
 	return key;
 }
+
+const appId = () => text('github.app_id') ?? '';
 
 /** Reads for one installation, as the App. */
 export function installationClient(installationId: number): GitHubClient {
 	return tokenClient(async () => {
 		try {
-			const token = await tokenFor(GITHUB_APP_ID, privateKey(), installationId);
+			const token = await tokenFor(appId(), privateKey(), installationId);
 			return token;
 		} catch (e) {
 			// 401, 403 or 404: the App's key is wrong, or the installation is gone or suspended.
@@ -86,7 +78,7 @@ export function installationClient(installationId: number): GitHubClient {
 }
 
 export function asApp(): GitHubClient {
-	return appClient(GITHUB_APP_ID, privateKey());
+	return appClient(appId(), privateKey());
 }
 
 async function json<T>(res: Response): Promise<T> {
@@ -98,7 +90,7 @@ async function json<T>(res: Response): Promise<T> {
 
 export function authorizeUrl(redirectUri: string, state: string): string {
 	const u = new URL('https://github.com/login/oauth/authorize');
-	u.searchParams.set('client_id', GITHUB_CLIENT_ID);
+	u.searchParams.set('client_id', text('github.client_id') ?? '');
 	u.searchParams.set('redirect_uri', redirectUri);
 	u.searchParams.set('state', state);
 	return u.toString();
@@ -116,8 +108,8 @@ async function tokenRequest(params: Record<string, string>): Promise<UserTokens>
 		method: 'POST',
 		headers: { accept: 'application/json', 'content-type': 'application/json' },
 		body: JSON.stringify({
-			client_id: GITHUB_CLIENT_ID,
-			client_secret: GITHUB_CLIENT_SECRET,
+			client_id: text('github.client_id') ?? '',
+			client_secret: text('github.client_secret') ?? '',
 			...params
 		})
 	});

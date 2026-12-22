@@ -9,6 +9,7 @@ import { alertChanges, alertMessage, attention, errorText, summaryMessage } from
 import { waitUntil } from '@vercel/functions';
 import { decrypt, encrypt } from './crypto.ts';
 import { db } from './db.ts';
+import { putSetting, stored } from './settings.ts';
 import { post } from './digest.ts';
 import { log, setFailureHook } from './ops.ts';
 import { snapshot } from './ops-view.ts';
@@ -20,6 +21,10 @@ interface AlertConfig {
 }
 
 async function config(): Promise<AlertConfig> {
+	const value = (await stored('alerts').catch(() => null)) as
+		Partial<AlertConfig> | null | undefined;
+	if (value !== undefined)
+		return { webhookEnc: value?.webhookEnc ?? null, origin: value?.origin ?? null };
 	const [r] = await db()<{ value_json: Partial<AlertConfig> }[]>`
 		select value_json from platform_setting where key = 'alerts'`.catch(() => []);
 	return { webhookEnc: r?.value_json.webhookEnc ?? null, origin: r?.value_json.origin ?? null };
@@ -40,14 +45,15 @@ export async function setAlertWebhook(
 		webhookEnc: url ? encrypt(url.trim(), TOKEN_ENCRYPTION_KEY) : null,
 		origin
 	};
-	await db()`
-		insert into platform_setting (key, value_json, updated_by_account_id) values ('alerts', ${db().json(JSON.parse(JSON.stringify(value)))}, ${actorId})
-		on conflict (key) do update set value_json = excluded.value_json, updated_by_account_id = excluded.updated_by_account_id`;
+	if (!(await putSetting('alerts', value, actorId)))
+		await db()`
+			insert into platform_setting (key, value_json, updated_by_account_id) values ('alerts', ${db().json(JSON.parse(JSON.stringify(value)))}, ${actorId})
+			on conflict (key) do update set value_json = excluded.value_json, updated_by_account_id = excluded.updated_by_account_id`;
 	await audit(
 		null,
 		actorId,
 		url ? 'platform.alerts.set' : 'platform.alerts.removed',
-		'platform_setting:alerts',
+		'setting:alerts',
 		{}
 	);
 }

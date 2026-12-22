@@ -1,11 +1,11 @@
 // Every request: who is signed in (re-read, so disabling takes effect at once), which tenant they
 // are working in, and whether the route allows them (specs/tenants.md §5, §6.4). The rule for
 // each route is in #lib/server/routes.
-import { SESSION_SECRET } from '$app/env/private';
 import { can } from '#lib/core/access.ts';
 import { projectByRepo, tenantsWithRepo } from '#lib/server/projects.ts';
 import { refuse } from '#lib/server/refused.ts';
 import { ROUTES } from '#lib/server/routes.ts';
+import { loadSettings, text } from '#lib/server/settings.ts';
 import { clearSession, readSession, SESSION_COOKIE } from '#lib/server/session.ts';
 import {
 	claimGithubRefresh,
@@ -41,6 +41,9 @@ const app: Handle = async ({ event, resolve }) => {
 	event.locals.project = null;
 	event.locals.states = new Map();
 
+	// Before anything reads a setting (PM94).
+	await loadSettings();
+
 	const id = event.route.id;
 	if (
 		crossSiteForm({
@@ -61,7 +64,7 @@ const app: Handle = async ({ event, resolve }) => {
 
 	// Machine endpoints check their own caller; everything else needs to know who is signed in.
 	if (access?.kind !== 'machine') {
-		const userId = readSession(event.cookies.get(SESSION_COOKIE), SESSION_SECRET);
+		const userId = readSession(event.cookies.get(SESSION_COOKIE), text('session.secret') ?? '');
 		const found = userId ? await sessionUser(userId) : null;
 		if (found && !found.user.disabledAt) {
 			event.locals.user = found.user;

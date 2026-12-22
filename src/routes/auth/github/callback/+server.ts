@@ -1,7 +1,7 @@
 // GitHub sends the browser back here with a code: check the state, exchange the code, find the
 // user (or create them, if sign-up or an invitation allows it), join them to the tenants that admit
 // them by GitHub access, read their roles, and start a session.
-import { SESSION_SECRET } from '$app/env/private';
+import { sessionSecret } from '#lib/server/settings.ts';
 import { currentUser, exchangeCode } from '#lib/server/github-app.ts';
 import { tokenClient } from '#lib/server/github-client.ts';
 import { githubAccessWith } from '#lib/server/github-access.ts';
@@ -46,7 +46,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	} catch (e) {
 		await failed('github roles', {}, e, { step: 'sign-in' });
 	}
-	setSession(cookies, result.user.id, SESSION_SECRET);
+	setSession(cookies, result.user.id, sessionSecret());
 	// A tenant at its member limit could not take them: say so.
 	if (full.length && !(await tenantsOf(result.user.id)).length)
 		redirect(303, `/welcome?full=${encodeURIComponent(full.join(', '))}`);

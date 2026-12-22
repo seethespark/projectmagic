@@ -3,7 +3,8 @@
 // account it came from, linked by signing in with Slack, and the edit is made as them, by the same path
 // as the Board: with their own GitHub sign-in, or by the GitHub App for someone without GitHub (PM70).
 // Their rights are checked again now, not when the message was sent.
-import { SLACK_SIGNING_SECRET, TOKEN_ENCRYPTION_KEY } from '$app/env/private';
+import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
+import { text } from './settings.ts';
 import { can } from '#lib/core/access.ts';
 import { parseId } from '#lib/core/ids.ts';
 import { quoteAgentMentions } from '#lib/core/assignee.ts';
@@ -35,7 +36,7 @@ export function refusal(
 	timestamp: string | null,
 	signature: string | null,
 	now = Date.now(),
-	secret = SLACK_SIGNING_SECRET
+	secret = text('slack.signing_secret') ?? undefined
 ): string | null {
 	if (!secret) return 'SLACK_SIGNING_SECRET is not set, so nothing from Slack can be checked';
 	if (!timestamp || !signature || !/^\d+$/.test(timestamp)) return 'The request is not signed';

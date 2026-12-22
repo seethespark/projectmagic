@@ -237,7 +237,13 @@ export const CODES = [
 	'project.no_file',
 	'slack.no_webhook',
 	'slack.webhook_refused',
-	'slack.try_again'
+	'slack.try_again',
+	// Service settings
+	'setting.unknown',
+	'setting.invalid',
+	'setting.required',
+	'setting.incomplete',
+	'setting.no_table'
 ] as const;
 
 export type Code = (typeof CODES)[number];

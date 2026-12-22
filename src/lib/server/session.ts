@@ -12,7 +12,8 @@ export function readSession(
 	secret: string,
 	now = Date.now()
 ): string | null {
-	if (!cookie) return null;
+	// With no secret, a signature would be checked with nothing: nobody is signed in.
+	if (!cookie || !secret) return null;
 	const value = unsign(cookie, secret);
 	if (!value) return null;
 	const [formatted, issued] = value.split(':');

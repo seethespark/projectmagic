@@ -22,8 +22,27 @@ export interface PlanData {
 	defaultTierId: string | null;
 }
 
+type ReadDefaultTier = (sql: Sql) => Promise<string | null>;
+
+let readDefaultTier: ReadDefaultTier = async (sql) => {
+	const [r] = await sql<{ value_json: unknown }[]>`
+		select value_json from platform_setting where key = 'default_tier'`;
+	return typeof r?.value_json === 'string' ? r.value_json : null;
+};
+
+/** The tier new teams start on is a setting, encrypted, so SQL can't read it (PM94). The app's
+ * settings say how to; a script, with no key to hand, reads the row it moved from. */
+export const useDefaultTier = (
+	read: (sql: Sql, before: ReadDefaultTier) => Promise<string | null>
+) => {
+	const before = readDefaultTier;
+	readDefaultTier = (sql) => read(sql, before);
+};
+
+export const defaultTierId = (sql: Sql): Promise<string | null> => readDefaultTier(sql);
+
 export async function loadPlanData(sql: Sql): Promise<PlanData> {
-	const [tiers, quotas, flags, setting] = await Promise.all([
+	const [tiers, quotas, flags, defaultTier] = await Promise.all([
 		sql<{ id: string; name: string; position: number; enabled: boolean }[]>`
 			select tier_id as id, name, position, enabled from tier
 			where deleted_at is null order by position`,
@@ -32,9 +51,7 @@ export async function loadPlanData(sql: Sql): Promise<PlanData> {
 		>`select tier_id, quota, value from tier_quota where deleted_at is null`,
 		sql<{ key: string; label: string; enabled: boolean; min_tier_id: string | null }[]>`
 			select key, label, enabled, min_tier_id from feature_flag where deleted_at is null`,
-		sql<
-			{ value_json: unknown }[]
-		>`select value_json from platform_setting where key = 'default_tier'`
+		readDefaultTier(sql)
 	]);
 	const tierQuotas: TierQuotas = new Map();
 	for (const r of quotas) {
@@ -60,7 +77,7 @@ export async function loadPlanData(sql: Sql): Promise<PlanData> {
 				}
 			])
 		),
-		defaultTierId: typeof setting[0]?.value_json === 'string' ? setting[0].value_json : null
+		defaultTierId: defaultTier
 	};
 }
 

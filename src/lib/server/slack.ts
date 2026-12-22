@@ -1,14 +1,9 @@
 // Project Magic's Slack app (PM43). A team admin adds it to their Slack workspace; each person links
 // their own Slack account by signing in with Slack, never by a matching name or address; and each
 // morning the app sends each of them a direct message of what waits on them, across the teams that
-// added it to that workspace. Off while SLACK_CLIENT_ID or SLACK_CLIENT_SECRET is unset.
-import {
-	SESSION_SECRET,
-	SLACK_CLIENT_ID,
-	SLACK_CLIENT_SECRET,
-	SLACK_SIGNING_SECRET,
-	TOKEN_ENCRYPTION_KEY
-} from '$app/env/private';
+// added it to that workspace. Off unless `slack.on`, with the app's ID and secret.
+import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
+import { isOn, sessionSecret, text } from './settings.ts';
 import { formatId, parseId } from '#lib/core/ids.ts';
 import {
 	SLACK_BOT_SCOPES,
@@ -31,7 +26,8 @@ const STATE_MINUTES = 15;
 const BUDGET_MS = 60_000;
 const GIVE_UP = 3;
 
-export const slackOn = () => !!(SLACK_CLIENT_ID && SLACK_CLIENT_SECRET);
+export const slackOn = () =>
+	isOn('slack.on') && !!(text('slack.client_id') && text('slack.client_secret'));
 
 /** Slack's refusal: its `error` code, such as `invalid_auth` or `channel_not_found`. */
 export class SlackRefused extends Error {
@@ -78,7 +74,7 @@ export async function slackApi<T>(
 }
 
 // A key of their own, so that a trip's state can't pass for a session cookie or an email link.
-const key = () => `${SESSION_SECRET}:slack`;
+const key = () => `${sessionSecret()}:slack`;
 type Trip = 'install' | 'link';
 
 // The state carries formatted ids (it goes to Slack and back through the browser); a link's has no team.
@@ -102,7 +98,7 @@ const back = (origin: string, trip: Trip) =>
 /** Where a team admin goes to add the app to their workspace. */
 export function installUrl(tenantId: string, userId: string, origin: string, now = Date.now()) {
 	const q = new URLSearchParams({
-		client_id: SLACK_CLIENT_ID!,
+		client_id: text('slack.client_id')!,
 		scope: SLACK_BOT_SCOPES.join(','),
 		redirect_uri: back(origin, 'install'),
 		state: state('install', userId, tenantId, now)
@@ -115,7 +111,7 @@ export function linkUrl(userId: string, origin: string, now = Date.now()) {
 	const q = new URLSearchParams({
 		response_type: 'code',
 		scope: SLACK_USER_SCOPES.join(' '),
-		client_id: SLACK_CLIENT_ID!,
+		client_id: text('slack.client_id')!,
 		redirect_uri: back(origin, 'link'),
 		state: state('link', userId, null, now)
 	});
@@ -151,8 +147,8 @@ export async function finishInstall(
 		bot_user_id?: string;
 		team?: { id: string; name: string };
 	}>('oauth.v2.access', {
-		client_id: SLACK_CLIENT_ID!,
-		client_secret: SLACK_CLIENT_SECRET!,
+		client_id: text('slack.client_id')!,
+		client_secret: text('slack.client_secret')!,
 		code: q.get('code') ?? '',
 		redirect_uri: back(origin, 'install')
 	});
@@ -252,8 +248,8 @@ export async function finishLink(
 			reason: sayCode('slack.link_expired')
 		};
 	const t = await slackApi<{ access_token: string }>('openid.connect.token', {
-		client_id: SLACK_CLIENT_ID!,
-		client_secret: SLACK_CLIENT_SECRET!,
+		client_id: text('slack.client_id')!,
+		client_secret: text('slack.client_secret')!,
 		code: q.get('code') ?? '',
 		redirect_uri: back(origin, 'link')
 	});
@@ -401,7 +397,7 @@ export async function sendSlackDigests(
 				projects,
 				notices,
 				`${by.origin}/settings#slack`,
-				!!SLACK_SIGNING_SECRET
+				!!text('slack.signing_secret')
 			);
 			if (message) {
 				await sendTo(decrypt(by.bot_token_enc, TOKEN_ENCRYPTION_KEY), r.slack_user, message);

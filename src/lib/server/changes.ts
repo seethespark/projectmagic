@@ -29,7 +29,8 @@ export const LOGGED: Record<string, { key: string; kind?: IdKind }> = {
 	tenant_quota_override: { key: 'tenant_quota_override_id' },
 	tenant_setting: { key: 'tenant_id', kind: 'tenant' },
 	tier: { key: 'tier_id', kind: 'tier' },
-	tier_quota: { key: 'tier_quota_id' }
+	tier_quota: { key: 'tier_quota_id' },
+	setting: { key: 'setting_id' }
 };
 const KINDS = [...new Set(Object.values(LOGGED).flatMap((t) => t.kind ?? []))];
 

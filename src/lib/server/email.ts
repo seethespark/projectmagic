@@ -4,7 +4,7 @@
 // nothing, because mail scanners open links: the page has a button.
 import { createHash } from 'node:crypto';
 import { m, say, sayCode } from '#lib/text.ts';
-import { SESSION_SECRET } from '$app/env/private';
+import { sessionSecret } from './settings.ts';
 import { confirmEmail, emailProblem } from '#lib/core/email.ts';
 import { formatId, parseId } from '#lib/core/ids.ts';
 import { sign, unsign } from './crypto.ts';
@@ -23,7 +23,7 @@ export const REFUSED_ADDRESS =
 export type LinkKind = 'confirm' | 'unsubscribe';
 
 // A key of their own, so that no link can pass for a session cookie, nor a cookie for a link.
-const key = () => `${SESSION_SECRET}:email`;
+const key = () => `${sessionSecret()}:email`;
 const mark = (email: string) =>
 	createHash('sha256').update(email.toLowerCase()).digest('base64url').slice(0, 22);
 
