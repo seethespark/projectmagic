@@ -2104,5 +2104,74 @@
 	"ui_privacy_changes": "Changes",
 	"ui_privacy_when_this_policy_changes_the": "When this policy changes, the date at the top changes with it. A change in what we collect or who handles it will be announced in the service before it takes effect.",
 	"ui_privacy_title": "Privacy · Project Magic",
-	"ui_privacy_description": "What the hosted Project Magic service collects, why, and your rights."
+	"ui_privacy_description": "What the hosted Project Magic service collects, why, and your rights.",
+	"digest_kind_built": "to check",
+	"digest_kind_blocked": "blocked",
+	"digest_kind_reply": "agent replied",
+	"slack_hook_waiting": "*{count} waiting on you* in Project Magic",
+	"slack_accept": "Accept",
+	"slack_send_back": "Send back",
+	"slack_cancel": "Cancel",
+	"slack_close": "Close",
+	"slack_what_is_wrong": "What is wrong?",
+	"slack_send_back_hint": "It is added to the item as your comment, and the item goes back to todo.",
+	"slack_raise_it": "Raise it",
+	"slack_project": "Project",
+	"slack_type": "Type",
+	"slack_feature": "Feature",
+	"slack_bug": "Bug",
+	"slack_chore": "Chore",
+	"slack_title": "Title",
+	"slack_detail": "Detail",
+	"slack_detail_hint": "Kept as a quote, with your name. A person places the item before an agent works on it.",
+	"slack_your_settings": "your settings",
+	"slack_and_more_link": "and more",
+	"slack_accept_item": "Accept {id}",
+	"slack_send_item_back": "Send {id} back, saying what is wrong",
+	"slack_send_to_agent": "Send *{id}* back to the agent working on it.",
+	"slack_items_waiting": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} item is waiting on a person",
+				"countPlural=other": "{count} items are waiting on a person"
+			}
+		}
+	],
+	"slack_things_need": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} thing needs you",
+				"countPlural=other": "{count} things need you"
+			}
+		}
+	],
+	"slack_in_project_magic": "{summary} in Project Magic",
+	"slack_both": "{needs}, and {waiting}",
+	"slack_more": "and {count} more",
+	"slack_asked_for": "You asked for this daily message. Stop it or change it in {settings}.",
+	"accept_why_by_hand": "this project accepts every item by hand",
+	"accept_why_not_built": "the backlog on main doesn’t say it is built",
+	"accept_why_unsaved": "it has an edit that hasn’t reached main",
+	"accept_why_reply": "an agent’s reply hasn’t been read",
+	"accept_why_comment": "an agent hasn’t read the last comment",
+	"accept_why_specific": "it waits on something specific",
+	"accept_why_customer": "customers will notice it",
+	"accept_why_no_merged_pr": "no merged pull request names it, so no approval can be found",
+	"accept_why_no_pr": "no merged pull request names it",
+	"accept_why_reviews_unread": "the reviews of PR #{number} haven’t been read",
+	"accept_why_not_approved_or_merged": "no person approved or merged PR #{number}",
+	"accept_why_not_approved": "no person approved PR #{number}",
+	"accept_why_ci_failed": "CI failed on PR #{number}",
+	"accept_why_ci_pending": "CI hadn’t finished on PR #{number}",
+	"accept_why_ci_none": "no CI result for PR #{number}",
+	"tenant_notice_pending": "This team is waiting for approval. You will be able to connect GitHub once it is approved.",
+	"tenant_notice_suspended": "This team has been suspended. Nothing is deleted. Contact the people who run this service.",
+	"tenant_notice_deleted": "This team has been deleted.",
+	"quota_members": "Members",
+	"quota_projects": "Projects",
+	"quota_ai_tokens_daily": "AI tokens a day"
 }

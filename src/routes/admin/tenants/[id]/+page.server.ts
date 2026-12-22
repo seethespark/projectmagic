@@ -1,7 +1,7 @@
 import { formatId, parseId } from '#lib/core/ids.ts';
 import { asApp } from '#lib/server/github-app.ts';
 import { auditLog, moveTenant, tenantSummary, type TenantAction } from '#lib/server/platform.ts';
-import { QUOTAS, QUOTA_LABEL } from '#lib/core/plans.ts';
+import { QUOTAS, quotaLabel } from '#lib/core/plans.ts';
 import { planReport } from '#lib/server/plans.ts';
 import {
 	setFlagOverride,
@@ -38,7 +38,7 @@ export const load: PageServerLoad = async ({ params }) => {
 			tier: report.plan.tier?.name ?? null,
 			limits: QUOTAS.map((q) => ({
 				key: q,
-				label: QUOTA_LABEL[q],
+				label: quotaLabel(q),
 				limit: report.plan.limits[q],
 				used:
 					q === 'members'

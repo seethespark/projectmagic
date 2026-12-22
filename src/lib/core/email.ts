@@ -4,7 +4,7 @@
 import { m } from '#lib/paraglide/messages.js';
 import { problem, type Problem } from './problem.ts';
 import { splitSlots } from './words.ts';
-import { KIND, type DigestItem, type DigestProject } from './evidence.ts';
+import { kindWords, type DigestItem, type DigestProject } from './evidence.ts';
 
 export interface Email {
 	subject: string;
@@ -56,7 +56,7 @@ const about = (i: DigestItem) => {
 		i.days === null
 			? ''
 			: `, ${i.days === 0 ? m.email_digest_today() : m.email_digest_days({ days: i.days })}`;
-	return `${KIND[i.kind]}${age}`;
+	return `${kindWords(i.kind)}${age}`;
 };
 const why = (i: DigestItem) => (i.waiting && i.kind !== 'reply' ? i.waiting : null);
 

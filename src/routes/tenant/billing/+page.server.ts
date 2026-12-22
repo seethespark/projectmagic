@@ -1,5 +1,5 @@
 import { formatId, parseId } from '#lib/core/ids.ts';
-import { QUOTAS, QUOTA_LABEL } from '#lib/core/plans.ts';
+import { QUOTAS, quotaLabel } from '#lib/core/plans.ts';
 import {
 	cancelSubscription,
 	provider,
@@ -56,7 +56,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		overridden: report.plan.overridden,
 		limits: QUOTAS.map((q) => ({
 			quota: q,
-			label: QUOTA_LABEL[q],
+			label: quotaLabel(q),
 			limit: report.plan.limits[q],
 			used:
 				q === 'members'

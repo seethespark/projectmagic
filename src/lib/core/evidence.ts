@@ -1,3 +1,4 @@
+import { m } from '#lib/text.ts';
 import { problem, type Problem } from './problem.ts';
 // The evidence on a built item (PM39): what a person needs to accept it without leaving the page.
 // The merged PR that names the item, its diff size, its CI and its preview deployment (all read by
@@ -114,20 +115,27 @@ export interface DigestProject {
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-export const KIND = { built: 'to check', blocked: 'blocked', reply: 'agent replied' } as const;
+/** Why an item is in a digest, in the reader's words. */
+export const kindWords = (kind: DigestItem['kind']): string =>
+	({ built: m.digest_kind_built, blocked: m.digest_kind_blocked, reply: m.digest_kind_reply })[
+		kind
+	]();
 
 /** The message, or null when nothing waits: an empty digest is never sent. */
 export function digestMessage(projects: DigestProject[]): { text: string } | null {
 	const withItems = projects.filter((p) => p.items.length);
 	if (!withItems.length) return null;
 	const total = withItems.reduce((n, p) => n + p.items.length, 0);
-	const lines = [`*${total} waiting on you* in Project Magic`];
+	const lines: string[] = [m.slack_hook_waiting({ count: total })];
 	for (const p of withItems) {
 		lines.push('', `*<${p.url}|${esc(p.name)}>*`);
 		for (const i of p.items) {
-			const age = i.days === null ? '' : i.days === 0 ? ', today' : `, ${i.days}d`;
+			const age =
+				i.days === null
+					? ''
+					: `, ${i.days === 0 ? m.email_digest_today() : m.email_digest_days({ days: i.days })}`;
 			const why = i.waiting && i.kind !== 'reply' ? ` — ${esc(i.waiting)}` : '';
-			lines.push(`• <${i.url}|${esc(i.id)}> ${esc(i.title)} (${KIND[i.kind]}${age})${why}`);
+			lines.push(`• <${i.url}|${esc(i.id)}> ${esc(i.title)} (${kindWords(i.kind)}${age})${why}`);
 		}
 	}
 	return { text: lines.join('\n') };

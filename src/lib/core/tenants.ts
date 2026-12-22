@@ -1,4 +1,5 @@
 // Tenant names, slugs and the sign-up modes (specs/tenants.md §3.2, §8.1). Pure.
+import { m } from '#lib/text.ts';
 import { problem, type Problem } from './problem.ts';
 
 export const SIGNUP_MODES = ['open', 'approval', 'closed'] as const;
@@ -72,13 +73,14 @@ export function nameProblem(name: string): Problem | null {
 }
 
 /** What a tenant's status means to the people in it (shown as a "team" — PM73). */
-export const STATUS_NOTICE: Record<string, string> = {
-	pending:
-		'This team is waiting for approval. You will be able to connect GitHub once it is approved.',
-	suspended:
-		'This team has been suspended. Nothing is deleted. Contact the people who run this service.',
-	deleted: 'This team has been deleted.'
-};
+export function statusNotice(status: string): string | undefined {
+	const notices: Record<string, () => string> = {
+		pending: m.tenant_notice_pending,
+		suspended: m.tenant_notice_suspended,
+		deleted: m.tenant_notice_deleted
+	};
+	return notices[status]?.();
+}
 
 /** Days a deleted tenant's data is kept before the cron purges it (§8.4). */
 export const PURGE_AFTER_DAYS = 30;
