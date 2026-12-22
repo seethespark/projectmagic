@@ -132,7 +132,7 @@ check turned on for all of `src/`. Then run one Playwright pass in the `en-XA` p
 anything still hard-coded. The catalogue and the check say how, so this needs no design work.
 
 ### PM94 Settings in the database, not the environment
-**Status:** todo · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** in progress · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus · **Branch:** `feat/pm94-database-settings`
 
 Standards §3 *Code* and `features.md` *Settings in data*. Project Magic reads 24 environment variables. The
 standard allows the environment name, the database URL and the settings key. Everything else becomes a
