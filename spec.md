@@ -1765,7 +1765,10 @@ Two Slack shortcuts open the same form: *Raise Project Magic item* (global, `cal
 and *Raise in Project Magic* (a message's menu, `raise_message`), which starts the detail with the message's
 text and keeps its link (`chat.getPermalink`). Slack shows them only where the app was granted `commands`, so a
 workspace connected before BUG24 connects again. The form opens at once, saying *One moment…*, as Slack's trigger
-lasts three seconds, and is filled in (`views.update`) once the person and their projects are read (BUG26). Both come through `/api/slack/interact` (§11.2b). The form
+lasts three seconds, and is filled in (`views.update`) once the person and their projects are read (BUG26). In a
+workspace no team connects there is no token to open a form with, so a message's menu is answered in words, and the
+global shortcut, which has nowhere to answer, gets a 404 so that Slack says it failed; *Operations* records why
+(BUG27). Both come through `/api/slack/interact` (§11.2b). The form
 asks for the project, offering those where `can()` lets the person `edit` now, in teams that connected the
 workspace; the type (feature, bug or chore); a title, at most 120 characters; and the detail, at most
 3,000. Someone not linked, or with no such project, is told why instead.

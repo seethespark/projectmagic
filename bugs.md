@@ -257,7 +257,7 @@ names that say whose shortcut it is: *Raise Project Magic item*, and *Raise in P
 allows 24 characters).
 
 ### BUG27 A Slack shortcut does nothing when no team connects the workspace
-**Status:** in progress · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 10:03 · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `fix/bug27-slack-not-connected`
+**Status:** built · **Waiting:** Nick's check in Slack · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 10:03 · **Epic:** EP3 · **For:** person · **Branch:** `fix/bug27-slack-not-connected` · **Change:** customer
 
 Reported by Nick. *Raise Project Magic item* does nothing, with no error. Production's log says "No team here connects
 that Slack workspace" for both presses. A form is opened with the workspace's token, and there is none until a team

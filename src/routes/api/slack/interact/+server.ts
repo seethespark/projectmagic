@@ -1,7 +1,7 @@
 // Slack's interactivity endpoint (PM43): Accept and Send back, and raising an item (PM69). Only a request signed with the app's
 // signing secret, in the last five minutes, is read. Slack wants an answer within three seconds, and says
-// "that didn't work" without one, so nothing here waits for the database or for Slack before answering
-// (BUG26): the work happens after it, and its outcome is posted back to the person.
+// "that didn't work" without one, so nothing here waits for Slack before answering, nor for the database
+// beyond one short read (BUG26, BUG27): the work happens after it, and its outcome is posted back to the person.
 import {
 	acceptFromSlack,
 	linkedPerson,
@@ -13,7 +13,7 @@ import {
 } from '#lib/server/slack-actions.ts';
 import { setActor } from '#lib/server/actor.ts';
 import { failed, failedAtMost } from '#lib/server/ops.ts';
-import { openRaise, raiseFromSlack, tell } from '#lib/server/slack-raise.ts';
+import { botToken, openRaise, raiseFromSlack, tell } from '#lib/server/slack-raise.ts';
 import { raiseProblem } from '#lib/core/raise.ts';
 import { SHORTCUTS } from '#lib/core/slack.ts';
 import type { TypeValue } from '#lib/core/meta.ts';
@@ -46,6 +46,16 @@ interface Payload {
 
 const later = (what: string, work: () => Promise<void>) =>
 	waitUntil(work().catch((e) => failed('slack', { trigger: what }, e)));
+
+/** Whether the token is known, within a second, not to be there. */
+const absent = (token: Promise<string | null>) =>
+	Promise.race([
+		token.then(
+			(t) => t === null,
+			() => false
+		),
+		new Promise<false>((done) => setTimeout(done, 1000, false))
+	]);
 
 export const POST: RequestHandler = async ({ request }) => {
 	const body = await request.text();
@@ -102,8 +112,16 @@ export const POST: RequestHandler = async ({ request }) => {
 			p.type === 'message_action' && p.channel?.id && p.message?.ts
 				? { text: p.message.text ?? '', channel: p.channel.id, ts: p.message.ts }
 				: undefined;
-		later('raise form', () => openRaise(team, p.trigger_id!, who, from));
-		return text('');
+		const token = botToken(team);
+		later('raise form', () => openRaise(team, token, p.trigger_id!, who, from));
+		// With no token there is no form to say why in, so nothing would happen at all (BUG27). This one read
+		// is waited for, but never long enough to miss Slack's three seconds.
+		if (!(await absent(token))) return text('');
+		if (p.response_url) {
+			later('raise form', () => reply(p.response_url!, sayCode('slack.no_team')));
+			return text('');
+		}
+		return text('No team connects this workspace', { status: 404 });
 	}
 
 	if (p.type === 'view_submission' && p.view?.callback_id === 'raise') {

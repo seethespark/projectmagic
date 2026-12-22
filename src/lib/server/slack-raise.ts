@@ -48,7 +48,8 @@ export async function raisable(userId: string, team: string) {
 	return out.sort((a, b) => a.label.localeCompare(b.label));
 }
 
-async function token(team: string): Promise<string | null> {
+/** The workspace's token, or null when no team here connects it. */
+export async function botToken(team: string): Promise<string | null> {
 	const [r] = await db()<{ bot_token_enc: string }[]>`
 		select bot_token_enc from slack_installation
 		where slack_team_id = ${team} and deleted_at is null limit 1`;
@@ -61,12 +62,16 @@ async function token(team: string): Promise<string | null> {
  */
 export async function openRaise(
 	team: string,
+	token: Promise<string | null>,
 	triggerId: string,
 	who: () => Promise<string | null>,
 	from?: { text: string; channel: string; ts: string }
 ): Promise<void> {
-	const bot = await token(team);
-	if (!bot) throw new Error('No team here connects that Slack workspace');
+	const bot = await token;
+	if (!bot)
+		throw new Error(
+			`No team here connects the Slack workspace ${team}. A team admin chooses Connect Slack in the team's Settings.`
+		);
 	const title = m.slack_raise_title();
 	const { view } = await slackApi<{ view: { id: string } }>(
 		'views.open',
@@ -146,7 +151,7 @@ export async function raiseFromSlack(
 
 /** A direct message from the app, for answers with no message to reply under. */
 export async function tell(team: string, slackUser: string, text: string): Promise<void> {
-	const bot = await token(team);
+	const bot = await botToken(team);
 	if (!bot) return;
 	const { channel } = await slackApi<{ channel: { id: string } }>(
 		'conversations.open',
