@@ -239,3 +239,19 @@ invitation's page, answers "Cross-site POST form submissions are forbidden". Bot
 `no-referrer`, so that the token in their address isn't passed on, and a browser told that sends its own forms with
 `Origin: null`, which the cross-site check refuses. `same-origin` keeps the address from every other site just as well,
 and sends the real origin with the form.
+
+### BUG26 Raise an item in Slack answers "Sorry, that didn't work", and nothing says why
+**Status:** built · **Waiting:** Nick's check in Slack · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 09:10 · **Epic:** EP3 · **For:** person · **Branch:** `fix/bug26-slack-raise` · **Change:** customer
+
+Reported by Nick. Slack says that when `/api/slack/interact` answers with anything but a 200, or takes more than three
+seconds. Two faults could each cause it, and nothing in Project Magic tells them apart:
+
+- The shortcut was answered only after about eight database reads and a call or two to Slack, one after another. On an
+  instance that is starting, that can pass three seconds, which also spends the trigger that opens the form.
+- A request whose signature doesn't match `SLACK_SIGNING_SECRET`, or that comes while it isn't set, is a 401 that is
+  recorded nowhere.
+
+Answer first and open the form at once, filling it in when the projects are known. Record a refused signature with its
+reason in *Operations*, and say there and in `/api/health` whether Slack's settings are present. Nick also asked for
+names that say whose shortcut it is: *Raise Project Magic item*, and *Raise in Project Magic* on a message (Slack
+allows 24 characters).

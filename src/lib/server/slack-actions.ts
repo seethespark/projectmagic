@@ -28,21 +28,26 @@ import { m, sayCode } from '#lib/text.ts';
 /** How old a signed request may be: older ones are refused, so one can't be replayed later. */
 const SKEW_S = 300;
 
-/** Whether a request is Slack's: `v0=` and an HMAC-SHA256 of `v0:<timestamp>:<body>`. */
-export function fromSlack(
+/** Why a request isn't taken as Slack's, or null when it is: its signature is `v0=` and an HMAC-SHA256 of
+ * `v0:<timestamp>:<body>`. The reason is for Operations (BUG26), never for whoever sent it. */
+export function refusal(
 	body: string,
 	timestamp: string | null,
 	signature: string | null,
 	now = Date.now(),
 	secret = SLACK_SIGNING_SECRET
-): boolean {
-	if (!secret || !timestamp || !signature || !/^\d+$/.test(timestamp)) return false;
-	if (Math.abs(now / 1000 - Number(timestamp)) > SKEW_S) return false;
+): string | null {
+	if (!secret) return 'SLACK_SIGNING_SECRET is not set, so nothing from Slack can be checked';
+	if (!timestamp || !signature || !/^\d+$/.test(timestamp)) return 'The request is not signed';
+	if (Math.abs(now / 1000 - Number(timestamp)) > SKEW_S)
+		return 'The request was signed more than five minutes ago';
 	const want = Buffer.from(
 		`v0=${createHmac('sha256', secret).update(`v0:${timestamp}:${body}`).digest('hex')}`
 	);
 	const got = Buffer.from(signature);
-	return want.length === got.length && timingSafeEqual(want, got);
+	return want.length === got.length && timingSafeEqual(want, got)
+		? null
+		: 'The signature doesn’t match SLACK_SIGNING_SECRET';
 }
 
 /** The Project Magic person a Slack account is linked to, in a workspace a team still connects. */

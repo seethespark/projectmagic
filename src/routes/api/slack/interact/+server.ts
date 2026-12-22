@@ -1,16 +1,17 @@
 // Slack's interactivity endpoint (PM43): Accept and Send back, and raising an item (PM69). Only a request signed with the app's
-// signing secret, in the last five minutes, is read. Slack wants an answer within three seconds, so the
-// edit happens after the answer, and its outcome is posted back to the person.
+// signing secret, in the last five minutes, is read. Slack wants an answer within three seconds, and says
+// "that didn't work" without one, so nothing here waits for the database or for Slack before answering
+// (BUG26): the work happens after it, and its outcome is posted back to the person.
 import {
 	acceptFromSlack,
-	fromSlack,
 	linkedPerson,
 	openSendBack,
 	originFor,
+	refusal,
 	reply,
 	sendBackFromSlack
 } from '#lib/server/slack-actions.ts';
-import { failed } from '#lib/server/ops.ts';
+import { failed, failedAtMost } from '#lib/server/ops.ts';
 import { openRaise, raiseFromSlack, tell } from '#lib/server/slack-raise.ts';
 import { raiseProblem } from '#lib/core/raise.ts';
 import { SHORTCUTS } from '#lib/core/slack.ts';
@@ -47,14 +48,13 @@ const later = (what: string, work: () => Promise<void>) =>
 
 export const POST: RequestHandler = async ({ request }) => {
 	const body = await request.text();
-	if (
-		!fromSlack(
-			body,
-			request.headers.get('x-slack-request-timestamp'),
-			request.headers.get('x-slack-signature')
-		)
-	)
+	const signature = request.headers.get('x-slack-signature');
+	const why = refusal(body, request.headers.get('x-slack-request-timestamp'), signature);
+	if (why) {
+		// Only what claims to be Slack's, and once an hour, as anyone can send it (BUG16).
+		if (signature) waitUntil(failedAtMost('slack signature', {}, why));
 		return text('Not from Slack', { status: 401 });
+	}
 	let p: Payload;
 	try {
 		p = JSON.parse(new URLSearchParams(body).get('payload') ?? '');
@@ -62,28 +62,27 @@ export const POST: RequestHandler = async ({ request }) => {
 		return text('No payload', { status: 400 });
 	}
 	const team = p.team?.id ?? p.user?.team_id ?? '';
-	const person = p.user?.id ? await linkedPerson(team, p.user.id) : null;
+	const who = async () => (p.user?.id ? linkedPerson(team, p.user.id) : null);
 
 	if (p.type === 'block_actions') {
 		const a = p.actions?.[0];
 		const respond = p.response_url ?? '';
 		if (!a?.value) return text('');
-		if (!person) {
-			later('not linked', () => reply(respond, sayCode('slack.not_linked')));
-			return text('');
-		}
-		if (a.action_id === 'accept') {
-			later('accept', async () =>
-				reply(respond, await acceptFromSlack(person, a.value!, await originFor(team)))
-			);
-			return text('');
-		}
-		if (a.action_id === 'send_back' && p.trigger_id) {
-			await openSendBack(team, p.trigger_id, a.value, respond).catch((e) =>
-				failed('slack', { trigger: 'send back form' }, e)
-			);
-			return text('');
-		}
+		if (a.action_id === 'accept')
+			later('accept', async () => {
+				const person = await who();
+				await reply(
+					respond,
+					person
+						? await acceptFromSlack(person, a.value!, await originFor(team))
+						: sayCode('slack.not_linked')
+				);
+			});
+		else if (a.action_id === 'send_back' && p.trigger_id)
+			later('send back form', async () => {
+				if (await who()) await openSendBack(team, p.trigger_id!, a.value!, respond);
+				else await reply(respond, sayCode('slack.not_linked'));
+			});
 		return text('');
 	}
 
@@ -97,9 +96,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			p.type === 'message_action' && p.channel?.id && p.message?.ts
 				? { text: p.message.text ?? '', channel: p.channel.id, ts: p.message.ts }
 				: undefined;
-		await openRaise(team, p.trigger_id, person, from).catch((e) =>
-			failed('slack', { trigger: 'raise form' }, e)
-		);
+		later('raise form', () => openRaise(team, p.trigger_id!, who, from));
 		return text('');
 	}
 
@@ -119,7 +116,7 @@ export const POST: RequestHandler = async ({ request }) => {
 					[bad.code.slice('raise.'.length)]: say(bad)
 				}
 			});
-		if (!person || !p.user) return text('');
+		if (!p.user) return text('');
 		let link: string | null = null;
 		try {
 			link = (JSON.parse(p.view.private_metadata ?? '{}') as { link?: string | null }).link ?? null;
@@ -127,19 +124,22 @@ export const POST: RequestHandler = async ({ request }) => {
 			// No link, then.
 		}
 		const slackUser = p.user.id;
-		later('raise', async () =>
-			tell(
+		later('raise', async () => {
+			const person = await who();
+			await tell(
 				team,
 				slackUser,
-				await raiseFromSlack(person, team, { ...r, link }, await originFor(team))
-			)
-		);
+				person
+					? await raiseFromSlack(person, team, { ...r, link }, await originFor(team))
+					: sayCode('slack.not_linked')
+			);
+		});
 		return text('');
 	}
 
 	if (p.type === 'view_submission' && p.view?.callback_id === 'send_back') {
-		const why = p.view.state?.values?.why?.text?.value ?? '';
-		if (!why.trim())
+		const wrong = p.view.state?.values?.why?.text?.value ?? '';
+		if (!wrong.trim())
 			return json({ response_action: 'errors', errors: { why: sayCode('slack.say_why') } });
 		let meta: { value: string; responseUrl: string };
 		try {
@@ -147,13 +147,15 @@ export const POST: RequestHandler = async ({ request }) => {
 		} catch {
 			return text('');
 		}
-		if (!person) return text('');
-		later('send back', async () =>
-			reply(
+		later('send back', async () => {
+			const person = await who();
+			await reply(
 				meta.responseUrl,
-				await sendBackFromSlack(person, meta.value, why, await originFor(team))
-			)
-		);
+				person
+					? await sendBackFromSlack(person, meta.value, wrong, await originFor(team))
+					: sayCode('slack.not_linked')
+			);
+		});
 		return text('');
 	}
 	return text('');

@@ -53,6 +53,8 @@ describe('docs/slack-app.yaml', () => {
 		expect(d.long_description.length).toBeLessThanOrEqual(4000);
 		for (const s of m.features.shortcuts) {
 			expect(s.name.length).toBeLessThanOrEqual(24);
+			// Among every app's shortcuts, it has to say whose it is (BUG26).
+			expect(s.name).toContain('Project Magic');
 			expect(s.description.length).toBeLessThanOrEqual(150);
 		}
 	});
