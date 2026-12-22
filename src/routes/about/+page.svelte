@@ -1,64 +1,48 @@
 <script lang="ts">
+	import Words from '#lib/components/Words.svelte';
+	import { m } from '#lib/text.ts';
 	import PublicPage from '#lib/components/PublicPage.svelte';
 	import { CONTACT, REPO } from '#lib/site.ts';
 </script>
 
 <svelte:head>
-	<title>About · Project Magic</title>
-	<meta name="description" content="Who builds Project Magic, and why." />
+	<title>{m.ui_about_about_project_magic()}</title>
+	<meta name="description" content={m.ui_about_description()} />
 </svelte:head>
 
 <PublicPage>
 	<article class="prose">
-		<h1>About Project Magic</h1>
+		<h1>{m.ui_about_about_project_magic_2()}</h1>
 		<p>
-			Project Magic keeps the backlog, the plan and the docs where the code is: as markdown in the
-			repository, versioned, branched, reviewed and merged with it. It reads every branch’s copy
-			across your repositories, reports what is really happening, and guides the people and the AI
-			agents doing the work towards delivery.
+			{m.ui_about_project_magic_keeps_the_backlog()}
 		</p>
 
-		<h2>Who builds it</h2>
-		<p>
-			Project Magic is built by See The Spark, in the UK. It began as the tool Nick, the founder,
-			needed to follow several products being built by AI agents at once, without opening each
-			repository or asking each agent where things were. It is built with itself: its own backlog is
-			a <code>backlog.md</code> that Project Magic reads.
-		</p>
+		<h2>{m.ui_about_who_builds_it()}</h2>
+		{#snippet file()}<code>{m.ui_about_backlog_md()}</code>{/snippet}
+		<p><Words message={m.ui_about_built_by} parts={{ file }} /></p>
 		<blockquote>
 			<p>
-				I found that legacy backlog management tools just couldn’t keep up with the pace of change
-				from the AI agents working. I started managing task ordering and design detail inside the
-				repo more and more. This seemed to suit the agents as they didn’t need to connect to an MCP
-				server to update tickets or read the priority of upcoming tasks.
+				{m.ui_about_i_found_that_legacy_backlog()}
 			</p>
-			<footer>Nick Whiteley, founder</footer>
+			<footer>{m.ui_about_nick_whiteley_founder()}</footer>
 		</blockquote>
 
-		<h2 id="running-it">For the people who run it for a team</h2>
+		<h2 id="running-it">{m.ui_about_for_the_people_who_run()}</h2>
 		<p>
-			When something breaks, a team’s admins see it first, with what to do about it: an installation
-			GitHub refuses, a repository that has stopped syncing, edits held because someone’s sign-in
-			expired, or a failing Slack digest.
+			{m.ui_about_when_something_breaks_a_teams()}
 		</p>
 		<p>
-			Someone whose edit fails is told on the item, with GitHub’s reason. Changes a team admin makes
-			to members, access, billing and settings are recorded with who made them and when. So is every
-			support session we open, which is read-only, limited to an hour, and needs a reason.
+			{m.ui_about_someone_whose_edit_fails_is()}
 		</p>
 
-		<h2>Open source</h2>
-		<p>
-			The code is open source under the MIT licence. You can use the hosted service, or
-			<a href="/#self-host">run your own copy</a> from
-			<a href={REPO}>the repository on GitHub</a>.
-		</p>
+		<h2>{m.ui_about_open_source()}</h2>
+		{#snippet own()}<a href="/#self-host">{m.ui_about_run_your_own_copy()}</a>{/snippet}
+		{#snippet repository()}<a href={REPO}>{m.ui_about_the_repository_on_github()}</a>{/snippet}
+		<p><Words message={m.ui_about_licence} parts={{ own, repository }} /></p>
 
-		<h2>Get in touch</h2>
-		<p>
-			Write to <a href="mailto:{CONTACT}">{CONTACT}</a>. Signed in, you can also send feedback from
-			the menu under your name.
-		</p>
+		<h2>{m.ui_about_get_in_touch()}</h2>
+		{#snippet contact()}<a href="mailto:{CONTACT}">{CONTACT}</a>{/snippet}
+		<p><Words message={m.ui_about_write_to} parts={{ contact }} /></p>
 	</article>
 </PublicPage>
 

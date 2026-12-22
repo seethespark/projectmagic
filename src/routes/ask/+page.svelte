@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { enhance } from '$app/forms';
 
 	let { data, form } = $props();
@@ -15,20 +16,18 @@
 	};
 </script>
 
-<svelte:head><title>Ask · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_ask_ask_project_magic()}</title></svelte:head>
 
-<h1>Ask</h1>
+<h1>{m.ui_shell_ask()}</h1>
 <p class="muted">
-	A question about your projects, answered from the backlogs as last synced: every item with its
-	status, what it waits on, who it is for, and what shipped in the last 30 days. A model reads it,
-	so check an answer against the items it links to.
+	{m.ui_ask_a_question_about_your_projects()}
 </p>
 
 {#if !data.available}
-	<p class="muted">No model is configured, so there is nothing to ask.</p>
+	<p class="muted">{m.ui_ask_no_model_is_configured_so()}</p>
 {:else if data.optedOut}
 	<p class="muted">
-		You have hidden AI features, so Ask is off. The button in the header turns them back on.
+		{m.ui_ask_you_have_hidden_ai_features()}
 	</p>
 {:else}
 	<form
@@ -46,17 +45,17 @@
 			type="search"
 			value={shown?.question ?? ''}
 			maxlength={data.max}
-			placeholder="What is waiting on me? What shipped this week? What is blocked?"
-			aria-label="Question"
+			placeholder={m.ui_ask_what_is_waiting_on_me()}
+			aria-label={m.ui_ask_question()}
 			required
 		/>
-		<button class="button" disabled={busy}>{busy ? 'Asking…' : 'Ask'}</button>
+		<button class="button" disabled={busy}>{busy ? m.ui_ask_asking() : m.ui_ask_button()}</button>
 	</form>
 
 	{#if shown?.html}
 		<div class="answer prose">{@html shown.html}</div>
 		{#if shown.truncated}<p class="muted small">
-				The digest was too long for the model, so some items were left out.
+				{m.ui_ask_the_digest_was_too_long()}
 			</p>{/if}
 	{:else if shown?.reason}
 		<p class="error" role="alert">{shown.reason}</p>

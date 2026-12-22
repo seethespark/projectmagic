@@ -1,22 +1,21 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	let { data } = $props();
 </script>
 
-<svelte:head><title>{data.title} · Project Magic demo</title></svelte:head>
+<svelte:head><title>{m.ui_demo_page_title({ title: data.title })}</title></svelte:head>
 
-<p class="small"><a href="/demo">← Overview</a></p>
+<p class="small"><a href="/demo">{m.ui_demo_overview()}</a></p>
 <h1>{data.title}</h1>
 {#if data.file}
 	<p class="muted">
-		In a real project this link opens {data.what} on GitHub. This is the text everything in the demo is
-		read from, as an agent or a person would edit it.
+		{m.ui_demo_opens_file({ what: data.what })}
 	</p>
 	<pre>{#each data.file.trimEnd().split('\n') as line, i (i)}<span id="L{i + 1}">{line || ' '}</span
 			>{/each}</pre>
 {:else}
 	<p>
-		In a real project this link opens {data.what} on GitHub. The demo’s repository is made up, so there
-		is nothing more to see.
+		{m.ui_demo_opens_nothing({ what: data.what })}
 	</p>
 {/if}
 
