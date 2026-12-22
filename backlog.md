@@ -81,7 +81,7 @@ person scrubs their PII into a tombstone. Tests show a deleted row stays out of 
 used to miss it.
 
 ### PM90 Shadow logs and an Audit page
-**Status:** todo · **Size:** M–L · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** in progress · **Size:** M–L · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus · **Branch:** `feat/pm90-shadow-logs`
 
 Builds PM88's shadow logs: a `<table>_log` for every entity table, filled by trigger with the actor, the
 operation and the row. Erasure scrubs log rows too. The platform admin gains `features.md`'s Audit page: by
