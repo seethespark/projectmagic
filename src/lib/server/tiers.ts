@@ -4,6 +4,7 @@
 // syncing. Every change is written to the audit log with the before and after.
 import { formatId } from '#lib/core/ids.ts';
 import { QUOTAS, type Quota } from '#lib/core/plans.ts';
+import { change } from './actor.ts';
 import { db } from './db.ts';
 import { forgetAiCache } from './plans.ts';
 import { applyProjectLimit, loadPlanData, type PlanData } from './plan-queries.ts';
@@ -105,7 +106,7 @@ export async function createTier(actor: string, name: string): Promise<Done> {
 	const n = name.trim();
 	if (n.length < 1 || n.length > 40)
 		return { ok: false, reason: 'Give the tier a name of up to 40 characters.' };
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		const [t] = await tx<{ id: string }[]>`
 			insert into tier (name, position)
 			values (${n}, coalesce((select max(position) from tier where deleted_at is null), 0) + 1)
@@ -132,7 +133,7 @@ export async function updateTier(
 			ok: false,
 			reason: 'The default tier cannot be disabled. Choose another default first.'
 		};
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		const [before] = await tx<
 			{ name: string; enabled: boolean }[]
 		>`select name, enabled from tier where tier_id = ${id} and deleted_at is null`;
@@ -147,7 +148,7 @@ export async function updateTier(
 
 /** Swaps a tier with its neighbour in the order. */
 export async function moveTier(actor: string, id: string, dir: 'up' | 'down'): Promise<void> {
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		const all = await tx<
 			{ id: string; position: number }[]
 		>`select tier_id as id, position from tier where deleted_at is null order by position for update`;
@@ -173,7 +174,7 @@ export async function setTierQuota(
 	const v = value.trim().toLowerCase() || 'inherit';
 	if (v !== 'inherit' && v !== 'unlimited' && !/^\d{1,12}$/.test(v))
 		return { ok: false, reason: 'Enter a whole number, “unlimited”, or leave blank to inherit.' };
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		const [before] = await tx<
 			{ value: string | null }[]
 		>`select value from tier_quota where tier_id = ${tierId} and quota = ${quota} and deleted_at is null`;
@@ -199,7 +200,7 @@ export async function setFlag(
 	enabled: boolean,
 	minTierId: string | null
 ): Promise<Done> {
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		const [before] =
 			await tx`select enabled, min_tier_id from feature_flag where key = ${key} and deleted_at is null`;
 		await tx`update feature_flag set enabled = ${enabled}, min_tier_id = ${minTierId}
@@ -222,7 +223,7 @@ export async function setPrice(
 	currency = 'GBP'
 ): Promise<Done> {
 	const a = amount.trim();
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		if (a === '') {
 			await tx`update billing_price set active = false
 				where tier_id = ${tierId} and interval = ${interval} and provider = 'stub' and deleted_at is null`;
@@ -246,7 +247,7 @@ export async function setDefaultTier(actor: string, tierId: string): Promise<Don
 		{ enabled: boolean }[]
 	>`select enabled from tier where tier_id = ${tierId} and deleted_at is null`;
 	if (!t?.enabled) return { ok: false, reason: 'Choose an enabled tier.' };
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		const [before] = await tx<
 			{ value_json: unknown }[]
 		>`select value_json from platform_setting where key = 'default_tier'`;
@@ -268,7 +269,7 @@ export async function setTierOverride(
 	tenantId: string,
 	tierId: string | null
 ): Promise<Done> {
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		const [before] = await tx<
 			{ tier_override_id: string | null }[]
 		>`select tier_override_id from tenant where tenant_id = ${tenantId} and deleted_at is null`;
@@ -305,7 +306,7 @@ export async function setQuotaOverride(
 	const expiresAt = expires ? new Date(expires) : null;
 	if (expiresAt && Number.isNaN(expiresAt.getTime()))
 		return { ok: false, reason: 'That expiry is not a date.' };
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		const [before] = await tx`select value, expires_at from tenant_quota_override
 				where tenant_id = ${tenantId} and quota = ${quota} and deleted_at is null`;
 		if (remove) {
@@ -355,7 +356,7 @@ export async function setFlagOverride(
 		{ id: string }[]
 	>`select feature_flag_id as id from feature_flag where key = ${flag} and deleted_at is null`;
 	if (!def) return { ok: false, reason: 'Unknown flag.' };
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		if (state === 'remove')
 			await tx`update tenant_flag_override set deleted_at = now()
 				where tenant_id = ${tenantId} and feature_flag_id = ${def.id} and deleted_at is null`;

@@ -12,6 +12,7 @@ import {
 import { formatId, parseId } from '#lib/core/ids.ts';
 import { slackDigest, type SlackMessage } from '#lib/core/slack.ts';
 import { decrypt, encrypt, sign, unsign } from './crypto.ts';
+import { change, write } from './actor.ts';
 import { db } from './db.ts';
 import { failed } from './ops.ts';
 import { DigestReads, whatWaitsOn } from './personal-digest.ts';
@@ -157,7 +158,7 @@ export async function finishInstall(
 	const [before] = await db()<{ slack_team_id: string; bot_token_enc: string }[]>`
 		select slack_team_id, bot_token_enc from slack_installation
 		where tenant_id = ${tenantId} and deleted_at is null`;
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		await tx`insert into slack_installation (tenant_id, slack_team_id, slack_team_name, bot_token_enc,
 				bot_user_id, origin, installed_by_account_id)
 			values (${tenantId}, ${r.team!.id}, ${r.team!.name}, ${sealed}, ${r.bot_user_id ?? null},
@@ -192,7 +193,7 @@ export async function finishInstall(
 
 /** Takes the app out of a team's workspace: the token is revoked, if Slack still takes it. */
 export async function removeInstall(tenantId: string, actorId: string | null): Promise<void> {
-	const [r] = await db()<
+	const [r] = await write<
 		{ bot_token_enc: string; slack_team_name: string; slack_team_id: string }[]
 	>`
 		with old as (
@@ -278,7 +279,7 @@ export async function finishLink(
 			ok: false,
 			reason: `None of your teams has added Project Magic to ${me['https://slack.com/team_name'] ?? 'that Slack workspace'}. Ask a team admin to connect it in Settings.`
 		};
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		// A Slack account is one person's: linking it here unlinks it from anyone else.
 		await tx`update slack_link set deleted_at = now()
 			where slack_team_id = ${team} and slack_user_id = ${slackUser}
@@ -313,12 +314,12 @@ export async function slackLinks(userId: string): Promise<{
 }
 
 export async function setSlackDigest(userId: string, team: string, on: boolean): Promise<void> {
-	await db()`update slack_link set digest = ${on}
+	await write`update slack_link set digest = ${on}
 		where account_id = ${userId} and slack_team_id = ${team} and deleted_at is null`;
 }
 
 export async function unlinkSlack(userId: string, team: string): Promise<void> {
-	await db()`update slack_link set deleted_at = now()
+	await write`update slack_link set deleted_at = now()
 		where account_id = ${userId} and slack_team_id = ${team} and deleted_at is null`;
 }
 
@@ -368,7 +369,7 @@ export async function sendSlackDigests(
 			break;
 		}
 		const userId = String(r.user_id);
-		const [mine] = await db()`
+		const [mine] = await write`
 			update slack_link set digest_sent_on = current_date
 			where account_id = ${userId} and slack_team_id = ${r.team} and digest and deleted_at is null
 				and (digest_sent_on is null or digest_sent_on < current_date)
@@ -405,7 +406,7 @@ export async function sendSlackDigests(
 			bad = 0;
 		} catch (e) {
 			out.failed++;
-			await db()`update slack_link set digest_sent_on = ${r.last}::date
+			await write`update slack_link set digest_sent_on = ${r.last}::date
 				where account_id = ${userId} and slack_team_id = ${r.team}`;
 			if (e instanceof SlackRefused && e.gone) {
 				// The workspace took the app away: every team that added it there stops trying.
@@ -413,7 +414,7 @@ export async function sendSlackDigests(
 				continue;
 			}
 			if (e instanceof SlackRefused)
-				await db()`update slack_installation set last_error = ${e.code}, failed_at = now()
+				await write`update slack_installation set last_error = ${e.code}, failed_at = now()
 					where tenant_id = ${by.tenant_id} and deleted_at is null`;
 			bad++;
 			await failed('slack', { tenantId: String(by.tenant_id), trigger: 'digest' }, e);

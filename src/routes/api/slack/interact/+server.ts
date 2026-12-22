@@ -10,6 +10,7 @@ import {
 	reply,
 	sendBackFromSlack
 } from '#lib/server/slack-actions.ts';
+import { setActor } from '#lib/server/actor.ts';
 import { failed } from '#lib/server/ops.ts';
 import { openRaise, raiseFromSlack, tell } from '#lib/server/slack-raise.ts';
 import { raiseProblem } from '#lib/core/raise.ts';
@@ -61,6 +62,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 	const team = p.team?.id ?? p.user?.team_id ?? '';
 	const person = p.user?.id ? await linkedPerson(team, p.user.id) : null;
+	setActor(person);
 
 	if (p.type === 'block_actions') {
 		const a = p.actions?.[0];

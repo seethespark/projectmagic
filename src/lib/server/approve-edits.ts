@@ -3,6 +3,7 @@
 import { can } from '#lib/core/access.ts';
 import type { Approver } from './approve.ts';
 import { withdraw } from './approve.ts';
+import { write } from './actor.ts';
 import { db } from './db.ts';
 import { installationClient } from './github-app.ts';
 import type { GitHubClient } from './github-client.ts';
@@ -50,7 +51,7 @@ export async function setApprove(
 				reason: `Only an admin of ${project.owner}/${project.repo} on GitHub can turn this on.`
 			};
 	}
-	await db()`update project set approve_edits_at = ${on ? new Date() : null},
+	await write`update project set approve_edits_at = ${on ? new Date() : null},
 		approve_edits_by_account_id = ${on ? userId : null}, approve_edits_tenant_id = ${on ? project.tenantId : null}
 		where project_id = ${project.id}`;
 	await audit(project.tenantId, userId, 'edits.approve', `project:${project.id}`, { on });
@@ -116,10 +117,10 @@ export function checkerFor(project: ProjectRow, people: () => string[]): Approve
 		async mark(pr, standing) {
 			// Without the note there is no approval, so this one may fail the attempt.
 			if (standing)
-				await db()`update project set approving_pr = ${pr}, approving_at = now() where project_id = ${project.id}`;
+				await write`update project set approving_pr = ${pr}, approving_at = now() where project_id = ${project.id}`;
 			// A note that can't be cleared only costs the next sync a look.
 			else
-				await db()`update project set approving_pr = null, approving_at = null
+				await write`update project set approving_pr = null, approving_at = null
 					where project_id = ${project.id} and approving_pr = ${pr}`.catch((e) =>
 					failed('edits state', { projectId: project.id }, e)
 				);
@@ -154,13 +155,13 @@ export async function settleEdits(
 		return r.status === 200 && r.body.state === 'closed';
 	};
 	if (left && (await settled(left.pr)))
-		await db()`update project set approving_pr = null, approving_at = null
+		await write`update project set approving_pr = null, approving_at = null
 			where project_id = ${p.id} and approving_pr = ${left.pr} and approving_at < now() - interval '2 minutes'`;
 	const [row] = await db()<{ pr: number }[]>`
 		select edit_pr as pr from project where project_id = ${p.id} and edit_pr is not null`;
 	if (!row) return;
 	const pr = await gh.send<{ state: string }>('GET', `${repo}/pulls/${row.pr}`);
 	if (pr.status === 200 && pr.body.state === 'closed')
-		await db()`update project set edit_state = null, edit_detail = null, edit_pr = null
+		await write`update project set edit_state = null, edit_detail = null, edit_pr = null
 			where project_id = ${p.id} and edit_pr = ${row.pr}`;
 }

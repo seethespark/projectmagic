@@ -4,6 +4,7 @@
 import { isUuid } from '#lib/core/ids.ts';
 import { PURGE_AFTER_DAYS, parseSignup, type SignupMode } from '#lib/core/tenants.ts';
 import type { TenantStatus } from '#lib/core/access.ts';
+import { change } from './actor.ts';
 import { db } from './db.ts';
 import { audit } from './tenants.ts';
 
@@ -133,7 +134,7 @@ export async function moveTenant(
 	const move = MOVES[action];
 	if (action === 'suspend' && !reason?.trim())
 		return { ok: false, reason: 'Give a reason for suspending.' };
-	return db().begin(async (tx) => {
+	return change(async (tx) => {
 		const [t] = await tx<{ status: TenantStatus; purged: boolean }[]>`
 			select status,
 				coalesce(deleted_at < now() - ${`${PURGE_AFTER_DAYS} days`}::interval, false) as purged
@@ -180,7 +181,7 @@ export async function purgeDeletedTenants(): Promise<number> {
 			or exists (select 1 from audit_entry a where a.tenant_id = t.tenant_id
 				and (a.target is not null or a.data_json is not null)))`;
 	for (const { tenant_id: id } of due)
-		await db().begin(async (tx) => {
+		await change(async (tx) => {
 			await tx`delete from cache.branch_file where project_id in (select project_id from project where tenant_id = ${id})`;
 			await tx`delete from cache.branch where project_id in (select project_id from project where tenant_id = ${id})`;
 			await tx`delete from cache.done_item where project_id in (select project_id from project where tenant_id = ${id})`;

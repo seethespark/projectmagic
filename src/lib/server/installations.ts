@@ -3,6 +3,7 @@
 // in, so the checks run against a plain database in tests.
 import { createHash } from 'node:crypto';
 import { randomToken } from './crypto.ts';
+import { change, write } from './actor.ts';
 import { db } from './db.ts';
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -73,7 +74,7 @@ async function ensureRecorded(id: number, gh: GitHubAccess): Promise<boolean> {
 	if (have) return true;
 	const info = await gh.fetchInstallation(id);
 	if (!info) return false;
-	await db()`
+	await write`
 		insert into installation (github_installation_id, github_account_login, github_account_type, github_account_id, repository_selection, suspended_at)
 		values (${info.id}, ${info.account?.login ?? ''}, ${info.account?.type ?? null}, ${info.account?.id ?? null},
 			${info.repository_selection ?? null}, ${info.suspended_at})
@@ -150,7 +151,7 @@ export async function claimInstallation(
 		};
 
 	// One statement, so two people claiming at once can't both win.
-	const [won] = await db()<{ id: string }[]>`
+	const [won] = await write<{ id: string }[]>`
 		update installation set tenant_id = ${tenantId}, claimed_by_account_id = ${user.id}, claimed_at = coalesce(claimed_at, now())
 		where installation_id = ${inst.installation_id} and deleted_at is null and (tenant_id is null or tenant_id = ${tenantId})
 		returning installation_id as id`;
@@ -241,7 +242,7 @@ export async function allInstallations(): Promise<InstallationRow[]> {
 /** Detaches an installation from its tenant and marks its projects uninstalled. Members, edit logs
  * and pending edits stay with the projects, so reconnecting brings them back (§3.2). */
 export async function disconnect(tenantId: string, installationId: number): Promise<boolean> {
-	return db().begin(async (tx) => {
+	return change(async (tx) => {
 		const [r] = await tx<{ installation_id: string }[]>`
 			update installation set tenant_id = null, claimed_by_account_id = null, claimed_at = null
 			where github_installation_id = ${installationId} and tenant_id = ${tenantId} and deleted_at is null
@@ -265,7 +266,7 @@ export async function recordInstallationEvent(p: InstallationEvent): Promise<voi
 	const i = p.installation;
 	if (!i?.id) return;
 	if (p.action === 'deleted') {
-		await db().begin(async (tx) => {
+		await change(async (tx) => {
 			const [r] = await tx<{ installation_id: string }[]>`
 				update installation set removed_at = coalesce(removed_at, now())
 				where github_installation_id = ${i.id} and deleted_at is null returning installation_id`;
@@ -275,7 +276,7 @@ export async function recordInstallationEvent(p: InstallationEvent): Promise<voi
 		});
 		return;
 	}
-	await db()`
+	await write`
 		insert into installation (github_installation_id, github_account_login, github_account_type, github_account_id, sender_github_id, repository_selection, suspended_at)
 		values (${i.id}, ${i.account?.login ?? ''}, ${i.account?.type ?? null}, ${i.account?.id ?? null},
 			${p.action === 'created' ? (p.sender?.id ?? null) : null}, ${i.repository_selection ?? null}, ${i.suspended_at ?? null})

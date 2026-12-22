@@ -2,6 +2,7 @@
 // list), and how a tenant decides project roles: from GitHub, or only as its admins set them.
 import { BY_EMAIL_ROLES, roleOn, type AccessMode, type ProjectRole } from '#lib/core/access.ts';
 import { isUuid } from '#lib/core/ids.ts';
+import { change } from './actor.ts';
 import { db } from './db.ts';
 
 export type RoleSource = 'admin' | 'manual' | 'github' | 'default' | 'none';
@@ -113,7 +114,7 @@ export async function setProjectRole(
 		return { ok: false, reason: 'Someone with a GitHub account can accept items as an editor.' };
 	if (mayAccept && role !== 'editor')
 		return { ok: false, reason: 'Only an editor can accept items.' };
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		if (role === 'inherit')
 			await tx`update project_membership set deleted_at = now()
 				where account_id = ${userId} and project_id = ${projectId} and source = 'manual' and deleted_at is null`;
@@ -140,7 +141,7 @@ export async function setAccessMode(
 	access: AccessMode,
 	defaultRole: 'none' | 'viewer' | 'editor'
 ): Promise<void> {
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		const [before] = await tx<{ access: AccessMode; default_project_role: string }[]>`
 			select access, default_project_role from tenant_setting where tenant_id = ${tenantId} and deleted_at is null`;
 		await tx`insert into tenant_setting (tenant_id, access, default_project_role) values (${tenantId}, ${access}, ${defaultRole})

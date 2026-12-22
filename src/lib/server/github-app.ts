@@ -19,6 +19,7 @@ import {
 	type GitHubClient
 } from './github-client.ts';
 import { errorText, type RateLimit } from '#lib/core/ops.ts';
+import { write } from './actor.ts';
 import { db } from './db.ts';
 
 // GitHub's budget as last seen (PM53), written at most every 30 seconds per scope and resource,
@@ -38,7 +39,7 @@ observeRateLimits((scope, l: RateLimit) => {
 /** Records whether GitHub gives the App a token for the installation (PM53): a refusal stops every
  * one of its projects, so it is shown on the installation, not only as each project's error. */
 async function noteToken(installationId: number, error: string | null): Promise<void> {
-	await db()`update installation set token_error = ${error}, token_error_at = ${error ? new Date() : null}
+	await write`update installation set token_error = ${error}, token_error_at = ${error ? new Date() : null}
 		where github_installation_id = ${installationId} and deleted_at is null
 			and token_error is distinct from ${error}`.catch(() => {});
 }

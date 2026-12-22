@@ -7,6 +7,7 @@ exports[`every route has an access rule (spec §11.2) > lists what each route ch
   "/activity": "signed-in",
   "/admin": "platform: platform.tenants",
   "/admin/audit": "platform: platform.tenants",
+  "/admin/audit/changes": "platform: platform.tenants",
   "/admin/feedback": "platform: platform.tenants",
   "/admin/installations": "platform: platform.tenants",
   "/admin/ops": "platform: platform.tenants",

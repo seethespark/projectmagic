@@ -2,6 +2,7 @@ import { UNCLAIMED_STALE_DAYS } from '#lib/core/tenants.ts';
 import { asApp } from '#lib/server/github-app.ts';
 import { allInstallations } from '#lib/server/installations.ts';
 import { audit } from '#lib/server/tenants.ts';
+import { write } from '#lib/server/actor.ts';
 import { db } from '#lib/server/db.ts';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
@@ -30,7 +31,7 @@ export const actions: Actions = {
 			.send('DELETE', `/app/installations/${id}`)
 			.catch(() => null);
 		if (!r || r.status >= 300) return fail(502, { reason: 'GitHub would not uninstall it.' });
-		await db()`update installation set removed_at = now() where github_installation_id = ${id} and deleted_at is null`;
+		await write`update installation set removed_at = now() where github_installation_id = ${id} and deleted_at is null`;
 		await audit(null, locals.user!.id, 'installation.uninstalled', `installation:${id}`, {
 			account: i.account_login
 		});

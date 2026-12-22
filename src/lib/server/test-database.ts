@@ -38,7 +38,7 @@ export async function freshSchema(name: string, sql: postgres.Sql): Promise<void
 		await admin.end();
 	}
 	await sql.unsafe(
-		'drop schema if exists cache cascade; drop schema public cascade; create schema public'
+		'drop schema if exists cache cascade; drop schema if exists projectmagic_log cascade; drop schema public cascade; create schema public'
 	);
 	await sql`create table schema_migration (name text primary key, applied_at timestamptz not null default now())`;
 	for (const f of readdirSync('migrations')

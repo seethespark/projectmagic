@@ -1,5 +1,6 @@
 // A platform admin looking into a tenant (specs/tenants.md §6.3): needs a reason, lasts an hour,
 // is read-only, and is written to the audit log where the tenant's own admins can see it.
+import { change, write } from './actor.ts';
 import { db } from './db.ts';
 
 export const SUPPORT_MINUTES = 60;
@@ -15,7 +16,7 @@ export async function startSupport(
 	const [t] =
 		await db()`select 1 from tenant where tenant_id = ${tenantId} and status <> 'deleted' and deleted_at is null`;
 	if (!t) return { ok: false, reason: 'No such tenant.' };
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		await tx`update support_session set ended_at = now() where account_id = ${userId} and ended_at is null`;
 		await tx`insert into support_session (tenant_id, account_id, reason, expires_at)
 			values (${tenantId}, ${userId}, ${why}, now() + ${`${SUPPORT_MINUTES} minutes`}::interval)`;
@@ -26,7 +27,7 @@ export async function startSupport(
 }
 
 export async function endSupport(userId: string): Promise<void> {
-	const ended = await db()<{ tenant_id: string }[]>`
+	const ended = await write<{ tenant_id: string }[]>`
 		update support_session set ended_at = now() where account_id = ${userId} and ended_at is null and expires_at > now()
 		returning tenant_id`;
 	for (const s of ended)

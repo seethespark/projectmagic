@@ -7,6 +7,7 @@ import {
 	type RepoPermissions
 } from '#lib/core/github-roles.ts';
 import type { ProjectRole } from '#lib/core/access.ts';
+import { change, write } from './actor.ts';
 import { db } from './db.ts';
 import { GitHubError, type GitHubClient } from './github-client.ts';
 
@@ -60,7 +61,7 @@ export async function refreshGithubRoles(
 		reported,
 		held.map((h) => ({ projectId: String(h.project_id), source: h.source, role: h.role }))
 	);
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		for (const u of plan.upsert)
 			await tx`insert into project_membership (account_id, project_id, role, source, synced_at)
 				values (${userId}, ${u.projectId}, ${u.role}, 'github', now())
@@ -78,7 +79,7 @@ export async function refreshGithubRoles(
 
 /** Claims the right to refresh this person's roles, so a burst of requests reads GitHub once. */
 export async function claimGithubRefresh(userId: string, tenantId: string): Promise<boolean> {
-	const [r] = await db()`
+	const [r] = await write`
 		update tenant_membership set github_synced_at = now()
 		where tenant_id = ${tenantId} and account_id = ${userId} and deleted_at is null
 			and (github_synced_at is null or github_synced_at < now() - ${`${STALE_MS} milliseconds`}::interval)

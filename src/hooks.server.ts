@@ -12,7 +12,6 @@ import {
 	githubRolesDue,
 	refreshGithubRoles
 } from '#lib/server/github-roles.ts';
-import { db } from '#lib/server/db.ts';
 import {
 	accessCtx,
 	currentTenant,
@@ -22,6 +21,7 @@ import {
 } from '#lib/server/tenants.ts';
 import { userClient } from '#lib/server/user-token.ts';
 import { waitUntil } from '@vercel/functions';
+import { actAs, setActor, write } from '#lib/server/actor.ts';
 import { sessionUser } from '#lib/server/users.ts';
 import { error, redirect } from '@sveltejs/kit';
 import { sequence, type Handle, type HandleServerError } from '@sveltejs/kit/hooks';
@@ -64,6 +64,7 @@ const app: Handle = async ({ event, resolve }) => {
 		const found = userId ? await sessionUser(userId) : null;
 		if (found && !found.user.disabledAt) {
 			event.locals.user = found.user;
+			setActor(found.user.id);
 			event.locals.memberships = found.memberships;
 			event.locals.tenants = await tenantsOf(found.user.id);
 			event.locals.tenant = currentTenant(event.locals.tenants);
@@ -90,7 +91,7 @@ const app: Handle = async ({ event, resolve }) => {
 					);
 				waitUntil(
 					Promise.resolve(
-						db()`update tenant_membership set last_seen_at = now()
+						write`update tenant_membership set last_seen_at = now()
 							where tenant_id = ${t.id} and account_id = ${uid} and deleted_at is null
 							and (last_seen_at is null or last_seen_at < now() - interval '10 minutes')`
 					).catch(() => {})
@@ -160,7 +161,10 @@ const i18n: Handle = ({ event, resolve }) =>
 		resolve(event, { transformPageChunk: ({ html }) => html.replace('%paraglide.lang%', locale) })
 	);
 
-export const handle = sequence(i18n, app);
+/** What a request changes is logged as its person's (PM90), once `app` has read who that is. */
+const actor: Handle = ({ event, resolve }) => actAs(null, () => resolve(event));
+
+export const handle = sequence(i18n, actor, app);
 
 export const handleError: HandleServerError = async (caught) => {
 	if (caught.kind !== 'unknown') return;

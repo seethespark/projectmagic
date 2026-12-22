@@ -1,4 +1,4 @@
-.PHONY: install hooks screenshots dev test test-unit test-e2e check lint format build migrate seed sync generate standards
+.PHONY: install hooks screenshots dev test test-unit test-e2e check lint format build migrate seed erase sync generate standards
 
 install: node_modules hooks
 node_modules: package.json package-lock.json
@@ -51,6 +51,10 @@ seed: install
 generate: install
 	npx svelte-kit sync
 	npx vitest run -u src/lib/core/backlog.test.ts src/lib/core/progress.test.ts src/lib/server/routes.test.ts
+
+# Erases deleted accounts now, rather than with tomorrow's cron: names and addresses go, the rows stay.
+erase: install
+	node scripts/erase.ts
 
 # Refreshes standards.md from seethespark/standards: the latest release, or pin one with V=v0.1.0.
 standards:

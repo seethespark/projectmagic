@@ -56,6 +56,7 @@ export const ROUTES: Record<string, RouteAccess> = {
 	'/admin/users': { kind: 'platform', action: 'platform.users' },
 	'/admin/support/end': { kind: 'platform', action: 'platform.support' },
 	'/admin/audit': { kind: 'platform', action: 'platform.tenants' },
+	'/admin/audit/changes': { kind: 'platform', action: 'platform.tenants' },
 	'/admin/feedback': { kind: 'platform', action: 'platform.tenants' },
 	// Operations (PM51): Project Magic's own health, metadata only.
 	'/admin/ops': { kind: 'platform', action: 'platform.tenants' },

@@ -2,6 +2,7 @@
 // marks the project to run once more when it finishes, so a burst of pushes is one or two syncs.
 import { waitUntil } from '@vercel/functions';
 import type { Config } from '#lib/core/config.ts';
+import { actAs, write } from './actor.ts';
 import { db } from './db.ts';
 import { settle } from './settle.ts';
 import { asApp, installationClient } from './github-app.ts';
@@ -27,7 +28,7 @@ interface Row {
 
 /** Claims the project's sync, or asks the running one to go again. True when the caller runs it. */
 async function claim(projectId: string): Promise<boolean> {
-	const [r] = await db()<{ run: boolean }[]>`
+	const [r] = await write<{ run: boolean }[]>`
 		update project set
 			sync_started_at = case when sync_started_at is null or sync_started_at < now() - ${`${STUCK_MS} milliseconds`}::interval
 				then now() else sync_started_at end,
@@ -39,7 +40,7 @@ async function claim(projectId: string): Promise<boolean> {
 
 /** Releases the claim; true if another sync was asked for meanwhile, in which case it is kept. */
 async function release(projectId: string): Promise<boolean> {
-	const [r] = await db()<{ again: boolean }[]>`
+	const [r] = await write<{ again: boolean }[]>`
 		update project set
 			sync_started_at = case when sync_again then now() else null end,
 			sync_again = false
@@ -101,17 +102,17 @@ async function runOnce(projectId: string, trigger: Trigger): Promise<SyncSummary
 			!!after &&
 			before !== after &&
 			(!p.last_webhook_at || (!!p.last_sync_at && p.last_webhook_at < p.last_sync_at));
-		await db()`update project set failing_since = null, fail_count = 0
+		await write`update project set failing_since = null, fail_count = 0
 			where project_id = ${projectId}`;
 		// The App got a token for the installation, so a refusal recorded earlier is over (PM53).
-		await db()`update installation set token_error = null, token_error_at = null
+		await write`update installation set token_error = null, token_error_at = null
 			where installation_id = ${p.installation_key} and token_error is not null`.catch(() => {});
 		await job.end('ok', undefined, { ...summary, calls: c.calls(), missedWebhook });
 		return summary;
 	} catch (e) {
 		const message = errorText(e);
-		await db()`update project set last_error = ${message} where project_id = ${projectId}`;
-		await db()`update project set failing_since = coalesce(failing_since, now()), fail_count = fail_count + 1
+		await write`update project set last_error = ${message} where project_id = ${projectId}`;
+		await write`update project set failing_since = coalesce(failing_since, now()), fail_count = fail_count + 1
 			where project_id = ${projectId}`.catch(() => {});
 		await job.end(isRateLimited(message) ? 'rate limited' : 'failed', e, { calls: c.calls() });
 		return null;
@@ -120,9 +121,17 @@ async function runOnce(projectId: string, trigger: Trigger): Promise<SyncSummary
 
 /** Syncs now, unless one is running, in which case that one runs again when it finishes. 'failed'
  * when the sync this call ran failed (PM47: the cron counted those as run). */
-export async function syncNow(
+export function syncNow(
 	projectId: string,
 	trigger: Trigger = 'refresh'
+): Promise<'ran' | 'queued' | 'failed'> {
+	// The sync's changes are its own, whoever's page or edit started it (PM90).
+	return actAs(null, () => syncAsNobody(projectId, trigger));
+}
+
+async function syncAsNobody(
+	projectId: string,
+	trigger: Trigger
 ): Promise<'ran' | 'queued' | 'failed'> {
 	if (!(await claim(projectId))) return 'queued';
 	let ok: boolean;

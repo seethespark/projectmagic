@@ -267,6 +267,7 @@ make test       # unit tests, type check and lint
 make test-e2e   # Playwright
 make build      # a production build
 make seed       # a demo team, people and projects in a local database
+make erase      # erase deleted accounts now, rather than with the daily cron
 make generate   # regenerate the golden parses, the routes snapshot and SvelteKit's types
 ```
 

@@ -4,6 +4,7 @@
 // acknowledged, and starts no sync (specs/tenants.md §5). Each delivery records what came of it
 // (PM52), and one refused for its signature is counted, as that is usually a mismatched secret.
 import { GITHUB_WEBHOOK_SECRET } from '$app/env/private';
+import { write } from '#lib/server/actor.ts';
 import { db } from '#lib/server/db.ts';
 import { edits } from '#lib/server/edits.ts';
 import { recordInstallationEvent } from '#lib/server/installations.ts';
@@ -80,7 +81,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			await outcome('ignored', 'tenant is not active');
 			return json({ ok: true, ignored: 'tenant is not active' });
 		}
-		await db()`update project set last_webhook_at = now() where project_id = ${project.id}`;
+		await write`update project set last_webhook_at = now() where project_id = ${project.id}`;
 		syncInBackground(project.id, 'webhook');
 		// A batch of pending edits that is due is saved on any webhook for the project (PM25).
 		waitUntil(edits.savePendingIfDue(project));

@@ -1,10 +1,12 @@
 // A tenant's people (specs/tenants.md §3.3, §6.4): members and their roles, leaving and removing,
 // invitations, and joining by GitHub access. A tenant always keeps an active admin; the service
 // checks first so it can say why, and the database refuses every other path (001_schema.sql).
+import { askErasure } from './erasure.ts';
 import { createHash } from 'node:crypto';
 import type { ProjectRole, TenantRole } from '#lib/core/access.ts';
 import { isUuid } from '#lib/core/ids.ts';
 import { randomToken } from './crypto.ts';
+import { change, write } from './actor.ts';
 import { db } from './db.ts';
 import type { GitHubAccess } from './installations.ts';
 import { planOf, usageOf } from './plans.ts';
@@ -95,7 +97,7 @@ export async function setMemberRole(
 	if (m.role === 'admin' && !(await otherAdmin(tenantId, userId)))
 		return { ok: false, problem: LAST_ADMIN };
 	try {
-		await db().begin(async (tx) => {
+		await change(async (tx) => {
 			await tx`update tenant_membership set role = ${role}
 				where tenant_id = ${tenantId} and account_id = ${userId} and deleted_at is null`;
 			await tx`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
@@ -155,7 +157,7 @@ export async function removeMember(
 		return { ok: false, problem: LAST_ADMIN };
 	const left = actorId === userId;
 	try {
-		await db().begin(async (tx) => {
+		await change(async (tx) => {
 			await leaveTenant(tx as never, tenantId, userId, left ? 'left' : 'removed');
 			await tx`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 				values (${tenantId}, ${actorId}, ${left ? 'member.left' : 'member.removed'}, ${`user:${userId}`}, null)`;
@@ -255,7 +257,7 @@ export async function createInvitation(
 			problem: problem('plan.member_limit', { limit: plan.limits.members ?? 0 })
 		};
 	const token = randomToken(32);
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		await tx`update invitation set revoked_at = now()
 			where tenant_id = ${tenantId} and deleted_at is null and github_id = ${ghUser.id} and accepted_at is null and revoked_at is null`;
 		await tx`insert into invitation (tenant_id, github_id, github_login, role, project_roles_json, token_hash, invited_by_account_id, expires_at)
@@ -273,7 +275,7 @@ export async function revokeInvitation(
 	id: string
 ): Promise<boolean> {
 	if (!isUuid(id)) return false;
-	const [r] = await db()<{ github_login: string | null }[]>`
+	const [r] = await write<{ github_login: string | null }[]>`
 		update invitation set revoked_at = now()
 		where invitation_id = ${id} and tenant_id = ${tenantId} and deleted_at is null and accepted_at is null and revoked_at is null
 		returning github_login`;
@@ -281,7 +283,7 @@ export async function revokeInvitation(
 	await db()`insert into audit_entry (tenant_id, actor_account_id, action, target)
 		values (${tenantId}, ${actorId}, 'invitation.revoked', ${r.github_login ? `github:${r.github_login}` : `invitation:${id}`})`;
 	// An address is kept no longer than it is needed (PM70).
-	if (!r.github_login) await db()`update invitation set email = null where invitation_id = ${id}`;
+	if (!r.github_login) await write`update invitation set email = null where invitation_id = ${id}`;
 	return true;
 }
 
@@ -304,7 +306,7 @@ export async function acceptInvitation(
 	invitationId: string,
 	held = false
 ): Promise<{ ok: true; tenantId: string } | { ok: false; problem: Problem }> {
-	return db().begin((tx) => acceptIn(tx as never, user, invitationId, held));
+	return change((tx) => acceptIn(tx as never, user, invitationId, held));
 }
 
 /** The same, inside a transaction that may also be making the person (PM70). */
@@ -415,7 +417,7 @@ export async function joinByGithub(
 			full.push(t.name);
 			continue;
 		}
-		const [added] = await db()`
+		const [added] = await write`
 			insert into tenant_membership (tenant_id, account_id, role, source) values (${t.id}, ${userId}, 'member', 'github')
 			on conflict (tenant_id, account_id) where deleted_at is null do nothing returning account_id`;
 		if (!added) continue;
@@ -431,7 +433,7 @@ export async function setJoinByGithub(
 	actorId: string,
 	on: boolean
 ): Promise<void> {
-	await db().begin(async (tx) => {
+	await change(async (tx) => {
 		await tx`insert into tenant_setting (tenant_id, join_by_github) values (${tenantId}, ${on})
 			on conflict (tenant_id) do update set join_by_github = excluded.join_by_github, deleted_at = null`;
 		await tx`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
@@ -446,7 +448,7 @@ export async function deleteAccount(userId: string, why: Problem | null): Promis
 	if (why) return { ok: false, problem: why };
 	if (!isUuid(userId)) return { ok: false, problem: problem('team.not_member') };
 	try {
-		await db().begin(async (tx) => {
+		await change(async (tx) => {
 			const tenants = await tx<{ tenant_id: string }[]>`
 				select tenant_id from tenant_membership where account_id = ${userId} and deleted_at is null`;
 			for (const t of tenants) await leaveTenant(tx as never, String(t.tenant_id), userId, 'left');
@@ -457,6 +459,7 @@ export async function deleteAccount(userId: string, why: Problem | null): Promis
 					github_login = null, login_email = null, refresh_token_enc = null, refresh_token_expires_at = null,
 					current_tenant_id = null
 				where account_id = ${userId} and deleted_at is null`;
+			await askErasure(tx, userId, userId);
 		});
 	} catch (e) {
 		if (isTrigger(e)) return { ok: false, problem: LAST_ADMIN };

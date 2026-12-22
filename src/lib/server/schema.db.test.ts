@@ -17,6 +17,7 @@ const RECORDS = [
 	'webhook_delivery',
 	'feedback',
 	'inference_usage',
+	'erasure_ledger',
 	'sign_in_link',
 	'setup_state'
 ];

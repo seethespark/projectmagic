@@ -3,7 +3,9 @@
 // recorded step by step in cron_run, which the Operations tab and the alerts read. Vercel Cron calls
 // it through /api/cron/sync; a platform admin can run it from the Operations tab.
 import { errorText, type CronStep } from '#lib/core/ops.ts';
+import { actAs } from './actor.ts';
 import { db } from './db.ts';
+import { eraseDue } from './erasure.ts';
 import { edits } from './edits.ts';
 import { activeProjects } from './projects.ts';
 import { reconcileAll } from './billing.ts';
@@ -28,7 +30,11 @@ type StepOutcome = {
 	error?: string;
 };
 
-export async function runCron(trigger: 'cron' | 'admin' = 'cron'): Promise<CronResult> {
+/** The run's changes are the service's, even when an admin started it (PM90). */
+export const runCron = (trigger: 'cron' | 'admin' = 'cron'): Promise<CronResult> =>
+	actAs(null, () => run(trigger));
+
+async function run(trigger: 'cron' | 'admin'): Promise<CronResult> {
 	let runId: string | null = null;
 	try {
 		const [r] = await db()<{ id: string }[]>`
@@ -105,6 +111,14 @@ export async function runCron(trigger: 'cron' | 'admin' = 'cron'): Promise<CronR
 	});
 	await step('purge tenants', async () => {
 		await purgeDeletedTenants();
+	});
+	// Accounts deleted since yesterday: their names and addresses go from the logs too (PM90).
+	await step('erasures', async () => {
+		const r = await eraseDue();
+		return {
+			counts: { erased: r.erased, failed: r.failed },
+			...(r.failed ? { error: `${r.failed} accounts could not be erased` } : {})
+		};
 	});
 	// The daily digest to Slack (PM39), after the sync so it is current.
 	await step('digest', async () => {

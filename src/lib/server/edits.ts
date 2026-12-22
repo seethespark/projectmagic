@@ -8,6 +8,7 @@ import { needsAccept, onBehalf, opNeedsAccept, steering, writtenName } from '#li
 import { applyBatch, describeBatch, due as batchDue, opItem, opName } from '#lib/core/batch.ts';
 import { statusChange, type EditableItem } from '#lib/core/edit-form.ts';
 import { batchPref, listPending, queue } from './batch.ts';
+import { write } from './actor.ts';
 import { db } from './db.ts';
 import { syncUntil } from './sync-runner.ts';
 import { userById, type SessionUser } from './users.ts';
@@ -261,7 +262,7 @@ async function perform(
 					? { state: result.state, detail: result.detail, pr: result.pr ?? null }
 					: null;
 	if (state)
-		await db()`update project set edit_state = ${state.state}, edit_detail = ${state.detail}, edit_pr = ${state.pr}
+		await write`update project set edit_state = ${state.state}, edit_detail = ${state.detail}, edit_pr = ${state.pr}
 			where project_id = ${project.id}`;
 	// Wait until the cache holds the commit, so the page the action redirects to shows the edit.
 	if (result.kind === 'merged' || result.kind === 'pending') {
@@ -305,7 +306,7 @@ export async function mergeEdits(
 		if (!merged) return { ok: false, detail: why };
 	}
 	await gh.send('DELETE', `${repo}/git/refs/heads/${EDIT_BRANCH}`);
-	await db()`update project set edit_state = null, edit_detail = null, edit_pr = null where project_id = ${project.id}`;
+	await write`update project set edit_state = null, edit_detail = null, edit_pr = null where project_id = ${project.id}`;
 	if (merged) await caughtUp(project, (await target(project)).main, merged);
 	return { ok: true, detail: `Merged PR #${row.edit_pr}.` };
 }
@@ -371,7 +372,7 @@ export async function savePending(
 	project: ProjectRow,
 	by: SessionUser | null = null
 ): Promise<SaveResult> {
-	const claimed = await db()<
+	const claimed = await write<
 		{ id: string; user_id: string; file: string | null; op: Op; base: string | null }[]
 	>`update pending_edit set claimed_at = now()
 		where project_id = ${project.id} and deleted_at is null and conflict is null
@@ -388,7 +389,7 @@ export async function savePending(
 	const out: SaveResult = { saved: 0, conflicts: 0, detail: null };
 	const release = (ids: string[]) =>
 		ids.length
-			? db()`update pending_edit set claimed_at = null where pending_edit_id in ${db()(ids)}`
+			? write`update pending_edit set claimed_at = null where pending_edit_id in ${db()(ids)}`
 			: Promise.resolve();
 	let reauth: ReauthRequired | null = null;
 
@@ -473,9 +474,9 @@ export async function savePending(
 				);
 				if (result.kind === 'merged' || result.kind === 'pending' || result.kind === 'unchanged') {
 					if (applied.length)
-						await db()`update pending_edit set deleted_at = now() where pending_edit_id in ${db()(applied)}`;
+						await write`update pending_edit set deleted_at = now() where pending_edit_id in ${db()(applied)}`;
 					for (const c of conflicts)
-						await db()`update pending_edit set conflict = ${c.detail}, claimed_at = null where pending_edit_id = ${c.id}`;
+						await write`update pending_edit set conflict = ${c.detail}, claimed_at = null where pending_edit_id = ${c.id}`;
 					out.saved += applied.length;
 					out.conflicts += conflicts.length;
 				} else {

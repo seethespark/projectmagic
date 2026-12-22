@@ -8,6 +8,7 @@ import { SESSION_SECRET } from '$app/env/private';
 import { confirmEmail, emailProblem } from '#lib/core/email.ts';
 import { formatId, parseId } from '#lib/core/ids.ts';
 import { sign, unsign } from './crypto.ts';
+import { write } from './actor.ts';
 import { db } from './db.ts';
 import { failed } from './ops.ts';
 import { EmailRefused, emailOn, sendEmail } from './postmark.ts';
@@ -98,7 +99,7 @@ export async function emailPrompt(userId: string): Promise<EmailPrompt | null> {
 
 /** They were asked, and gave no address: don't ask again. */
 export async function emailDeclined(userId: string): Promise<void> {
-	await db()`insert into account_email (account_id, asked_at) values (${userId}, now())
+	await write`insert into account_email (account_id, asked_at) values (${userId}, now())
 		on conflict (account_id) do update set asked_at = now(), deleted_at = null`;
 }
 
@@ -121,7 +122,7 @@ export async function setEmail(
 		where account_id = ${user.id} and deleted_at is null`;
 	if (had?.confirmed && had.email?.toLowerCase() === email.toLowerCase())
 		return { ok: true, done: 'That address is already confirmed.' };
-	const [claimed] = await db()`
+	const [claimed] = await write`
 		insert into account_email as e (account_id, email, origin, confirms, confirms_from, confirm_sent_at)
 		values (${user.id}, ${email}, ${origin}, 1, now(), now())
 		on conflict (account_id) do update set
@@ -160,17 +161,17 @@ export async function setEmail(
 
 /** The address can't be used: stop sending to it, and say so in Settings. */
 export async function refusedAddress(userId: string, email: string): Promise<void> {
-	await db()`update account_email set confirmed_at = null, problem = ${REFUSED_ADDRESS}
+	await write`update account_email set confirmed_at = null, problem = ${REFUSED_ADDRESS}
 		where account_id = ${userId} and email = ${email} and deleted_at is null`;
 }
 
 export async function removeEmail(userId: string): Promise<void> {
-	await db()`update account_email set email = null, confirmed_at = null, problem = null, origin = null
+	await write`update account_email set email = null, confirmed_at = null, problem = null, origin = null
 		where account_id = ${userId} and deleted_at is null`;
 }
 
 export async function setEmailDigest(userId: string, on: boolean): Promise<void> {
-	await db()`update account_email set digest = ${on} where account_id = ${userId} and deleted_at is null`;
+	await write`update account_email set digest = ${on} where account_id = ${userId} and deleted_at is null`;
 }
 
 /** The button on a link's page. False if the link is no longer good. */
@@ -180,9 +181,9 @@ export async function useEmailLink(kind: LinkKind, token: string): Promise<boole
 	// The address is checked again here, in case it changed since it was read.
 	const rows =
 		kind === 'confirm'
-			? await db()`update account_email set confirmed_at = coalesce(confirmed_at, now()), problem = null
+			? await write`update account_email set confirmed_at = coalesce(confirmed_at, now()), problem = null
 				where account_id = ${l.userId} and email = ${l.email} and deleted_at is null returning account_id`
-			: await db()`update account_email set digest = false
+			: await write`update account_email set digest = false
 				where account_id = ${l.userId} and email = ${l.email} and deleted_at is null returning account_id`;
 	return rows.length > 0;
 }
