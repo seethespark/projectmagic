@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { page } from '$app/state';
 	import type { boardView } from '#lib/server/project-views.ts';
 	import { goto } from '$app/navigation';
@@ -84,22 +85,23 @@
 	);
 </script>
 
-<svelte:head><title>Board · {page.data.project.name}</title></svelte:head>
+<svelte:head
+	><title>{m.ui_project_title_board({ project: page.data.project.name })}</title></svelte:head
+>
 
 {#if empty}
 	<FirstItem />
 {:else}
 	<div class="tools">
 		<p class="muted small">
-			Columns come from the files and branches, so cards move when the work does. Lanes are the
-			backlog’s sections, in order.
+			{m.ui_board_columns_come_from_the_files()}
 		</p>
 		<FilterBar active={[type, epic, assignee].filter(Boolean).length}>
 			{#if data.types.length}
 				<label
-					>Type
+					>{m.ui_board_type()}
 					<select value={type} onchange={(e) => setFilter('type', e.currentTarget.value)}>
-						<option value="">all</option>
+						<option value="">{m.ui_board_all()}</option>
 						{#each data.types as t (t)}<option value={t}>{t}</option>{/each}
 					</select>
 				</label>
@@ -124,21 +126,20 @@
 		}}
 	>
 		<label
-			>What is {ask.id}
-			{ask.status === 'blocked' ? 'blocked on' : 'waiting on'}?
+			>{ask.status === 'blocked'
+				? m.ui_board_blocked_on({ id: ask.id })
+				: m.ui_board_waiting_on({ id: ask.id })}
 			<input bind:value={ask.waiting} required />
 		</label>
-		<button type="submit">Set {ask.status}</button>
-		<button type="button" class="secondary" onclick={() => (ask = null)}>Cancel</button>
+		<button type="submit">{m.ui_board_set_status({ status: ask.status })}</button>
+		<button type="button" class="secondary" onclick={() => (ask = null)}
+			>{m.ui_project_cancel()}</button
+		>
 	</form>
 {/if}
 {#if moves.message}<p class="move-error" role="alert">{moves.message}</p>{/if}
 {#if page.data.project.canEdit && !empty}<p class="muted small">
-		Drag a card onto another in its column to put it before that one, or onto a lane’s empty space
-		to put it last in that section. Drag it into another column to set its status: {page.data
-			.project.canAccept
-			? 'todo, blocked, built or done'
-			: 'todo or blocked'}. In progress and in review come from branches and pull requests.
+		{page.data.project.canAccept ? m.ui_board_drag_accept() : m.ui_board_drag()}
 	</p>{/if}
 {#if !empty || data.shipped.length}
 	<div
@@ -182,11 +183,14 @@
 									<div class="top">
 										<span class="id">{it.id}</span>{#if it.star}<span class="star">★</span>{/if}
 										<span class="tags">
-											{#if it.pending}<span class="tag pending">pending</span>{/if}
-											{#if it.type === 'bug'}<span class="tag bug">bug</span>{/if}
+											{#if it.pending}<span class="tag pending">{m.ui_row_pending()}</span>{/if}
+											{#if it.type === 'bug'}<span class="tag bug">{m.ui_row_bug()}</span>{/if}
 											{#if it.job}<span class="tag">{it.job}</span>{/if}
-											{#if it.assignee}<span class="tag mono" title="For">{it.assignee}</span>{/if}
-											{#if it.epic}<span class="tag mono" title="Epic">{it.epic}</span>{/if}
+											{#if it.assignee}<span class="tag mono" title={m.ui_filter_for()}
+													>{it.assignee}</span
+												>{/if}
+											{#if it.epic}<span class="tag mono" title={m.ui_filter_epic()}>{it.epic}</span
+												>{/if}
 											{#if it.size}<span class="tag mono">{it.size}</span>{/if}
 										</span>
 									</div>
@@ -208,7 +212,7 @@
 		{#if data.shipped.length}
 			<details open class="lane">
 				<summary
-					>Shipped in the last 30 days <span class="muted">{data.shipped.length}</span></summary
+					>{m.ui_board_shipped_30_days()} <span class="muted">{data.shipped.length}</span></summary
 				>
 				<div class="cells">
 					{#each data.columns as c (c)}

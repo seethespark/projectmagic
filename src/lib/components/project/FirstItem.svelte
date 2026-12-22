@@ -1,8 +1,9 @@
 <script lang="ts">
+	import Words from '#lib/components/Words.svelte';
+	import { m } from '#lib/text.ts';
 	// What an empty List or Board says instead of its filters and columns (PM79).
 	import { page } from '$app/state';
 	import { firstItemPrompt } from '#lib/core/scaffold.ts';
-	import { plural } from '#lib/format.ts';
 
 	let { notes = 0 }: { /** Headings in the backlog that have no id. */ notes?: number } = $props();
 	const project = $derived(page.data.project);
@@ -19,40 +20,37 @@
 </script>
 
 <section class="panel first">
-	<h2>{shipped ? 'Nothing left in the backlog' : 'No items yet'}</h2>
+	<h2>{shipped ? m.ui_first_nothing_left() : m.ui_first_no_items()}</h2>
 	{#if notes}
+		{#snippet example()}<code>{m.ui_first_ab1_title()}</code>{/snippet}
 		<p>
-			The backlog has {plural(notes, 'heading')} without an id, so Project Magic reads {notes === 1
-				? 'it as a note'
-				: 'them as notes'}. An item’s heading starts with an id, such as <code>### AB1 Title</code>.
+			<Words message={m.ui_first_notes} parts={{ example }} values={{ count: notes }} />
 		</p>
 	{/if}
 	{#if project.canEdit}
 		<p>
-			An item is one piece of work: a feature, a chore or a bug. Add {shipped
-				? 'the next one'
-				: 'the first one'} here, or ask your coding agent to fill the backlog for you.
+			{shipped ? m.ui_first_what_next() : m.ui_first_what_first()}
 		</p>
 		<a class="button primary" href="{project.base}/new"
-			>{shipped ? 'Add an item' : 'Add the first item'}</a
+			>{shipped ? m.ui_first_add_an_item() : m.ui_first_add_the_first()}</a
 		>
 		<div class="agent">
-			<h3 id="agent-prompt">Or give this to your coding agent</h3>
+			<h3 id="agent-prompt">{m.ui_first_or_give_this_to_your()}</h3>
 			<blockquote aria-labelledby="agent-prompt">{firstItemPrompt()}</blockquote>
 			<div class="copy">
-				<button type="button" class="button" onclick={copy}>Copy</button>
+				<button type="button" class="button" onclick={copy}>{m.ui_first_copy()}</button>
 				<span class="muted small" role="status"
 					>{copied === 'yes'
-						? 'Copied'
+						? m.ui_first_copied()
 						: copied === 'no'
-							? 'Couldn’t copy. Select the text instead.'
+							? m.ui_first_couldnt_copy()
 							: ''}</span
 				>
 			</div>
-			<p class="muted small">Its items appear here once the pull request is merged.</p>
+			<p class="muted small">{m.ui_first_its_items_appear_here_once()}</p>
 		</div>
 	{:else}
-		<p>Work appears here once someone who can edit this project adds it.</p>
+		<p>{m.ui_first_work_appears_here_once_someone()}</p>
 	{/if}
 </section>
 

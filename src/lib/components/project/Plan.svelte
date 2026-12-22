@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import type { planView } from '#lib/server/project-views.ts';
@@ -15,13 +16,15 @@
 	const base = $derived(page.data.project.base as string);
 </script>
 
-<svelte:head><title>Plan · {page.data.project.name}</title></svelte:head>
+<svelte:head
+	><title>{m.ui_project_title_plan({ project: page.data.project.name })}</title></svelte:head
+>
 
 {#if form?.message}
 	<p class="message" role="alert">
 		{form.message}
 		{#if form.reauth}<a href="/auth/github?next={encodeURIComponent(page.url.pathname)}"
-				>Sign in again</a
+				>{m.ui_team_sign_in_again()}</a
 			>{/if}
 	</p>
 {/if}
@@ -32,8 +35,8 @@
 			{@const complete = g.done === g.total}
 			<details class="group" open={!complete || undefined}>
 				<summary>
-					<h2>{g.title ?? 'Plan'}</h2>
-					<span class="muted">{g.done} of {g.total} done</span>
+					<h2>{g.title ?? m.ui_plan_plan()}</h2>
+					<span class="muted">{m.ui_plan_done_of({ done: g.done, total: g.total })}</span>
 					<span class="bar"
 						><span style="width: {(100 * g.done) / Math.max(1, g.total)}%"></span></span
 					>
@@ -57,17 +60,22 @@
 							<span class="status"><StatusPill status={t.status} /></span>
 							{#if page.data.project.canEditFiles}
 								<details class="edit">
-									<summary class="muted small">Edit</summary>
+									<summary class="muted small">{m.ui_project_edit()}</summary>
 									<form method="POST" action="?/status" use:enhance>
 										<input type="hidden" name="number" value={t.number} />
 										<input type="hidden" name="base" value={t.statusRaw} />
-										<select name="status" aria-label="Status of {t.number}">
+										<select name="status" aria-label={m.ui_plan_status_of({ task: t.number })}>
 											{#each PLAN_STATUSES as st (st)}
 												<option value={st} selected={st === t.status}>{st}</option>
 											{/each}
 										</select>
-										<input name="note" value={t.note} aria-label="Note" placeholder="note" />
-										<button class="button">Save</button>
+										<input
+											name="note"
+											value={t.note}
+											aria-label={m.ui_plan_note()}
+											placeholder={m.ui_plan_note_2()}
+										/>
+										<button class="button">{m.ui_team_save()}</button>
 									</form>
 								</details>
 							{/if}
@@ -79,8 +87,8 @@
 		{#if data.history.length}
 			<details class="group">
 				<summary
-					><h2>Earlier tables</h2>
-					<span class="muted">{data.history.length} rows a later table renumbered</span></summary
+					><h2>{m.ui_plan_earlier_tables()}</h2>
+					<span class="muted">{m.ui_plan_renumbered({ count: data.history.length })}</span></summary
 				>
 				<ol>
 					{#each data.history as t (t.line)}
@@ -95,20 +103,20 @@
 		{/if}
 	</div>
 	<aside>
-		<div class="label">Disagreements</div>
+		<div class="label">{m.ui_plan_disagreements()}</div>
 		{#if data.disagreements.length}
 			<ul>
 				{#each data.disagreements as d, i (i)}<li>{d}</li>{/each}
 			</ul>
 			<p class="muted small">
-				Shown, never resolved: the backlog and the plan are both edited by hand.
+				{m.ui_plan_shown_never_resolved_the_backlog()}
 			</p>
 		{:else}
-			<p class="muted small">The backlog and the plan agree.</p>
+			<p class="muted small">{m.ui_plan_the_backlog_and_the_plan()}</p>
 		{/if}
 		{#if data.unknown.length}
-			<div class="label">Unreadable status cells</div>
-			<p class="small">Tasks {data.unknown.join(', ')}</p>
+			<div class="label">{m.ui_plan_unreadable_status_cells()}</div>
+			<p class="small">{m.ui_plan_tasks({ tasks: data.unknown.join(', ') })}</p>
 		{/if}
 	</aside>
 </div>

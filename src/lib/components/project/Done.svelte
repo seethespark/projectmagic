@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { page } from '$app/state';
 	import type { doneView } from '#lib/server/project-views.ts';
 	import { ago } from '#lib/format.ts';
@@ -9,12 +10,14 @@
 	const unpruned = $derived(data.done.filter((d) => d.unpruned));
 </script>
 
-<svelte:head><title>Done · {page.data.project.name}</title></svelte:head>
+<svelte:head
+	><title>{m.ui_project_title_done({ project: page.data.project.name })}</title></svelte:head
+>
 
 {#if unpruned.length}
-	<h2>Done, still in the backlog</h2>
+	<h2>{m.ui_done_done_still_in_the_backlog()}</h2>
 	<p class="muted small">
-		Marked done in their meta lines; the agents prune these when they next tidy the backlog.
+		{m.ui_done_marked_done_in_their_meta()}
 	</p>
 	<ul>
 		{#each unpruned as d, ix (ix)}
@@ -25,9 +28,9 @@
 	</ul>
 {/if}
 
-<h2>Shipped</h2>
+<h2>{m.ui_done_shipped()}</h2>
 <p class="muted small">
-	Removed from main’s backlog, newest first. Found by walking main’s history.
+	{m.ui_done_removed_from_mains_backlog_newest()}
 </p>
 {#if pruned.length}
 	<ul>
@@ -38,20 +41,20 @@
 					{ago(d.at)}{#if d.commit}
 						· <a href="{data.repoUrl}/commit/{d.commit}"><code>{d.commit.slice(0, 7)}</code></a
 						>{/if}{#if d.pr}
-						· <a href="{data.repoUrl}/pull/{d.pr}">PR #{d.pr}</a>{/if}
+						· <a href="{data.repoUrl}/pull/{d.pr}">{m.ui_evidence_pr({ number: d.pr })}</a>{/if}
 				</span>
 			</li>
 		{/each}
 	</ul>
 {:else}
-	<p class="muted">Nothing has shipped yet.</p>
+	<p class="muted">{m.ui_done_nothing_has_shipped_yet()}</p>
 {/if}
 
 {#if data.deleted.length}
 	<details class="deleted">
-		<summary>Deleted ({data.deleted.length})</summary>
+		<summary>{m.ui_done_deleted_count({ count: data.deleted.length })}</summary>
 		<p class="muted small">
-			Deleted with Project Magic’s Remove, so never shipped. Their ids are not used again.
+			{m.ui_done_deleted_with_project_magics_remove()}
 		</p>
 		<ul>
 			{#each data.deleted as d (d.id)}
