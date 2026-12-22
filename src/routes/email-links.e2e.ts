@@ -24,9 +24,10 @@ async function withDb<T>(fn: (sql: postgres.Sql) => Promise<T>): Promise<T> {
 
 test('a sign-in link signs in the person it was sent to', async ({ page }) => {
 	const t = token();
+	// Made two hours ago, so that it doesn't count against the links Dee may ask for in a minute.
 	await withDb(
-		(sql) => sql`insert into sign_in_link (token_hash, account_id, next, expires_at)
-			select ${t.hash}, account_id, '/', now() + interval '15 minutes'
+		(sql) => sql`insert into sign_in_link (token_hash, account_id, next, expires_at, created_at)
+			select ${t.hash}, account_id, '/', now() + interval '15 minutes', now() - interval '2 hours'
 			from account where login_email = 'dee@example.com' and deleted_at is null`
 	);
 	await page.goto(`/signin/email/${t.text}`);

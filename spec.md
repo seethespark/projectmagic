@@ -1885,9 +1885,14 @@ test/fixtures/     two made-up projects' files (Orchard, Lantern), test/golden/ 
 - **Vitest** for the core and the shell (`src/**/*.test.ts`, Node environment, every test must
   assert), including the route table, webhook signatures, the write path against a fake GitHub, the
   settle loop and snapshot tests of states. `tenancy.test.ts` runs the cross-tenant isolation checks against Postgres when `TEST_DATABASE_URL` is set, and is skipped
-  otherwise. **Playwright** (`*.e2e.ts`, against a production build on port 4173): the signed-out home
-  page, the sign-in redirect for a project page, a 404, and navigation. In CI both jobs have a Postgres 18, and
-  Playwright's is migrated and seeded (`make seed`), as those pages read it (BUG23).
+  otherwise. **Playwright** (`*.e2e.ts`, against a production build on port 4173): the signed-out pages, the security headers, the
+  pages opened from an email, and **the main journeys** (`journeys.e2e.ts`, PM100): signing in with GitHub, making a
+  team, connecting GitHub and seeing the project read, adding, editing, accepting and saving items, signing in by
+  email and commenting with no GitHub account, and the platform admin's view of a team. GitHub and Postmark are stood
+  in for by `test/e2e/stand-in.mjs`, which the web server loads before the app: it answers `fetch` to those two from
+  repositories it keeps in memory, so the build and the app's code are the real ones. In CI both jobs have a Postgres
+  18, and Playwright's is migrated and seeded (`make seed`, BUG23). The tests that change the database run only with
+  `CI` set.
 - **`make`** targets: `install` (`npm ci`), `dev`, `test` (`test-unit`, `check` and `lint`),
   `test-unit` (`vitest --run`), `test-e2e`, `check` (`svelte-kit sync` and `svelte-check`), `lint`
   (`prettier --check .` and `eslint .`), `format`, `build`, `migrate`, and `sync` (`scripts/sync.ts`:
