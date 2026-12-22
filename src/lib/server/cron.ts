@@ -2,6 +2,7 @@
 // housekeeping. Each step runs on its own, so one that fails doesn't stop the rest, and the run is
 // recorded step by step in cron_run, which the Operations tab and the alerts read. Vercel Cron calls
 // it through /api/cron/sync; a platform admin can run it from the Operations tab.
+import { purgeCommunicationLog } from './communication-log.ts';
 import { errorText, type CronStep } from '#lib/core/ops.ts';
 import { m } from '#lib/text.ts';
 import { actAs } from './actor.ts';
@@ -103,7 +104,9 @@ async function run(trigger: 'cron' | 'admin'): Promise<CronResult> {
 		await db()`update job_run set outcome = 'stuck', ended_at = now(), error = 'never finished'
 			where outcome = 'running' and started_at < now() - interval '15 minutes'`;
 		await tidyEmailPeople();
-		return { counts: await purgeOpsRecords() };
+		return {
+			counts: { ...(await purgeOpsRecords()), communication_log: await purgeCommunicationLog() }
+		};
 	});
 	// The provider is the authority on subscriptions: copy its state, and move tenants to their tier (§7.3).
 	await step('billing', async () => {

@@ -223,6 +223,9 @@ describe.skipIf(!sql)('the Slack app', () => {
 		expect(l.digest_sent_on).toBeNull();
 		slack['chat.postMessage'] = () => ({ error: 'token_revoked' });
 		await S.sendSlackDigests();
+		const kept = await sql!<{ outcome: string }[]>`
+			select outcome from communication_log order by communication_log_id desc limit 2`;
+		expect(kept.map((r) => r.outcome)).toEqual(['refused', 'failed']);
 		expect(await sql!`select 1 from slack_installation where deleted_at is null`).toHaveLength(0);
 		const [a] =
 			await sql!`select data_json from audit_entry where action = 'tenant.slack_app.removed'`;

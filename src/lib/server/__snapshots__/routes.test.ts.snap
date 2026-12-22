@@ -17,6 +17,7 @@ exports[`every route has an access rule (spec §11.2) > lists what each route ch
   "/admin/ops/project/[id]": "platform: platform.tenants",
   "/admin/ops/webhooks": "platform: platform.tenants",
   "/admin/settings": "platform: platform.settings",
+  "/admin/support": "platform: platform.support",
   "/admin/support/end": "platform: platform.support",
   "/admin/tenants": "platform: platform.tenants",
   "/admin/tenants/[id]": "platform: platform.tenants",

@@ -1,6 +1,9 @@
 // The emails Project Magic sends (PM44), as a subject, HTML and plain text. Titles and reasons come
 // from repositories, so everything is escaped. Nothing in them is tracked, and there are no images.
+// The words are the catalogue's (PM99): en-GB is the only locale, so no recipient has another.
+import { m } from '#lib/paraglide/messages.js';
 import { problem, type Problem } from './problem.ts';
+import { splitSlots } from './words.ts';
 import { KIND, type DigestItem, type DigestProject } from './evidence.ts';
 
 export interface Email {
@@ -34,24 +37,25 @@ export function emailProblem(raw: string): Problem | null {
 	return null;
 }
 
-const NO_REPLY = 'Replies to this address aren’t read. To reach us, use Feedback in Project Magic';
-
 export function confirmEmail(login: string, url: string, origin: string): Email {
-	const ask = `@${login} on Project Magic gave this address for a daily email of what is waiting on a person in their projects.`;
-	const ignore =
-		'If that wasn’t you, ignore this email: nothing more is sent unless the address is confirmed.';
+	const ask = m.email_confirm_ask({ who: `@${login}` });
+	const ignore = m.email_confirm_ignore();
+	const reply = m.email_no_reply();
 	return {
-		subject: 'Confirm your email address for Project Magic',
+		subject: m.email_confirm_subject(),
 		html: page(
-			`<p>${esc(ask)}</p><p>${link(url, 'Confirm this address')}</p><p>The link works for three days.</p><p>${esc(ignore)}</p>`,
-			`${NO_REPLY} (${link(origin, new URL(origin).host)}).`
+			`<p>${esc(ask)}</p><p>${link(url, m.email_confirm_link())}</p><p>${esc(m.email_confirm_works())}</p><p>${esc(ignore)}</p>`,
+			`${esc(reply)} (${link(origin, new URL(origin).host)}).`
 		),
-		text: `${ask}\n\nConfirm this address (the link works for three days):\n${url}\n\n${ignore}\n\n${NO_REPLY} (${origin}).\n`
+		text: `${ask}\n\n${m.email_confirm_text_link()}\n${url}\n\n${ignore}\n\n${reply} (${origin}).\n`
 	};
 }
 
 const about = (i: DigestItem) => {
-	const age = i.days === null ? '' : i.days === 0 ? ', today' : `, ${i.days}d`;
+	const age =
+		i.days === null
+			? ''
+			: `, ${i.days === 0 ? m.email_digest_today() : m.email_digest_days({ days: i.days })}`;
 	return `${KIND[i.kind]}${age}`;
 };
 const why = (i: DigestItem) => (i.waiting && i.kind !== 'reply' ? i.waiting : null);
@@ -73,12 +77,8 @@ export function digestEmail(
 	const some = projects.filter((p) => p.items.length);
 	if (!some.length && !notices.length) return null;
 	const total = some.reduce((n, p) => n + p.items.length, 0);
-	const waiting = total
-		? `${total} ${total === 1 ? 'item is' : 'items are'} waiting on a person`
-		: null;
-	const needs = notices.length
-		? `${notices.length} ${notices.length === 1 ? 'thing needs' : 'things need'} you`
-		: null;
+	const waiting = total ? m.email_digest_waiting({ count: total }) : null;
+	const needs = notices.length ? m.email_digest_needs({ count: notices.length }) : null;
 	const html: string[] = [];
 	const text: string[] = [];
 	if (needs) {
@@ -111,32 +111,42 @@ export function digestEmail(
 		}
 		const more = p.items.length - MOST;
 		if (more > 0) {
-			html.push(`<li>${link(p.url, `and ${more} more`)}</li>`);
-			text.push(`- and ${more} more`);
+			html.push(`<li>${link(p.url, m.email_digest_more({ count: more }))}</li>`);
+			text.push(`- ${m.email_digest_more({ count: more })}`);
 		}
 		html.push('</ul>');
 	}
+	const summary = needs && waiting ? m.email_digest_both({ needs, waiting }) : (needs ?? waiting)!;
+	// The sentence is one message, with its two links where it says.
+	const foot = splitSlots(m.email_digest_foot, ['stop', 'settings'])
+		.map((part) =>
+			'slot' in part
+				? part.slot === 'stop'
+					? link(links.unsubscribe, m.email_digest_stop_link())
+					: link(links.settings, m.email_digest_settings_link())
+				: esc(part.text)
+		)
+		.join('');
+	const reply = m.email_no_reply();
 	return {
-		subject: `${[needs, waiting].filter(Boolean).join(', and ')} in Project Magic`,
-		html: page(
-			html.join(''),
-			`You asked for this daily email. ${link(links.unsubscribe, 'Stop it')}, or change it in ${link(links.settings, 'your settings')}. ${NO_REPLY}.`
-		),
-		text: `${text.join('\n')}\n\nYou asked for this daily email.\nStop it: ${links.unsubscribe}\nYour settings: ${links.settings}\n${NO_REPLY}.\n`
+		subject: m.email_digest_subject({ summary }),
+		html: page(html.join(''), `${foot} ${esc(reply)}.`),
+		text: `${text.join('\n')}\n\n${m.email_digest_why()}\n${m.email_digest_text_stop({ url: links.unsubscribe })}\n${m.email_digest_text_settings({ url: links.settings })}\n${reply}.\n`
 	};
 }
 
 /** A sign-in link, for someone with no GitHub account (PM70). */
 export function signInEmail(url: string, minutes: number): Email {
-	const use = `It works once, for ${minutes} minutes.`;
-	const ignore = 'If you didn’t ask to sign in, ignore this email: nobody can sign in without it.';
+	const use = m.email_signin_use({ minutes });
+	const ignore = m.email_signin_ignore();
+	const reply = m.email_no_reply();
 	return {
-		subject: 'Your sign-in link for Project Magic',
+		subject: m.email_signin_subject(),
 		html: page(
-			`<p>${link(url, 'Sign in to Project Magic')}</p><p>${esc(use)}</p><p>${esc(ignore)}</p>`,
-			`${NO_REPLY}.`
+			`<p>${link(url, m.email_signin_link())}</p><p>${esc(use)}</p><p>${esc(ignore)}</p>`,
+			`${esc(reply)}.`
 		),
-		text: `Sign in to Project Magic:\n${url}\n\n${use}\n\n${ignore}\n\n${NO_REPLY}.\n`
+		text: `${m.email_signin_text_link()}\n${url}\n\n${use}\n\n${ignore}\n\n${reply}.\n`
 	};
 }
 
@@ -144,18 +154,18 @@ export function signInEmail(url: string, minutes: number): Email {
  * nothing, so a name a mail program might turn into a link is left out, and no name is in the subject. */
 export function inviteEmail(team: string, url: string, origin: string): Email {
 	const plain = /[/\\@]|\S[.:]\S/.test(team) ? null : team;
-	const what = plain
-		? `You are invited to join the team “${plain}”`
-		: 'You are invited to join a team';
-	const where = `${what} on Project Magic, which shows what is planned, in progress and done in its projects.`;
-	const how = 'You don’t need a GitHub account. The link works for 14 days.';
-	const ignore = 'If you weren’t expecting this, ignore it: nothing happens unless you accept.';
+	const where = plain ? m.email_invite_named({ team: plain }) : m.email_invite_unnamed();
+	const how = m.email_invite_how();
+	const ignore = m.email_invite_ignore();
+	const foot = splitSlots(m.email_invite_foot, ['site'])
+		.map((part) => ('slot' in part ? link(origin, new URL(origin).host) : esc(part.text)))
+		.join('');
 	return {
-		subject: 'You are invited to a team on Project Magic',
+		subject: m.email_invite_subject(),
 		html: page(
-			`<p>${esc(where)}</p><p>${link(url, 'See the invitation')}</p><p>${esc(how)}</p><p>${esc(ignore)}</p>`,
-			`Sent by ${link(origin, new URL(origin).host)} because a team’s admin typed this address. Replies aren’t read.`
+			`<p>${esc(where)}</p><p>${link(url, m.email_invite_link())}</p><p>${esc(how)}</p><p>${esc(ignore)}</p>`,
+			foot
 		),
-		text: `${where}\n\nSee the invitation:\n${url}\n\n${how}\n\n${ignore}\n\nSent by ${origin} because a team’s admin typed this address. Replies aren’t read.\n`
+		text: `${where}\n\n${m.email_invite_text_link()}\n${url}\n\n${how}\n\n${ignore}\n\n${m.email_invite_foot({ site: origin })}\n`
 	};
 }

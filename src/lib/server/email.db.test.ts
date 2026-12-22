@@ -114,6 +114,15 @@ describe.skipIf(!sql)('email', () => {
 		expect(await digests()).toMatchObject({ sent: 0 });
 		expect(await E.useEmailLink('confirm', t)).toBe(true);
 		expect(await digests()).toMatchObject({ sent: 1 });
+		const kept = await sql!<{ kind: string; outcome: string }[]>`
+			select * from communication_log order by communication_log_id desc limit 2`;
+		expect(kept.map((r) => [r.kind, r.outcome])).toEqual([
+			['daily_email', 'sent'],
+			['email_confirm', 'sent']
+		]);
+		// The link confirms the address, and the digest quotes repositories: neither is kept.
+		expect(JSON.stringify(kept)).not.toContain(t);
+		expect(JSON.stringify(kept)).not.toContain('/p/secret');
 	});
 
 	it('refuses a link that is forged, old, of the other kind, or for an address since changed', async () => {

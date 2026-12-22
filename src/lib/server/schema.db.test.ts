@@ -19,7 +19,8 @@ const RECORDS = [
 	'inference_usage',
 	'erasure_ledger',
 	'sign_in_link',
-	'setup_state'
+	'setup_state',
+	'communication_log'
 ];
 /** `platform_setting` is read no more once `setting` is there; a later migration drops it (PM94). */
 const UNDESIGNED = ['platform_setting', 'schema_migration'];

@@ -1,6 +1,7 @@
 // The daily digest (PM39): what waits on a person across a tenant's projects, posted to the Slack
 // incoming webhook a tenant admin set. Sent by the daily cron after the sync, at most once a day,
 // and never when nothing waits.
+import { logged, NotSent } from './communication-log.ts';
 import { sayCode } from '#lib/text.ts';
 import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { founderQueue } from '#lib/core/delivery.ts';
@@ -109,20 +110,41 @@ export async function digestFor(tenantId: string, origin: string, now = Date.now
 }
 
 /** Posts to a Slack incoming webhook; the alerts (PM55) use it too. */
-export async function post(webhook: string, message: { text: string }): Promise<void> {
+export async function post(
+	webhook: string,
+	message: { text: string },
+	about: { kind: 'alert' } | { kind: 'team_digest'; tenantId: string }
+): Promise<void> {
+	await logged(
+		{
+			...about,
+			channel: 'slack',
+			// A digest's first line is its count; the rest quotes repositories and isn't kept.
+			subject:
+				about.kind === 'team_digest' ? message.text.split('\n')[0].replaceAll('*', '') : null,
+			body: message.text
+		},
+		() => deliver(webhook, message)
+	);
+}
+
+async function deliver(webhook: string, message: { text: string }): Promise<void> {
 	const res = await fetch(webhook, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify(message),
 		signal: AbortSignal.timeout(10_000)
 	});
-	if (!res.ok)
-		throw new Error(
-			sayCode('slack.webhook_refused', {
-				status: res.status,
-				said: (await res.text()).slice(0, 200)
-			})
-		);
+	if (!res.ok) {
+		const said = sayCode('slack.webhook_refused', {
+			status: res.status,
+			said: (await res.text()).slice(0, 200)
+		});
+		// A 4xx is Slack saying no; anything else, or being told to slow down, is a failure.
+		if (res.status >= 400 && res.status < 500 && res.status !== 429)
+			throw new NotSent('refused', said);
+		throw new Error(said);
+	}
 }
 
 /** Sends one tenant's digest now (the settings page's *Send now*). False when nothing waits. */
@@ -133,7 +155,10 @@ export async function sendDigestNow(tenantId: string, origin: string): Promise<b
 	const message = await digestFor(tenantId, origin);
 	if (!message) return false;
 	try {
-		await post(decrypt(r.slack_webhook_enc, TOKEN_ENCRYPTION_KEY), message);
+		await post(decrypt(r.slack_webhook_enc, TOKEN_ENCRYPTION_KEY), message, {
+			kind: 'team_digest',
+			tenantId
+		});
 	} catch (e) {
 		await digestFailed(tenantId, e);
 		throw e;
@@ -176,7 +201,11 @@ export async function sendDigests(): Promise<{ sent: number; failed: number }> {
 		try {
 			if (!r.digest_origin) continue;
 			const message = await digestFor(String(r.tenant_id), r.digest_origin);
-			if (message) await post(decrypt(r.slack_webhook_enc, TOKEN_ENCRYPTION_KEY), message);
+			if (message)
+				await post(decrypt(r.slack_webhook_enc, TOKEN_ENCRYPTION_KEY), message, {
+					kind: 'team_digest',
+					tenantId: String(r.tenant_id)
+				});
 			await write`update tenant_setting set digest_sent_on = current_date
 				where tenant_id = ${r.tenant_id}`;
 			if (message) sent++;

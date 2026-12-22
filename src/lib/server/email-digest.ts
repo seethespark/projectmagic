@@ -59,7 +59,7 @@ export async function sendEmailDigests(
 				notices
 			);
 			if (email) {
-				await sendEmail(r.email, email, unsubscribe);
+				await sendEmail(r.email, email, { kind: 'daily_email', accountId: userId }, unsubscribe);
 				out.sent++;
 			}
 			bad = 0;

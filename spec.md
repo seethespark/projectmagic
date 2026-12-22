@@ -1986,8 +1986,36 @@ times and numbers go through `Intl` in it: `ago()` in `#lib/format.ts` is `Intl.
 Every error the server answers with is a code: forms, endpoints, error pages, the edit path, Slack's replies and the
 admin's fixes. `sayCode(code, params)` gives its words at the edge, and `errorBody()` the body of an error page.
 `problem.test.ts` refuses a sentence where a code belongs. The words of the Slack forms, the daily messages, the
-attention list and the components not yet moved are PM93; an email's are PM99. PM93 has moved sign-in,
+attention list and the components not yet moved are PM93; an email's are in the catalogue (PM99). PM93 has moved sign-in,
 invitations, settings and the team's pages so far.
+
+### 12.2 The record of what was sent (PM99)
+
+Every email and Slack message is written to `communication_log` before it is sent and closed after, as
+`sent`, `refused`, `failed` or `not set up` (`server/communication-log.ts`; `docs/data-design-2.md` §2). Each
+kind is declared once, in `core/communication.ts`, with its category and whether its words may be kept:
+
+| Kind | Sent by | Kept | Words kept |
+| --- | --- | --- | --- |
+| `sign_in`, `invitation`, `email_confirm` | email | 400 days | no: each carries a link that signs in, joins or confirms |
+| `daily_email`, `daily_slack`, `team_digest` | email, Slack | 400 days | the count only: the rest quotes repositories |
+| `slack_reply` | Slack | 400 days | no |
+| `alert` | the platform's Slack webhook | 90 days | yes |
+
+A fault in the record is reported and never stops the message. Before migration `004` there is no table: messages
+go as before and nothing is recorded. An address or Slack user is cleared, by database triggers, when an invitation
+closes, or its owner removes or changes the address or unlinks Slack; erasing an account clears its rows and any
+whose words name the person; a deleted team's rows go with its purge; the daily tidy removes rows past their keeping.
+**Admin → Support** (platform admins) lists the latest 200, with who each went to masked.
+
+**Threats (STRIDE).**
+- *Spoofing:* rows are written only by the senders, never from a request's own fields.
+- *Tampering:* no route changes or removes a row.
+- *Repudiation:* the row is written before the message goes, so a send that dies half way shows as `sending`.
+- *Information disclosure:* no sign-in, invitation or confirmation link is stored, nor what a repository says; an
+  error is redacted before it is kept; only a platform admin sees the list, and addresses reach the page masked.
+- *Denial of service:* one row for each message, which the senders' own limits bound; rows expire.
+- *Elevation of privilege:* the list is `platform.support`; the record grants nothing.
 
 ## 13. Built since v0.1, and later
 

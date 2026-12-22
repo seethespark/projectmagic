@@ -62,9 +62,13 @@ export async function setAlertWebhook(
 export async function testAlert(): Promise<void> {
 	const c = await config();
 	if (!c.webhookEnc) throw new Error(sayCode('slack.no_webhook'));
-	await post(decrypt(c.webhookEnc, TOKEN_ENCRYPTION_KEY), {
-		text: `:wave: Project Magic alerts reach this channel. <${c.origin ?? ''}/admin/ops|Operations>`
-	});
+	await post(
+		decrypt(c.webhookEnc, TOKEN_ENCRYPTION_KEY),
+		{
+			text: `:wave: Project Magic alerts reach this channel. <${c.origin ?? ''}/admin/ops|Operations>`
+		},
+		{ kind: 'alert' }
+	);
 }
 
 export interface OpenAlert {
@@ -124,13 +128,13 @@ export async function checkAlerts(o: { daily?: boolean } = {}): Promise<Record<s
 			c.origin
 		);
 		if (message) {
-			await post(webhook, message);
+			await post(webhook, message, { kind: 'alert' });
 			sent++;
 			if (opened.length)
 				await db()`update operations_alert set notified_at = now() where key in ${db()(opened.map((a) => a.key))}`;
 		}
 		if (o.daily) {
-			await post(webhook, summaryMessage(current, c.origin));
+			await post(webhook, summaryMessage(current, c.origin), { kind: 'alert' });
 			sent++;
 		}
 	}

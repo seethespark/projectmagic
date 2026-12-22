@@ -54,6 +54,7 @@ export const ROUTES: Record<string, RouteAccess> = {
 	'/admin/settings': { kind: 'platform', action: 'platform.settings' },
 	'/admin/tiers': { kind: 'platform', action: 'platform.tiers' },
 	'/admin/users': { kind: 'platform', action: 'platform.users' },
+	'/admin/support': { kind: 'platform', action: 'platform.support' },
 	'/admin/support/end': { kind: 'platform', action: 'platform.support' },
 	'/admin/audit': { kind: 'platform', action: 'platform.tenants' },
 	'/admin/audit/changes': { kind: 'platform', action: 'platform.tenants' },

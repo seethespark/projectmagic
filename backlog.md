@@ -187,7 +187,7 @@ Setup guides give the exact values to copy for the GitHub App, Slack and email. 
 the same PR as the feature it describes, and the conventions say so.
 
 ### PM99 A communication log for every email
-**Status:** todo · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `feat/pm99-communication-log` · **Change:** reviewed
 
 `features.md` *Email*. Every message is recorded in `communication_log` before it is sent. Each kind is
 declared with its category, which sets retention: operational 400 days, internal 90. A kind carrying a

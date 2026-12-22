@@ -185,8 +185,12 @@ export async function purgeDeletedTenants(): Promise<number> {
 			or exists (select 1 from tenant_setting s where s.tenant_id = t.tenant_id and s.deleted_at is null)
 			or exists (select 1 from audit_entry a where a.tenant_id = t.tenant_id
 				and (a.target is not null or a.data_json is not null)))`;
+	// Its messages go too (PM99), once the table is there.
+	const [{ logs }] = await db()<{ logs: string | null }[]>`
+		select to_regclass('communication_log')::text as logs`;
 	for (const { tenant_id: id } of due)
 		await change(async (tx) => {
+			if (logs) await tx`delete from communication_log where tenant_id = ${id}`;
 			await tx`delete from cache.branch_file where project_id in (select project_id from project where tenant_id = ${id})`;
 			await tx`delete from cache.branch where project_id in (select project_id from project where tenant_id = ${id})`;
 			await tx`delete from cache.done_item where project_id in (select project_id from project where tenant_id = ${id})`;

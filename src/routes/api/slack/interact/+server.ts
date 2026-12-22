@@ -155,7 +155,8 @@ export const POST: RequestHandler = async ({ request }) => {
 				slackUser,
 				person
 					? await raiseFromSlack(person, team, { ...r, link }, await originFor(team))
-					: sayCode('slack.not_linked')
+					: sayCode('slack.not_linked'),
+				person ?? undefined
 			);
 		});
 		return text('');

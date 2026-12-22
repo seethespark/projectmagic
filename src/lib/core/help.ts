@@ -67,6 +67,7 @@ export const HELP_FOR: Record<string, string> = {
 	'/admin/users': 'run-your-own',
 	'/admin/installations': 'run-your-own',
 	'/admin/settings': 'run-your-own#decide-who-can-create-a-team',
+	'/admin/support': 'run-your-own#see-what-was-sent',
 	'/admin/feedback': 'run-your-own',
 	'/admin/audit': 'run-your-own#see-what-changed',
 	'/admin/audit/changes': 'run-your-own#see-what-changed'

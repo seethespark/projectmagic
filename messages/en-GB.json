@@ -1071,5 +1071,81 @@
 	"settings_group_slack": "Slack",
 	"settings_group_email": "Email",
 	"settings_group_inference": "Model",
-	"settings_group_billing": "Billing"
+	"settings_group_billing": "Billing",
+	"sent_page_title": "Support · Admin · Project Magic",
+	"sent_intro": "The latest 200 emails and Slack messages Project Magic has sent. Who each went to is masked. Sign-in links and what a repository says are never kept.",
+	"sent_needs_migration": "This needs the latest database migration.",
+	"sent_none": "Nothing has been sent yet.",
+	"sent_when": "When",
+	"sent_what": "What",
+	"sent_channel": "By",
+	"sent_to": "To",
+	"sent_team": "Team",
+	"sent_outcome": "Outcome",
+	"sent_channel_email": "Email",
+	"sent_channel_slack": "Slack",
+	"sent_kind_sign_in": "Sign-in link",
+	"sent_kind_invitation": "Invitation",
+	"sent_kind_email_confirm": "Address confirmation",
+	"sent_kind_daily_email": "Daily email",
+	"sent_kind_daily_slack": "Daily Slack message",
+	"sent_kind_slack_reply": "Slack reply",
+	"sent_kind_team_digest": "Team digest",
+	"sent_kind_alert": "Alert",
+	"sent_outcome_sending": "Sending",
+	"sent_outcome_sent": "Sent",
+	"sent_outcome_refused": "Refused",
+	"sent_outcome_failed": "Failed",
+	"sent_outcome_not_set_up": "Not set up",
+	"email_no_reply": "Replies to this address aren’t read. To reach us, use Feedback in Project Magic",
+	"email_confirm_subject": "Confirm your email address for Project Magic",
+	"email_confirm_ask": "{who} on Project Magic gave this address for a daily email of what is waiting on a person in their projects.",
+	"email_confirm_ignore": "If that wasn’t you, ignore this email: nothing more is sent unless the address is confirmed.",
+	"email_confirm_link": "Confirm this address",
+	"email_confirm_works": "The link works for three days.",
+	"email_confirm_text_link": "Confirm this address (the link works for three days):",
+	"email_digest_waiting": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} item is waiting on a person",
+				"countPlural=other": "{count} items are waiting on a person"
+			}
+		}
+	],
+	"email_digest_needs": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} thing needs you",
+				"countPlural=other": "{count} things need you"
+			}
+		}
+	],
+	"email_digest_both": "{needs}, and {waiting}",
+	"email_digest_subject": "{summary} in Project Magic",
+	"email_digest_more": "and {count} more",
+	"email_digest_today": "today",
+	"email_digest_days": "{days}d",
+	"email_digest_stop_link": "Stop it",
+	"email_digest_settings_link": "your settings",
+	"email_digest_foot": "You asked for this daily email. {stop}, or change it in {settings}.",
+	"email_digest_text_stop": "Stop it: {url}",
+	"email_digest_text_settings": "Your settings: {url}",
+	"email_signin_subject": "Your sign-in link for Project Magic",
+	"email_signin_link": "Sign in to Project Magic",
+	"email_signin_text_link": "Sign in to Project Magic:",
+	"email_signin_use": "It works once, for {minutes} minutes.",
+	"email_signin_ignore": "If you didn’t ask to sign in, ignore this email: nobody can sign in without it.",
+	"email_invite_subject": "You are invited to a team on Project Magic",
+	"email_invite_named": "You are invited to join the team “{team}” on Project Magic, which shows what is planned, in progress and done in its projects.",
+	"email_invite_unnamed": "You are invited to join a team on Project Magic, which shows what is planned, in progress and done in its projects.",
+	"email_invite_how": "You don’t need a GitHub account. The link works for 14 days.",
+	"email_invite_link": "See the invitation",
+	"email_invite_text_link": "See the invitation:",
+	"email_invite_ignore": "If you weren’t expecting this, ignore it: nothing happens unless you accept.",
+	"email_invite_foot": "Sent by {site} because a team’s admin typed this address. Replies aren’t read.",
+	"email_digest_why": "You asked for this daily email."
 }
