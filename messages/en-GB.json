@@ -2173,5 +2173,236 @@
 	"tenant_notice_deleted": "This team has been deleted.",
 	"quota_members": "Members",
 	"quota_projects": "Projects",
-	"quota_ai_tokens_daily": "AI tokens a day"
+	"quota_ai_tokens_daily": "AI tokens a day",
+	"attention_remedy_rate_limit": "GitHub’s rate limit: it clears when the budget resets. If it keeps happening, the cron or webhooks are syncing too often for this installation.",
+	"attention_remedy_refused": "GitHub refused the App. Check that the installation still includes this repository (GitHub → Settings → Applications), then Sync now.",
+	"attention_remedy_not_found": "GitHub can’t find the repository: it may have been renamed, deleted or removed from the installation. Sync installations, then Sync now.",
+	"attention_remedy_slow": "GitHub was slow or down. Sync now; if it persists, check githubstatus.com.",
+	"attention_remedy_sync": "Sync now. If it fails again, the error below is the place to start; it is recorded under Background work.",
+	"attention_cron_never": "The daily cron has never run",
+	"attention_cron_never_detail": "No cron run is recorded, so missed webhooks, billing and digests are never caught up.",
+	"attention_cron_never_remedy": "Check that vercel.json’s cron is deployed and CRON_SECRET is set in the project’s environment. Run it now to test.",
+	"attention_cron_late": "The daily cron has stopped",
+	"attention_cron_late_remedy": "Check Vercel’s Cron Jobs page for the project, that CRON_SECRET is set, and that the plan still allows crons. Run it now to catch up.",
+	"attention_cron_steps_remedy": "The other steps still ran. Fix the cause, then run the cron again.",
+	"attention_cron_run_again": "Run the cron again",
+	"attention_migrations": "The database is behind the code",
+	"attention_migrations_remedy": "Run `make migrate` with the production DATABASE_URL.",
+	"attention_token_remedy": "None of this installation’s projects can sync. Check the App’s private key (Admin → Settings) and that the installation still exists; Check again once fixed.",
+	"attention_suspended_remedy": "The account’s owner unsuspends it on GitHub. Nothing to do here unless they ask.",
+	"attention_unclaimed_detail": "It syncs nothing until a tenant claims it.",
+	"attention_unclaimed_remedy": "Ask whoever installed it to finish setting up, or remove it on GitHub.",
+	"attention_stuck_remedy": "Clear the claim and sync again. If it recurs, the project may be too big for one function’s time.",
+	"attention_missed_remedy": "Check the App’s webhook on GitHub (Settings → Developer settings → the App → Advanced): recent deliveries, the URL, and that the webhook secret in Admin → Settings matches.",
+	"attention_deferred_detail": "Its time budget runs out first.",
+	"attention_deferred_remedy": "Raise CRON_BUDGET_MS in sync-runner.ts, or sync it now by hand.",
+	"attention_claimed_remedy": "Release them, and the next page load or webhook saves them again.",
+	"attention_reauth_detail": "Their GitHub sign-in has expired, so their batched edits can’t be committed as them.",
+	"attention_digest_remedy": "Usually Slack has revoked the webhook. The tenant’s admin sets a new one under Settings → Slack; the tenant sees this too.",
+	"attention_budget_remedy": "Syncs will start failing if it runs out. It resets on its own; look for a sync loop if it keeps happening.",
+	"attention_error_remedy": "Open it for the stack and who met it. Resolve it once fixed; it reopens if it happens again.",
+	"attention_signature_detail": "GitHub’s deliveries don’t match the webhook secret, so no push reaches Project Magic.",
+	"attention_signature_remedy": "Set the same secret on the App’s webhook on GitHub and in Admin → Settings, then redeliver one from GitHub.",
+	"attention_webhook_detail": "A delivery that fails is forgotten, so GitHub’s Redeliver can run it again.",
+	"attention_webhook_remedy": "See the error on each, fix it, then redeliver from the App’s Advanced page on GitHub.",
+	"attention_job_remedy": "Open Background work for each run and its error.",
+	"health_token_remedy": "GitHub refuses the App’s access. Check the Project Magic app is still installed on the account (GitHub → Settings → Applications); reinstall it if not.",
+	"health_suspended_remedy": "Its projects don’t sync until the account’s owner unsuspends it on GitHub (Settings → Applications).",
+	"health_refused_remedy": "GitHub won’t let the App read it: check the installation still includes this repository, then Refresh on its page.",
+	"health_retry_remedy": "Try Refresh on its page. If it keeps failing, use Feedback and quote the error; the platform’s admins can see it too.",
+	"health_digest": "The daily Slack digest is failing",
+	"health_digest_remedy": "Slack usually refuses a webhook that was removed or rotated. Set a new one under Settings.",
+	"health_paused_remedy": "Projects over the plan’s limit aren’t synced or shown. Pin the ones you want under Installations, or move to a larger plan.",
+	"attention_run_cron": "Run the cron now",
+	"attention_check_again": "Check again",
+	"attention_sync_now": "Sync now",
+	"attention_clear_and_sync": "Clear and sync",
+	"attention_release": "Release",
+	"attention_send_again": "Send it again",
+	"attention_resolve": "Resolve",
+	"attention_dismiss": "Dismiss",
+	"attention_cron_late_detail": "It last started {hours} hours ago.",
+	"attention_cron_steps": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "The last cron run had a failed step",
+				"countPlural=other": "The last cron run had {count} failed steps"
+			}
+		}
+	],
+	"attention_failed": "failed",
+	"attention_no_message": "no message",
+	"attention_migrations_detail": "Not applied: {names}. Features that need them are off.",
+	"attention_token": "GitHub refuses the App’s token for {account}",
+	"attention_suspended": "The installation on {account} is suspended",
+	"attention_suspended_detail_tenant": "Suspended on GitHub; {tenant}’s projects don’t sync.",
+	"attention_suspended_detail": "Suspended on GitHub; its projects don’t sync.",
+	"attention_unclaimed": "The installation on {account} hasn’t been claimed for a week",
+	"attention_stuck": "A sync of {project} is stuck",
+	"attention_stuck_detail": "Claimed {minutes} minutes ago and never released; the function probably timed out.",
+	"attention_sync_fails": "{project} fails to sync",
+	"attention_sync_fails_detail": [
+		{
+			"declarations": [
+				"input count",
+				"input since",
+				"input error",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} failure in a row since {since}: {error}",
+				"countPlural=other": "{count} failures in a row since {since}: {error}"
+			}
+		}
+	],
+	"attention_missed": "{project} is missing webhooks",
+	"attention_missed_detail": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "The cron found {count} change on main this week that no webhook brought.",
+				"countPlural=other": "The cron found {count} changes on main this week that no webhook brought."
+			}
+		}
+	],
+	"attention_deferred": "The cron hasn’t reached {project} on its last {runs} runs",
+	"attention_claimed": [
+		{
+			"declarations": ["input count", "input where", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} pending edit in {where} stuck while saving",
+				"countPlural=other": "{count} pending edits in {where} stuck while saving"
+			}
+		}
+	],
+	"attention_claimed_detail": "Claimed for saving {minutes} minutes ago and never finished.",
+	"attention_their_author": "their author",
+	"attention_them": "them",
+	"attention_they": "they",
+	"attention_reauth": [
+		{
+			"declarations": [
+				"input count",
+				"input where",
+				"input who",
+				"local countPlural = count: plural"
+			],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} edit in {where} held: {who} must sign in again",
+				"countPlural=other": "{count} edits in {where} held: {who} must sign in again"
+			}
+		}
+	],
+	"attention_reauth_remedy": "Ask {who} to sign in to Project Magic again; the edits then save.",
+	"attention_digest": "{tenant}’s Slack digest is failing",
+	"attention_budget": "GitHub budget low for {scope} ({resource})",
+	"attention_budget_detail": "{remaining} of {limit} left; resets {time} UTC.",
+	"attention_error_new": "New error: {count} in the last day",
+	"attention_error_new_on": "New error on {route}: {count} in the last day",
+	"attention_error": "Error: {count} in the last day",
+	"attention_error_on": "Error on {route}: {count} in the last day",
+	"attention_job": [
+		{
+			"declarations": ["input count", "input kind", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{kind} failed once in the last day",
+				"countPlural=other": "{kind} failed {count} times in the last day"
+			}
+		}
+	],
+	"attention_signature": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} webhook refused for a bad signature today",
+				"countPlural=other": "{count} webhooks refused for a bad signature today"
+			}
+		}
+	],
+	"attention_webhook": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} webhook failed today",
+				"countPlural=other": "{count} webhooks failed today"
+			}
+		}
+	],
+	"attention_job_inference": "The model is down or refusing. Check the model in Admin → Settings and the provider’s status; statuses fall back to none meanwhile.",
+	"attention_job_ask": "The model is down or refusing. Check the model in Admin → Settings and the provider’s status.",
+	"attention_job_billing": "Reconciling with the payment provider failed: check its keys and dashboard. Tiers stay as they were meanwhile.",
+	"attention_job_purge": "Deleting tenants past their grace period failed. It is tried again tomorrow; see the error.",
+	"attention_job_project_list": "Listing the App’s installations failed, so new repositories aren’t picked up. Check the App’s credentials.",
+	"attention_job_set_up_repository": "Opening the setup PR in a new repository failed. The App may lack write access to contents or pull requests.",
+	"attention_job_slack": "Something Slack asked for failed after it was answered: see the error. If the workspace isn’t connected, or the app was removed from it, the team’s admin chooses Connect Slack in the team’s Settings.",
+	"attention_job_slack_signature": "Slack’s buttons and shortcuts are refused. Copy the Signing Secret from the app’s Basic Information page into Admin → Settings.",
+	"attention_job_pr_comment": "A comment couldn’t be posted on a PR. It is still in the backlog.",
+	"attention_job_pending_save": "Batched edits couldn’t be saved. They are kept, and tried again on the next page load or webhook.",
+	"attention_job_delivery": "Reading deploys, PRs or CI runs failed. Delivery figures may be stale.",
+	"attention_job_digest": "See the tenant’s digest entry above.",
+	"attention_job_github_access": "GitHub refused a person’s sign-in while listing their installations, usually a revoked or expired token. They sign in again; dismiss it once seen.",
+	"attention_job_github_roles": "Refreshing people’s roles from GitHub failed; they keep their current roles.",
+	"alert_open_link": "Open in Project Magic",
+	"alert_cleared": "Cleared: {title}",
+	"alert_all_well": "Project Magic: all is well.",
+	"alert_operations": "Operations",
+	"alert_summary": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Project Magic: {count} thing needs attention.",
+				"countPlural=other": "Project Magic: {count} things need attention."
+			}
+		}
+	],
+	"alert_summary_critical": [
+		{
+			"declarations": ["input count", "input critical", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Project Magic: {count} thing needs attention, {critical} critical.",
+				"countPlural=other": "Project Magic: {count} things need attention, {critical} critical."
+			}
+		}
+	],
+	"sync_failed_once": "Last sync failed: {error}",
+	"sync_failed_row": "Sync has failed {count} times in a row, for {since}: {error}",
+	"sync_minutes": "{count} min",
+	"sync_hours": "{count} h",
+	"sync_days": "{count} days",
+	"health_token": "Project Magic can’t read the repositories on {account}",
+	"health_sync": "{project} isn’t syncing",
+	"health_reauth_remedy": "Their GitHub sign-in has expired. Once {who} signs in to Project Magic, the edits are saved as them.",
+	"health_paused": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} project is paused by your plan",
+				"countPlural=other": "{count} projects are paused by your plan"
+			}
+		}
+	],
+	"feedback_score_1": "Very poor",
+	"feedback_score_2": "Poor",
+	"feedback_score_3": "Neither good nor bad",
+	"feedback_score_4": "Good",
+	"feedback_score_5": "Very good",
+	"ops_configured_github_app": "GitHub App",
+	"ops_configured_webhook_secret": "Webhook secret",
+	"ops_configured_cron_secret": "Cron secret",
+	"ops_configured_model": "Model",
+	"ops_configured_billing": "Billing",
+	"ops_configured_slack_app": "Slack app",
+	"ops_configured_slack_signing_secret": "Slack signing secret"
 }

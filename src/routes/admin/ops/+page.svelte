@@ -10,6 +10,17 @@
 		ms == null ? '—' : `${(ms / 1000).toFixed(1)} s`;
 	const pct = (b: { remaining: number; limit: number }) =>
 		b.limit ? Math.round((b.remaining / b.limit) * 100) : 0;
+
+	/** The health endpoint names these too, so the keys stay and only the words are looked up. */
+	const CONFIGURED: Record<string, () => string> = {
+		'GitHub App': m.ops_configured_github_app,
+		'Webhook secret': m.ops_configured_webhook_secret,
+		'Cron secret': m.ops_configured_cron_secret,
+		Model: m.ops_configured_model,
+		Billing: m.ops_configured_billing,
+		'Slack app': m.ops_configured_slack_app,
+		'Slack signing secret': m.ops_configured_slack_signing_secret
+	};
 </script>
 
 <svelte:head><title>{m.ui_ops_operations_admin_project_magic()}</title></svelte:head>
@@ -45,7 +56,7 @@
 	</div>
 	<p class="muted small pills">
 		{#each Object.entries(n.configured) as [k, on] (k)}<span class="pill" class:active={on}
-				>{k}: {on ? m.ui_ops_set() : m.ui_ops_not_set()}</span
+				>{CONFIGURED[k]?.() ?? k}: {on ? m.ui_ops_set() : m.ui_ops_not_set()}</span
 			>{/each}
 		{#snippet address()}<a href="/api/health"><code>{m.ui_ops_api_health()}</code></a>{/snippet}
 		· <Words message={m.ui_ops_uptime_watch} parts={{ address }} />

@@ -1,11 +1,38 @@
+import { m } from '#lib/text.ts';
 import { problem, type Problem } from './problem.ts';
 // What the feedback button accepts (PM35). Pure, so the dialog and the server agree.
+/** Read when shown, so the words are in the reader's locale. */
 export const SCORES = [
-	{ value: 1, label: 'Very poor' },
-	{ value: 2, label: 'Poor' },
-	{ value: 3, label: 'Neither good nor bad' },
-	{ value: 4, label: 'Good' },
-	{ value: 5, label: 'Very good' }
+	{
+		value: 1,
+		get label() {
+			return m.feedback_score_1();
+		}
+	},
+	{
+		value: 2,
+		get label() {
+			return m.feedback_score_2();
+		}
+	},
+	{
+		value: 3,
+		get label() {
+			return m.feedback_score_3();
+		}
+	},
+	{
+		value: 4,
+		get label() {
+			return m.feedback_score_4();
+		}
+	},
+	{
+		value: 5,
+		get label() {
+			return m.feedback_score_5();
+		}
+	}
 ] as const;
 
 export const MAX_COMMENT = 4000;

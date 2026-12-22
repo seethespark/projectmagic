@@ -3,6 +3,8 @@
 // it, and which of those are worth an alert. The Operations tab and the alerts read the same list,
 // so a problem on the screen and a problem in Slack are the same problem.
 
+import { m } from '#lib/text.ts';
+
 /** A message, with the parts that differ between occurrences of the same fault taken out. */
 export function normaliseMessage(message: string): string {
 	return message
@@ -235,15 +237,14 @@ const age = (iso: string | null | undefined, now: number) =>
 /** What a sync error usually means, and what to do. */
 export function syncRemedy(error: string | null): string {
 	const e = error ?? '';
-	if (isRateLimited(e))
-		return 'GitHub’s rate limit: it clears when the budget resets. If it keeps happening, the cron or webhooks are syncing too often for this installation.';
+	if (isRateLimited(e)) return m.attention_remedy_rate_limit();
 	if (/\b(401|403)\b|Bad credentials|Resource not accessible/i.test(e))
-		return 'GitHub refused the App. Check that the installation still includes this repository (GitHub → Settings → Applications), then Sync now.';
+		return m.attention_remedy_refused();
 	if (/\b404\b|Could not resolve to a Repository|NOT_FOUND/i.test(e))
-		return 'GitHub can’t find the repository: it may have been renamed, deleted or removed from the installation. Sync installations, then Sync now.';
+		return m.attention_remedy_not_found();
 	if (/timed? ?out|abort|ETIMEDOUT|ECONNRESET|fetch failed|\b5\d\d\b/i.test(e))
-		return 'GitHub was slow or down. Sync now; if it persists, check githubstatus.com.';
-	return 'Sync now. If it fails again, the error below is the place to start; it is recorded under Background work.';
+		return m.attention_remedy_slow();
+	return m.attention_remedy_sync();
 }
 
 /** Everything that needs a platform admin's attention, most serious first. */
@@ -258,13 +259,11 @@ export function attention(s: OpsSnapshot): Attention[] {
 		out.push({
 			key: 'cron:never',
 			severity: 'warning',
-			title: 'The daily cron has never run',
-			detail:
-				'No cron run is recorded, so missed webhooks, billing and digests are never caught up.',
-			remedy:
-				'Check that vercel.json’s cron is deployed and CRON_SECRET is set in the project’s environment. Run it now to test.',
+			title: m.attention_cron_never(),
+			detail: m.attention_cron_never_detail(),
+			remedy: m.attention_cron_never_remedy(),
 			href: '/admin/ops#cron',
-			fixes: [{ action: 'cron', label: 'Run the cron now', params: {} }],
+			fixes: [{ action: 'cron', label: m.attention_run_cron(), params: {} }],
 			alert: true
 		});
 	else {
@@ -272,12 +271,13 @@ export function attention(s: OpsSnapshot): Attention[] {
 			out.push({
 				key: 'cron:late',
 				severity: 'critical',
-				title: 'The daily cron has stopped',
-				detail: `It last started ${Math.round(age(s.cron.startedAt, now) / HOUR)} hours ago.`,
-				remedy:
-					'Check Vercel’s Cron Jobs page for the project, that CRON_SECRET is set, and that the plan still allows crons. Run it now to catch up.',
+				title: m.attention_cron_late(),
+				detail: m.attention_cron_late_detail({
+					hours: Math.round(age(s.cron.startedAt, now) / HOUR)
+				}),
+				remedy: m.attention_cron_late_remedy(),
 				href: '/admin/ops#cron',
-				fixes: [{ action: 'cron', label: 'Run the cron now', params: {} }],
+				fixes: [{ action: 'cron', label: m.attention_run_cron(), params: {} }],
 				alert: true
 			});
 		const failed = s.cron.steps.filter((x) => !x.ok);
@@ -285,11 +285,11 @@ export function attention(s: OpsSnapshot): Attention[] {
 			out.push({
 				key: `cron:steps:${failed.map((f) => f.step).join(',')}`,
 				severity: 'warning',
-				title: `The last cron run had ${failed.length === 1 ? 'a failed step' : `${failed.length} failed steps`}`,
-				detail: failed.map((f) => `${f.step}: ${f.error ?? 'failed'}`).join(' · '),
-				remedy: 'The other steps still ran. Fix the cause, then run the cron again.',
+				title: m.attention_cron_steps({ count: failed.length }),
+				detail: failed.map((f) => `${f.step}: ${f.error ?? m.attention_failed()}`).join(' · '),
+				remedy: m.attention_cron_steps_remedy(),
 				href: '/admin/ops#cron',
-				fixes: [{ action: 'cron', label: 'Run the cron again', params: {} }],
+				fixes: [{ action: 'cron', label: m.attention_cron_run_again(), params: {} }],
 				alert: true
 			});
 	}
@@ -299,9 +299,9 @@ export function attention(s: OpsSnapshot): Attention[] {
 		out.push({
 			key: 'migrations',
 			severity: 'critical',
-			title: 'The database is behind the code',
-			detail: `Not applied: ${s.migrations.missing.join(', ')}. Features that need them are off.`,
-			remedy: 'Run `make migrate` with the production DATABASE_URL.',
+			title: m.attention_migrations(),
+			detail: m.attention_migrations_detail({ names: s.migrations.missing.join(', ') }),
+			remedy: m.attention_migrations_remedy(),
 			href: '/admin/ops#now',
 			fixes: [],
 			alert: true
@@ -313,21 +313,24 @@ export function attention(s: OpsSnapshot): Attention[] {
 			out.push({
 				key: `token:${i.id}`,
 				severity: 'critical',
-				title: `GitHub refuses the App’s token for ${i.account}`,
+				title: m.attention_token({ account: i.account }),
 				detail: i.tokenError,
-				remedy:
-					'None of this installation’s projects can sync. Check the App’s private key (Admin → Settings) and that the installation still exists; Check again once fixed.',
+				remedy: m.attention_token_remedy(),
 				href: '/admin/installations',
-				fixes: [{ action: 'checkToken', label: 'Check again', params: { installation: i.id } }],
+				fixes: [
+					{ action: 'checkToken', label: m.attention_check_again(), params: { installation: i.id } }
+				],
 				alert: true
 			});
 		else if (i.suspendedAt)
 			out.push({
 				key: `suspended:${i.id}`,
 				severity: 'warning',
-				title: `The installation on ${i.account} is suspended`,
-				detail: `Suspended on GitHub; ${i.tenant ? `${i.tenant}’s` : 'its'} projects don’t sync.`,
-				remedy: 'The account’s owner unsuspends it on GitHub. Nothing to do here unless they ask.',
+				title: m.attention_suspended({ account: i.account }),
+				detail: i.tenant
+					? m.attention_suspended_detail_tenant({ tenant: i.tenant })
+					: m.attention_suspended_detail(),
+				remedy: m.attention_suspended_remedy(),
 				href: '/admin/installations',
 				fixes: [],
 				alert: false
@@ -336,9 +339,9 @@ export function attention(s: OpsSnapshot): Attention[] {
 			out.push({
 				key: `unclaimed:${i.id}`,
 				severity: 'warning',
-				title: `The installation on ${i.account} hasn’t been claimed for a week`,
-				detail: 'It syncs nothing until a tenant claims it.',
-				remedy: 'Ask whoever installed it to finish setting up, or remove it on GitHub.',
+				title: m.attention_unclaimed({ account: i.account }),
+				detail: m.attention_unclaimed_detail(),
+				remedy: m.attention_unclaimed_remedy(),
 				href: '/admin/installations',
 				fixes: [],
 				alert: false
@@ -349,25 +352,32 @@ export function attention(s: OpsSnapshot): Attention[] {
 	// which is already listed once for the installation.
 	const refused = new Set(s.installations.filter((i) => i.tokenError).map((i) => i.id));
 	for (const p of s.projects) {
-		const sync = { action: 'sync', label: 'Sync now', params: { project: p.id } };
+		const sync = { action: 'sync', label: m.attention_sync_now(), params: { project: p.id } };
 		if (p.syncStartedAt && age(p.syncStartedAt, now) > STUCK_MS)
 			out.push({
 				key: `stuck:${p.id}`,
 				severity: 'warning',
-				title: `A sync of ${proj(p)} is stuck`,
-				detail: `Claimed ${Math.round(age(p.syncStartedAt, now) / 60_000)} minutes ago and never released; the function probably timed out.`,
-				remedy:
-					'Clear the claim and sync again. If it recurs, the project may be too big for one function’s time.',
+				title: m.attention_stuck({ project: proj(p) }),
+				detail: m.attention_stuck_detail({
+					minutes: Math.round(age(p.syncStartedAt, now) / 60_000)
+				}),
+				remedy: m.attention_stuck_remedy(),
 				href: `/admin/ops/project/${p.id}`,
-				fixes: [{ action: 'unstick', label: 'Clear and sync', params: { project: p.id } }],
+				fixes: [
+					{ action: 'unstick', label: m.attention_clear_and_sync(), params: { project: p.id } }
+				],
 				alert: age(p.syncStartedAt, now) > 30 * 60_000
 			});
 		if (p.failCount > 0 && !(p.installationId && refused.has(p.installationId)))
 			out.push({
 				key: `sync:${p.id}`,
 				severity: age(p.failingSince, now) > HOUR ? 'critical' : 'warning',
-				title: `${proj(p)} fails to sync`,
-				detail: `${p.failCount} failure${p.failCount === 1 ? '' : 's'} in a row since ${p.failingSince?.slice(0, 16).replace('T', ' ') ?? '?'}: ${p.lastError ?? 'no message'}`,
+				title: m.attention_sync_fails({ project: proj(p) }),
+				detail: m.attention_sync_fails_detail({
+					count: p.failCount,
+					since: p.failingSince?.slice(0, 16).replace('T', ' ') ?? '?',
+					error: p.lastError ?? m.attention_no_message()
+				}),
 				remedy: syncRemedy(p.lastError),
 				href: `/admin/ops/project/${p.id}`,
 				fixes: [sync],
@@ -377,10 +387,9 @@ export function attention(s: OpsSnapshot): Attention[] {
 			out.push({
 				key: `missed:${p.id}`,
 				severity: 'warning',
-				title: `${proj(p)} is missing webhooks`,
-				detail: `The cron found ${p.missedWebhooks} change${p.missedWebhooks === 1 ? '' : 's'} on main this week that no webhook brought.`,
-				remedy:
-					'Check the App’s webhook on GitHub (Settings → Developer settings → the App → Advanced): recent deliveries, the URL, and that the webhook secret in Admin → Settings matches.',
+				title: m.attention_missed({ project: proj(p) }),
+				detail: m.attention_missed_detail({ count: p.missedWebhooks }),
+				remedy: m.attention_missed_remedy(),
 				href: `/admin/ops/project/${p.id}`,
 				fixes: [],
 				alert: true
@@ -389,9 +398,9 @@ export function attention(s: OpsSnapshot): Attention[] {
 			out.push({
 				key: `deferred:${p.id}`,
 				severity: 'warning',
-				title: `The cron hasn’t reached ${proj(p)} on its last ${p.deferredRuns} runs`,
-				detail: 'Its time budget runs out first.',
-				remedy: 'Raise CRON_BUDGET_MS in sync-runner.ts, or sync it now by hand.',
+				title: m.attention_deferred({ project: proj(p), runs: p.deferredRuns }),
+				detail: m.attention_deferred_detail(),
+				remedy: m.attention_deferred_remedy(),
 				href: `/admin/ops/project/${p.id}`,
 				fixes: [sync],
 				alert: false
@@ -405,21 +414,26 @@ export function attention(s: OpsSnapshot): Attention[] {
 			out.push({
 				key: `claimed:${h.projectId}`,
 				severity: 'warning',
-				title: `${h.count} pending edit${h.count === 1 ? '' : 's'} in ${where} stuck while saving`,
-				detail: `Claimed for saving ${Math.round(age(h.oldest, now) / 60_000)} minutes ago and never finished.`,
-				remedy: 'Release them, and the next page load or webhook saves them again.',
+				title: m.attention_claimed({ count: h.count, where }),
+				detail: m.attention_claimed_detail({ minutes: Math.round(age(h.oldest, now) / 60_000) }),
+				remedy: m.attention_claimed_remedy(),
 				href: `/admin/ops/project/${h.projectId}`,
-				fixes: [{ action: 'release', label: 'Release', params: { project: h.projectId } }],
+				fixes: [
+					{ action: 'release', label: m.attention_release(), params: { project: h.projectId } }
+				],
 				alert: age(h.oldest, now) > 30 * 60_000
 			});
 		else if (h.reason === 'reauth')
 			out.push({
 				key: `reauth:${h.projectId}:${h.login ?? ''}`,
 				severity: 'warning',
-				title: `${h.count} edit${h.count === 1 ? '' : 's'} in ${where} held: ${h.login ?? 'their author'} must sign in again`,
-				detail:
-					'Their GitHub sign-in has expired, so their batched edits can’t be committed as them.',
-				remedy: `Ask ${h.login ?? 'them'} to sign in to Project Magic again; the edits then save.`,
+				title: m.attention_reauth({
+					count: h.count,
+					where,
+					who: h.login ?? m.attention_their_author()
+				}),
+				detail: m.attention_reauth_detail(),
+				remedy: m.attention_reauth_remedy({ who: h.login ?? m.attention_them() }),
 				href: `/admin/ops/project/${h.projectId}`,
 				fixes: [],
 				alert: false
@@ -431,12 +445,13 @@ export function attention(s: OpsSnapshot): Attention[] {
 		out.push({
 			key: `digest:${d.tenantId}`,
 			severity: 'warning',
-			title: `${d.tenant}’s Slack digest is failing`,
+			title: m.attention_digest({ tenant: d.tenant }),
 			detail: d.error,
-			remedy:
-				'Usually Slack has revoked the webhook. The tenant’s admin sets a new one under Settings → Slack; the tenant sees this too.',
+			remedy: m.attention_digest_remedy(),
 			href: `/admin/tenants/${d.tenantId}`,
-			fixes: [{ action: 'digest', label: 'Send it again', params: { tenant: d.tenantId } }],
+			fixes: [
+				{ action: 'digest', label: m.attention_send_again(), params: { tenant: d.tenantId } }
+			],
 			alert: true
 		});
 
@@ -446,10 +461,13 @@ export function attention(s: OpsSnapshot): Attention[] {
 		out.push({
 			key: `budget:${b.scope}:${b.resource}`,
 			severity: b.remaining / b.limit < 0.1 ? 'critical' : 'warning',
-			title: `GitHub budget low for ${b.scope} (${b.resource})`,
-			detail: `${b.remaining} of ${b.limit} left; resets ${b.resetAt.slice(11, 16)} UTC.`,
-			remedy:
-				'Syncs will start failing if it runs out. It resets on its own; look for a sync loop if it keeps happening.',
+			title: m.attention_budget({ scope: b.scope, resource: b.resource }),
+			detail: m.attention_budget_detail({
+				remaining: b.remaining,
+				limit: b.limit,
+				time: b.resetAt.slice(11, 16)
+			}),
+			remedy: m.attention_budget_remedy(),
 			href: '/admin/ops#github',
 			fixes: [],
 			alert: b.remaining / b.limit < 0.1
@@ -463,12 +481,13 @@ export function attention(s: OpsSnapshot): Attention[] {
 		out.push({
 			key: `error:${e.fingerprint}`,
 			severity: 'warning',
-			title: `${fresh ? 'New error' : 'Error'}${e.route ? ` on ${e.route}` : ''}: ${e.recent} in the last day`,
+			title: errorTitle(fresh, e.route, e.recent),
 			detail: e.message,
-			remedy:
-				'Open it for the stack and who met it. Resolve it once fixed; it reopens if it happens again.',
+			remedy: m.attention_error_remedy(),
 			href: `/admin/ops/errors/${encodeURIComponent(e.fingerprint)}`,
-			fixes: [{ action: 'resolve', label: 'Resolve', params: { fingerprint: e.fingerprint } }],
+			fixes: [
+				{ action: 'resolve', label: m.attention_resolve(), params: { fingerprint: e.fingerprint } }
+			],
 			alert: fresh
 		});
 	}
@@ -479,11 +498,11 @@ export function attention(s: OpsSnapshot): Attention[] {
 		out.push({
 			key: `job:${j.kind}`,
 			severity: 'warning',
-			title: `${j.kind} failed ${j.failed === 1 ? 'once' : `${j.failed} times`} in the last day`,
+			title: m.attention_job({ count: j.failed, kind: j.kind }),
 			detail: j.lastError ?? '',
-			remedy: JOB_REMEDY[j.kind] ?? 'Open Background work for each run and its error.',
+			remedy: JOB_REMEDY[j.kind]?.() ?? m.attention_job_remedy(),
 			href: `/admin/ops/jobs?kind=${encodeURIComponent(j.kind)}`,
-			fixes: [{ action: 'dismiss', label: 'Dismiss', params: { kind: j.kind } }],
+			fixes: [{ action: 'dismiss', label: m.attention_dismiss(), params: { kind: j.kind } }],
 			alert: ALERT_JOBS.has(j.kind) || j.failed >= 5
 		});
 	}
@@ -493,11 +512,9 @@ export function attention(s: OpsSnapshot): Attention[] {
 		out.push({
 			key: 'webhook:signature',
 			severity: 'critical',
-			title: `${s.webhooks.badSignatures} webhooks refused for a bad signature today`,
-			detail:
-				'GitHub’s deliveries don’t match the webhook secret, so no push reaches Project Magic.',
-			remedy:
-				'Set the same secret on the App’s webhook on GitHub and in Admin → Settings, then redeliver one from GitHub.',
+			title: m.attention_signature({ count: s.webhooks.badSignatures }),
+			detail: m.attention_signature_detail(),
+			remedy: m.attention_signature_remedy(),
 			href: '/admin/ops/webhooks',
 			fixes: [],
 			alert: true
@@ -506,10 +523,9 @@ export function attention(s: OpsSnapshot): Attention[] {
 		out.push({
 			key: 'webhook:failed',
 			severity: 'warning',
-			title: `${s.webhooks.failed} webhook${s.webhooks.failed === 1 ? '' : 's'} failed today`,
-			detail: 'A delivery that fails is forgotten, so GitHub’s Redeliver can run it again.',
-			remedy:
-				'See the error on each, fix it, then redeliver from the App’s Advanced page on GitHub.',
+			title: m.attention_webhook({ count: s.webhooks.failed }),
+			detail: m.attention_webhook_detail(),
+			remedy: m.attention_webhook_remedy(),
 			href: '/admin/ops/webhooks',
 			fixes: [],
 			alert: s.webhooks.failed >= 3
@@ -520,31 +536,29 @@ export function attention(s: OpsSnapshot): Attention[] {
 }
 
 const ALERT_JOBS = new Set(['billing', 'purge', 'project list']);
-const JOB_REMEDY: Record<string, string> = {
-	inference:
-		'The model is down or refusing. Check the model in Admin → Settings and the provider’s status; statuses fall back to none meanwhile.',
-	ask: 'The model is down or refusing. Check the model in Admin → Settings and the provider’s status.',
-	billing:
-		'Reconciling with the payment provider failed: check its keys and dashboard. Tiers stay as they were meanwhile.',
-	purge:
-		'Deleting tenants past their grace period failed. It is tried again tomorrow; see the error.',
-	'project list':
-		'Listing the App’s installations failed, so new repositories aren’t picked up. Check the App’s credentials.',
-	'set up repository':
-		'Opening the setup PR in a new repository failed. The App may lack write access to contents or pull requests.',
-	slack:
-		'Something Slack asked for failed after it was answered: see the error. If the workspace isn’t connected, or the app was removed from it, the team’s admin chooses Connect Slack in the team’s Settings.',
-	'slack signature':
-		'Slack’s buttons and shortcuts are refused. Copy the Signing Secret from the app’s Basic Information page into Admin → Settings.',
-	'pr comment': 'A comment couldn’t be posted on a PR. It is still in the backlog.',
-	'pending save':
-		'Batched edits couldn’t be saved. They are kept, and tried again on the next page load or webhook.',
-	delivery: 'Reading deploys, PRs or CI runs failed. Delivery figures may be stale.',
-	digest: 'See the tenant’s digest entry above.',
-	'github access':
-		'GitHub refused a person’s sign-in while listing their installations, usually a revoked or expired token. They sign in again; dismiss it once seen.',
-	'github roles': 'Refreshing people’s roles from GitHub failed; they keep their current roles.'
+const JOB_REMEDY: Record<string, () => string> = {
+	inference: m.attention_job_inference,
+	ask: m.attention_job_ask,
+	billing: m.attention_job_billing,
+	purge: m.attention_job_purge,
+	'project list': m.attention_job_project_list,
+	'set up repository': m.attention_job_set_up_repository,
+	slack: m.attention_job_slack,
+	'slack signature': m.attention_job_slack_signature,
+	'pr comment': m.attention_job_pr_comment,
+	'pending save': m.attention_job_pending_save,
+	delivery: m.attention_job_delivery,
+	digest: m.attention_job_digest,
+	'github access': m.attention_job_github_access,
+	'github roles': m.attention_job_github_roles
 };
+
+/** An error's line in the list. */
+function errorTitle(fresh: boolean, route: string | null, count: number): string {
+	if (fresh)
+		return route ? m.attention_error_new_on({ route, count }) : m.attention_error_new({ count });
+	return route ? m.attention_error_on({ route, count }) : m.attention_error({ count });
+}
 
 /** The alert conditions that start and stop, given the ones already open (PM55). */
 export function alertChanges(
@@ -568,9 +582,9 @@ export function alertMessage(
 	const lines = [
 		...opened.map(
 			(a) =>
-				`${a.severity === 'critical' ? ':red_circle:' : ':warning:'} *${a.title}*\n${a.detail}\n_${a.remedy}_${a.href ? `\n<${origin}${a.href}|Open in Project Magic>` : ''}`
+				`${a.severity === 'critical' ? ':red_circle:' : ':warning:'} *${a.title}*\n${a.detail}\n_${a.remedy}_${a.href ? `\n<${origin}${a.href}|${m.alert_open_link()}>` : ''}`
 		),
-		...closed.map((c) => `:white_check_mark: Cleared: ${c.title}`)
+		...closed.map((c) => `:white_check_mark: ${m.alert_cleared({ title: c.title })}`)
 	];
 	return { text: lines.join('\n\n') };
 }
@@ -579,12 +593,16 @@ export function alertMessage(
 export function summaryMessage(current: Attention[], origin: string): { text: string } {
 	if (!current.length)
 		return {
-			text: `:white_check_mark: Project Magic: all is well. <${origin}/admin/ops|Operations>`
+			text: `:white_check_mark: ${m.alert_all_well()} <${origin}/admin/ops|${m.alert_operations()}>`
 		};
 	const crit = current.filter((a) => a.severity === 'critical').length;
 	return {
 		text: [
-			`Project Magic: ${current.length} thing${current.length === 1 ? '' : 's'} need${current.length === 1 ? 's' : ''} attention${crit ? `, ${crit} critical` : ''}. <${origin}/admin/ops|Operations>`,
+			`${
+				crit
+					? m.alert_summary_critical({ count: current.length, critical: crit })
+					: m.alert_summary({ count: current.length })
+			} <${origin}/admin/ops|${m.alert_operations()}>`,
 			...current.slice(0, 10).map((a) => `• ${a.title}`)
 		].join('\n')
 	};
@@ -596,15 +614,15 @@ export function syncFailure(
 	now = Date.now()
 ): string | null {
 	if (!p.lastError) return null;
-	if (p.failCount <= 1 || !p.failingSince) return `Last sync failed: ${p.lastError}`;
+	if (p.failCount <= 1 || !p.failingSince) return m.sync_failed_once({ error: p.lastError });
 	const hours = (now - Date.parse(p.failingSince)) / HOUR;
 	const since =
 		hours < 1
-			? `${Math.max(1, Math.round(hours * 60))} min`
+			? m.sync_minutes({ count: Math.max(1, Math.round(hours * 60)) })
 			: hours < 48
-				? `${Math.round(hours)} h`
-				: `${Math.round(hours / 24)} days`;
-	return `Sync has failed ${p.failCount} times in a row, for ${since}: ${p.lastError}`;
+				? m.sync_hours({ count: Math.round(hours) })
+				: m.sync_days({ count: Math.round(hours / 24) });
+	return m.sync_failed_row({ count: p.failCount, since, error: p.lastError });
 }
 
 /** A problem a tenant can put right themselves (PM54), from their own part of the snapshot. */
@@ -627,19 +645,17 @@ export function tenantProblems(
 		if (i.tokenError)
 			out.push({
 				key: `token:${i.id}`,
-				title: `Project Magic can’t read the repositories on ${i.account}`,
+				title: m.health_token({ account: i.account }),
 				detail: i.tokenError,
-				remedy:
-					'GitHub refuses the App’s access. Check the Project Magic app is still installed on the account (GitHub → Settings → Applications); reinstall it if not.',
+				remedy: m.health_token_remedy(),
 				href: '/tenant/installations'
 			});
 		else if (i.suspendedAt)
 			out.push({
 				key: `suspended:${i.id}`,
-				title: `The installation on ${i.account} is suspended`,
+				title: m.attention_suspended({ account: i.account }),
 				detail: null,
-				remedy:
-					'Its projects don’t sync until the account’s owner unsuspends it on GitHub (Settings → Applications).',
+				remedy: m.health_suspended_remedy(),
 				href: '/tenant/installations'
 			});
 	}
@@ -649,11 +665,11 @@ export function tenantProblems(
 		if (!p.failCount || (p.installationId && refused.has(p.installationId))) continue;
 		out.push({
 			key: `sync:${p.id}`,
-			title: `${p.owner}/${p.repo} isn’t syncing`,
+			title: m.health_sync({ project: `${p.owner}/${p.repo}` }),
 			detail: p.lastError,
 			remedy: /\b(401|403|404)\b|NOT_FOUND|Could not resolve/i.test(p.lastError ?? '')
-				? 'GitHub won’t let the App read it: check the installation still includes this repository, then Refresh on its page.'
-				: 'Try Refresh on its page. If it keeps failing, use Feedback and quote the error; the platform’s admins can see it too.',
+				? m.health_refused_remedy()
+				: m.health_retry_remedy(),
 			href: `/p/${o.repoParam(p.owner, p.repo)}`
 		});
 	}
@@ -661,27 +677,29 @@ export function tenantProblems(
 		if (h.reason === 'reauth')
 			out.push({
 				key: `reauth:${h.projectId}:${h.login ?? ''}`,
-				title: `${h.count} edit${h.count === 1 ? '' : 's'} in ${h.owner}/${h.repo} held: ${h.login ?? 'their author'} must sign in again`,
+				title: m.attention_reauth({
+					count: h.count,
+					where: `${h.owner}/${h.repo}`,
+					who: h.login ?? m.attention_their_author()
+				}),
 				detail: null,
-				remedy: `Their GitHub sign-in has expired. Once ${h.login ?? 'they'} signs in to Project Magic, the edits are saved as them.`,
+				remedy: m.health_reauth_remedy({ who: h.login ?? m.attention_they() }),
 				href: `/p/${o.repoParam(h.owner, h.repo)}`
 			});
 	for (const d of s.digests)
 		out.push({
 			key: `digest:${d.tenantId}`,
-			title: 'The daily Slack digest is failing',
+			title: m.health_digest(),
 			detail: d.error,
-			remedy:
-				'Slack usually refuses a webhook that was removed or rotated. Set a new one under Settings.',
+			remedy: m.health_digest_remedy(),
 			href: '/tenant/settings#slack'
 		});
 	if (o.paused)
 		out.push({
 			key: 'paused',
-			title: `${o.paused} project${o.paused === 1 ? ' is' : 's are'} paused by your plan`,
+			title: m.health_paused({ count: o.paused }),
 			detail: null,
-			remedy:
-				'Projects over the plan’s limit aren’t synced or shown. Pin the ones you want under Installations, or move to a larger plan.',
+			remedy: m.health_paused_remedy(),
 			href: '/tenant/billing'
 		});
 	return out;
