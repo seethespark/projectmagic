@@ -1,7 +1,9 @@
 <script lang="ts">
+	import Words from '#lib/components/Words.svelte';
+	import { m } from '#lib/text.ts';
 	import EmailPrompt from '#lib/components/EmailPrompt.svelte';
 	import { lookAgain } from '#lib/background-refresh.svelte.ts';
-	import { ago, plural } from '#lib/format.ts';
+	import { ago } from '#lib/format.ts';
 
 	let { data, form } = $props();
 	const reading = $derived(data.repos.filter((r) => r.read === 'reading').length);
@@ -9,22 +11,26 @@
 	lookAgain(() => (reading || data.adding ? data.repos : null));
 </script>
 
-<svelte:head><title>Installations · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_team_installations_project_magic()}</title></svelte:head>
 
 <p class="muted">
-	Each GitHub account (a person or an organisation) that Project Magic is installed on. Its
-	repositories become this team's projects.
+	{m.ui_team_each_github_account_a_person()}
 </p>
 
 <EmailPrompt prompt={data.email} />
 {#if data.ok}<p class="flash" role="status">{data.ok}</p>{/if}
 {#if reading}
-	<p role="status">Reading {plural(reading, 'repository', 'repositories')} for the first time…</p>
+	<p role="status">{m.team_reading_repositories({ count: reading })}</p>
 {:else if data.ok && ready}
 	<p role="status">
-		{plural(ready, 'repository is', 'repositories are')} ready.
-		<a href="/">Open the Overview</a>{#if data.slackOff}, or
-			<a href="/tenant/settings#slack">send a daily digest to your team’s Slack</a>{/if}.
+		{#snippet overview()}<a href="/">{m.ui_team_open_the_overview()}</a>{/snippet}
+		{#snippet digest()}<a href="/tenant/settings#slack">{m.ui_team_send_a_daily_digest_to()}</a
+			>{/snippet}
+		<Words
+			message={data.slackOff ? m.team_repositories_ready_or : m.team_repositories_ready}
+			values={{ count: ready }}
+			parts={data.slackOff ? { overview, digest } : { overview }}
+		/>
 	</p>
 {/if}
 {#if data.error}<p class="flash error" role="alert">{data.error}</p>{/if}
@@ -34,27 +40,33 @@
 {#if data.installations.length}
 	<table class="data">
 		<thead>
-			<tr><th>Account</th><th>Repositories</th><th>Projects</th><th>Connected</th><th></th></tr>
+			<tr
+				><th>{m.ui_team_account()}</th><th>{m.ui_team_repositories()}</th><th
+					>{m.ui_team_projects_2()}</th
+				><th>{m.ui_team_connected()}</th><th></th></tr
+			>
 		</thead>
 		<tbody>
 			{#each data.installations as i (i.id)}
 				<tr>
 					<td>
 						<b>{i.accountLogin}</b>
-						<span class="muted small">{i.accountType === 'User' ? 'personal' : 'organisation'}</span
+						<span class="muted small"
+							>{i.accountType === 'User' ? m.team_personal() : m.team_organisation()}</span
 						>
-						{#if i.suspendedAt}<span class="pill suspended">suspended on GitHub</span>{/if}
+						{#if i.suspendedAt}<span class="pill suspended">{m.ui_team_suspended_on_github()}</span
+							>{/if}
 					</td>
-					<td>{i.repositorySelection === 'all' ? 'all' : 'selected'}</td>
+					<td>{i.repositorySelection === 'all' ? m.words_all() : m.words_selected()}</td>
 					<td>{i.projects}</td>
 					<td class="muted">{i.claimedAt ? ago(i.claimedAt, Date.now()) : ''}</td>
 					<td>
 						<form method="POST" action="?/disconnect" class="disconnect">
 							<input type="hidden" name="installation" value={i.id} />
 							<label class="small"
-								><input type="checkbox" name="uninstall" /> also uninstall the App on GitHub</label
+								><input type="checkbox" name="uninstall" /> {m.team_also_uninstall()}</label
 							>
-							<button class="button danger">Disconnect</button>
+							<button class="button danger">{m.ui_team_disconnect()}</button>
 						</form>
 					</td>
 				</tr>
@@ -62,16 +74,19 @@
 		</tbody>
 	</table>
 {:else}
-	<p><strong>Nothing is connected yet.</strong> Start with <em>Connect GitHub</em> below.</p>
+	<p>
+		<strong>{m.ui_team_nothing_is_connected_yet()}</strong>
+		{#snippet button()}<em>{m.ui_team_connect_github()}</em>{/snippet}
+		<Words message={m.team_start_with} parts={{ button }} />
+	</p>
 {/if}
 
 {#if data.repos.length}
 	<section>
-		<h2>Repositories</h2>
+		<h2>{m.ui_team_repositories()}</h2>
 		{#if data.projectLimit !== null}
 			<p class="muted small">
-				Your plan syncs {data.projectLimit} project{data.projectLimit === 1 ? '' : 's'}. Pinned ones
-				are kept first, then the oldest; the rest are listed here as over the plan and not synced.
+				{m.team_plan_syncs({ count: data.projectLimit })}
 			</p>
 		{/if}
 		<table class="data">
@@ -80,10 +95,11 @@
 					<tr>
 						<td>{r.name}</td>
 						<td
-							>{#if r.over}<span class="pill suspended">over the plan: not synced</span
-								>{:else if r.pinned}<span class="pill active">pinned</span>{/if}
-							{#if r.read === 'reading'}<span class="muted small">reading…</span>
-							{:else if r.read === 'failed'}<span class="muted small">couldn’t be read yet</span
+							>{#if r.over}<span class="pill suspended">{m.ui_team_over_the_plan_not_synced()}</span
+								>{:else if r.pinned}<span class="pill active">{m.ui_team_pinned()}</span>{/if}
+							{#if r.read === 'reading'}<span class="muted small">{m.ui_team_reading()}</span>
+							{:else if r.read === 'failed'}<span class="muted small"
+									>{m.ui_team_couldnt_be_read_yet()}</span
 								>{/if}</td
 						>
 						<td>
@@ -92,7 +108,11 @@
 									<input type="hidden" name="project" value={r.id} />
 									<input type="hidden" name="pinned" value={r.pinned ? '0' : '1'} />
 									<button class="button"
-										>{r.pinned ? 'Unpin' : r.over ? 'Sync this one' : 'Pin'}</button
+										>{r.pinned
+											? m.team_unpin()
+											: r.over
+												? m.team_sync_this_one()
+												: m.team_pin()}</button
 									>
 								</form>
 							{/if}
@@ -105,29 +125,30 @@
 {/if}
 
 <section class="panel">
-	<h2>Connect GitHub</h2>
+	<h2>{m.ui_team_connect_github()}</h2>
 	<p>
-		This takes you to GitHub to choose the account and the repositories, then brings you back. You
-		need to own the account, or be an owner of the organisation.
+		{m.ui_team_this_takes_you_to_github()}
 	</p>
 	<form method="POST" action="/tenant/installations/connect">
-		<button class="button primary">Install on a GitHub account</button>
+		<button class="button primary">{m.ui_team_install_on_a_github_account()}</button>
 	</form>
 	{#if data.existing.length}
-		<h3>Already installed, not yet connected</h3>
-		<p class="muted small">Installations you control that no team has claimed.</p>
+		<h3>{m.ui_team_already_installed_not_yet_connected()}</h3>
+		<p class="muted small">{m.ui_team_installations_you_control_that_no()}</p>
 		{#each data.existing as e (e.id)}
 			<form method="POST" action="/tenant/installations/claim" class="inline">
 				<input type="hidden" name="installation" value={e.id} />
 				<span>{e.accountLogin}</span>
-				<button class="button">Connect</button>
+				<button class="button">{m.ui_team_connect()}</button>
 			</form>
 		{/each}
 	{/if}
 	{#if data.reauth}
 		<p class="muted small">
-			Your GitHub sign-in has expired, so existing installations can't be listed.
-			<a href="/auth/github?next=/tenant/installations">Sign in again</a>.
+			{#snippet link()}<a href="/auth/github?next=/tenant/installations"
+					>{m.ui_team_sign_in_again()}</a
+				>{/snippet}
+			<Words message={m.team_sign_in_expired} parts={{ link }} />
 		</p>
 	{/if}
 </section>

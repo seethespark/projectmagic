@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Words from '#lib/components/Words.svelte';
+	import { m } from '#lib/text.ts';
 	// Asks a person for an email address, once (PM82), or says the one they gave isn't in use yet.
 	import type { EmailPrompt } from '#lib/server/email.ts';
 
@@ -18,12 +20,13 @@
 
 {#if prompt?.kind === 'ask'}
 	<section class="panel form ask" aria-labelledby="ask-email">
-		<h2 id="ask-email">Get this by email?</h2>
+		<h2 id="ask-email">{m.ui_email_get_this_by_email()}</h2>
 		<p>
-			A daily email of what is waiting on a person, sent only when something is. Your address is
-			used for nothing else, and you can stop it at any time.
+			{m.email_prompt_why()}
 			{#if slack}
-				Or <a href="/tenant/settings#slack">send it to your team’s Slack</a>.
+				{#snippet link()}<a href="/tenant/settings#slack">{m.ui_email_send_it_to_your_teams()}</a
+					>{/snippet}
+				<Words message={m.email_prompt_or_slack} parts={{ link }} />
 			{/if}
 		</p>
 		{#if reason}<p class="flash error" role="alert">{reason}</p>{/if}
@@ -32,27 +35,31 @@
 				<input
 					type="email"
 					name="email"
-					aria-label="Email address"
-					placeholder="Email address"
+					aria-label={m.ui_signin_email_address()}
+					placeholder={m.ui_signin_email_address()}
 					autocomplete="email"
 					maxlength="254"
 					value={typed ?? ''}
 					required
 				/>
-				<button class="button primary">Send a link to confirm it</button>
+				<button class="button primary">{m.ui_settings_send_a_link_to_confirm()}</button>
 			</form>
-			<form method="POST" action="/?/emailNo"><button class="button">No thanks</button></form>
+			<form method="POST" action="/?/emailNo">
+				<button class="button">{m.ui_email_no_thanks()}</button>
+			</form>
 		</div>
 	</section>
 {:else if prompt}
+	{#snippet email()}<b>{prompt?.email}</b>{/snippet}
 	{#if reason && prompt.kind !== 'refused'}<p class="flash error" role="alert">{reason}</p>{/if}
 	<p class="waiting" role="status">
 		{#if prompt.kind === 'refused'}
-			Email to <b>{prompt.email}</b> was refused, so nothing is sent to it.
-			<a href="/settings#email">Change it in Settings</a>.
+			{#snippet link()}<a href="/settings#email">{m.ui_email_change_it_in_settings()}</a>{/snippet}
+			<Words message={m.email_prompt_refused} parts={{ email, link }} />
 		{:else}
-			<b>{prompt.email}</b> isn’t confirmed yet. Open the link in the email sent to it, or
-			<a href="/settings#email">send it again or remove it in Settings</a>.
+			{#snippet link()}<a href="/settings#email">{m.ui_email_send_it_again_or_remove()}</a
+				>{/snippet}
+			<Words message={m.email_prompt_unconfirmed} parts={{ email, link }} />
 		{/if}
 	</p>
 {/if}
