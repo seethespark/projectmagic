@@ -1,18 +1,19 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { ago } from '#lib/format.ts';
 
 	let { data } = $props();
 </script>
 
-<svelte:head><title>Tenants · Admin · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_admin_tenants_admin_project_magic()}</title></svelte:head>
 
 <form method="GET" role="search" class="form">
 	<input
 		type="search"
 		name="q"
 		value={data.q}
-		placeholder="Search by name or address"
-		aria-label="Search tenants"
+		placeholder={m.ui_admin_search_by_name_or_address()}
+		aria-label={m.ui_admin_search_tenants()}
 	/>
 </form>
 
@@ -20,8 +21,9 @@
 	<table class="data">
 		<thead>
 			<tr
-				><th>Tenant</th><th>Status</th><th>Members</th><th>Accounts</th><th>Projects</th><th
-					>Created</th
+				><th>{m.ui_admin_tenant()}</th><th>{m.ui_list_status()}</th><th>{m.ui_admin_members()}</th
+				><th>{m.ui_admin_accounts()}</th><th>{m.ui_team_projects_2()}</th><th
+					>{m.ui_admin_created()}</th
 				></tr
 			>
 		</thead>
@@ -42,5 +44,5 @@
 		</tbody>
 	</table>
 {:else}
-	<p class="muted">No tenants{data.q ? ' match' : ' yet'}.</p>
+	<p class="muted">{data.q ? m.ui_admin_no_tenants_match() : m.ui_admin_no_tenants_yet()}</p>
 {/if}

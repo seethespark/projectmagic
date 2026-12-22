@@ -1,75 +1,76 @@
 <script lang="ts">
+	import Words from '#lib/components/Words.svelte';
+	import { m } from '#lib/text.ts';
 	import ServiceSettings from '#lib/components/ServiceSettings.svelte';
 	let { data, form } = $props();
-	const WHAT: Record<string, string> = {
-		open: 'Anyone with a GitHub account can sign in and create a tenant.',
-		approval:
-			'Anyone can sign in and create a tenant, and a platform admin approves it before it can connect GitHub.',
-		closed:
-			'No new tenants. Only people who already have an account can sign in. This is how a self-hosted copy runs.'
+	const WHAT: Record<string, () => string> = {
+		open: m.ui_admin_signup_open,
+		approval: m.ui_admin_signup_approval,
+		closed: m.ui_admin_signup_closed
 	};
 </script>
 
-<svelte:head><title>Settings · Admin · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_admin_settings_admin_project_magic()}</title></svelte:head>
 
 <form method="POST" action="?/signup" class="panel form">
-	<h2>Sign-up</h2>
+	<h2>{m.ui_admin_sign_up()}</h2>
 	{#if form?.done}<p class="flash" role="status">{form.done}</p>{/if}
 	{#if form?.reason}<p class="flash error" role="alert">{form.reason}</p>{/if}
-	{#each data.modes as m (m)}
+	{#each data.modes as mode (mode)}
 		<label class="check">
-			<input type="radio" name="signup" value={m} checked={data.signup === m} />
-			<span><b>{m}</b>: {WHAT[m]}</span>
+			<input type="radio" name="signup" value={mode} checked={data.signup === mode} />
+			<span><b>{mode}</b>: {WHAT[mode]()}</span>
 		</label>
 	{/each}
-	<button class="button primary">Save</button>
+	<button class="button primary">{m.ui_team_save()}</button>
 </form>
 
 <form method="POST" action="?/alerts" class="panel form" id="alerts">
-	<h2>Alerts</h2>
+	<h2>{m.ui_admin_alerts()}</h2>
+	{#snippet operations()}<a href="/admin/ops">{m.ui_admin_operations()}</a>{/snippet}
 	<p class="muted small">
-		A Slack channel told when something needs attention on the <a href="/admin/ops">Operations</a> tab:
-		one message when a problem starts and one when it clears, and a summary after each daily cron.
+		<Words message={m.ui_admin_alerts_intro} parts={{ operations }} />
 	</p>
 	{#if form?.alertsDone}<p class="flash" role="status">{form.alertsDone}</p>{/if}
 	{#if form?.alertsReason}<p class="flash error" role="alert">{form.alertsReason}</p>{/if}
 	<p class="small">
-		{data.alerts.connected ? 'Alerts go to a Slack webhook.' : 'Alerts aren’t sent anywhere yet.'}
-		{#if data.alerts.connected && data.alerts.origin}Links point at <code>{data.alerts.origin}</code
-			>.{/if}
+		{data.alerts.connected ? m.ui_admin_alerts_connected() : m.ui_admin_alerts_none()}
+		{#if data.alerts.connected && data.alerts.origin}{#snippet origin()}<code
+					>{data.alerts.origin}</code
+				>{/snippet}<Words message={m.ui_admin_links_point_at} parts={{ origin }} />{/if}
 	</p>
 	<label>
-		<span>{data.alerts.connected ? 'Replace the' : 'Slack'} incoming webhook URL</span>
+		<span>{data.alerts.connected ? m.ui_admin_replace_webhook() : m.ui_admin_slack_webhook()}</span>
 		<input
 			type="text"
 			name="webhook"
-			placeholder="https://hooks.slack.com/services/…"
+			placeholder={m.ui_team_https_hooks_slack_com_services()}
 			autocomplete="off"
 		/>
 	</label>
 	<div class="buttons">
-		<button class="button primary">Save and test</button>
+		<button class="button primary">{m.ui_admin_save_and_test()}</button>
 		{#if data.alerts.connected}
-			<button class="button" formaction="?/testAlert">Send a test</button>
-			<button class="button danger" name="remove" value="1">Turn off</button>
+			<button class="button" formaction="?/testAlert">{m.ui_admin_send_a_test()}</button>
+			<button class="button danger" name="remove" value="1">{m.ui_admin_turn_off()}</button>
 		{/if}
 	</div>
 </form>
 
 <form method="POST" action="?/tier" class="panel form">
-	<h2>Default tier</h2>
+	<h2>{m.ui_admin_default_tier()}</h2>
 	<p class="muted small">
-		New tenants start on this tier. Tiers and their limits are set under Tiers & prices.
+		{m.ui_admin_new_tenants_start_on_this()}
 	</p>
 	<label>
-		<span>Tier for new tenants</span>
+		<span>{m.ui_admin_tier_for_new_tenants()}</span>
 		<select name="tier">
 			{#each data.tiers as t (t.id)}<option value={t.id} selected={t.id === data.defaultTierId}
 					>{t.name}</option
 				>{/each}
 		</select>
 	</label>
-	<button class="button primary">Save</button>
+	<button class="button primary">{m.ui_team_save()}</button>
 </form>
 
 <ServiceSettings settings={data.settings} {form} />
