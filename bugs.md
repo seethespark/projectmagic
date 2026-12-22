@@ -207,3 +207,11 @@ on the redirect (`ensureRecorded`), so it has no installer, and the fallback che
 permission, which §11.3 leaves out. GitHub answers 403, which is read as "not an admin". So only the person
 who installed the App can ever connect an organisation. Ask for the permission, and when GitHub still refuses
 (an owner has not accepted it yet), say that instead of "not an admin".
+
+### BUG22 Setting up a repository repeats the agent section in a CLAUDE.md that imports AGENTS.md
+**Status:** in progress · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `fix/bug22-duplicate-agent-section`
+
+Found on 2026-12-22: main's tests fail. When this repository was set up again (#179), its `CLAUDE.md` held only
+`@AGENTS.md`, which has the *Project Magic* section, and set-up added the section to `CLAUDE.md` as well, because it
+looks for the heading in each file alone. An agent then reads the rules twice, and the two copies can drift. A
+`CLAUDE.md` that imports `AGENTS.md` should be left alone, as `AGENTS.md` has the section or is about to get it.
