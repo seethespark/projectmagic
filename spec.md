@@ -2051,15 +2051,16 @@ answered, and one that can't be written isn't answered. An agent may make 60 cal
 
 | Endpoint | Gives | Held back |
 | --- | --- | --- |
-| `feedback` | scores by week, route and build; up to 500 comments with their week and score | score groups under 5; in comments, addresses, links, `@` handles, numbers and every name the service knows; no page, day or person with a comment |
+| `feedback` | scores by week, route and build; up to 500 comments with their week and score | score groups of fewer than 5 people; in comments, addresses, links, `@` handles, numbers and every name the service knows; no page, day or person with a comment |
 | `errors` | fingerprint, source, route, count, first and last seen, latest build | the message and stack |
 | `events` | daily counts of each declared event, and the list of them | counts under 5 are `<5` |
 | `jobs` | job and cron runs by kind, outcome and day | team, project and error text |
 | `deploys` | each build, when it was made and first answered | |
 
 A route is one from the app's own table (`server/routes.ts`), or `other`, so no repository or item is in one.
-A build is noted by the first request it answers, and a comment's or a score's build is the one first seen
-before it.
+A build is noted by the first request it answers, tried again a minute later if the write fails, and a
+comment's or a score's build is the one first seen before it. A preview shares production's database (§11.3),
+so it notes no build and counts nothing.
 
 **Counts.** `countEvent(event, outcome)` adds one to `feature_event_day`, which holds no person, team or
 project. The events and their outcomes are declared in `core/events.ts`, and each feature section here names

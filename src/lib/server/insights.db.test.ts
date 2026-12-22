@@ -116,9 +116,13 @@ describe.skipIf(!sql)('the Insights API', () => {
 	it('gives feedback with no name, address, repository or small group', async () => {
 		const [t] = await sql!<{ tenant_id: string }[]>`
 			insert into tenant (slug, name) values ('acme', 'Acme Pottery') returning tenant_id`;
-		for (let i = 0; i < 5; i++)
+		for (let i = 0; i < 5; i++) {
+			const [u] = await sql!<{ account_id: string }[]>`
+				insert into account (login_email, name) values (${`p${i}@example.com`}, ${`Person ${i}`})
+				returning account_id`;
 			await sql!`insert into feedback (account_id, tenant_id, score, page)
-				values (${admin}, ${t.tenant_id}, 4, '/p/kiln-secrets/i/W1')`;
+				values (${u.account_id}, ${t.tenant_id}, 4, '/p/kiln-secrets/i/W1')`;
+		}
 		await sql!`insert into feedback (account_id, score, comment, page)
 			values (${admin}, 1, 'Ada at Acme Pottery, ada@example.com, 07700900123', '/activity')`;
 		const b = await body('feedback');
@@ -129,6 +133,50 @@ describe.skipIf(!sql)('the Insights API', () => {
 		for (const s of ['Ada', 'Acme', 'Pottery', 'example.com', '900123', 'kiln', admin])
 			expect(all, s).not.toContain(s);
 		expect(b.comments[0]).not.toHaveProperty('page');
+	});
+
+	it('counts the people behind a score, not their scores', async () => {
+		for (let i = 0; i < 6; i++)
+			await sql!`insert into feedback (account_id, score, page) values (${admin}, 1, '/activity')`;
+		expect(await body('feedback')).toMatchObject({ scores: [], suppressedGroups: 1 });
+	});
+
+	it('counts and notes nothing from a preview, which shares production’s database', async () => {
+		vi.stubEnv('VERCEL_ENV', 'preview');
+		try {
+			vi.resetModules();
+			await (await import('./insights.ts')).noteDeploy();
+			await (await import('./events.ts')).countEvent('feedback.sent', 'sent');
+		} finally {
+			vi.unstubAllEnvs();
+		}
+		expect(await sql!`select 1 from deploy union all select 1 from feature_event_day`).toHaveLength(
+			0
+		);
+	});
+
+	it('notes a build again later when the first try failed', async () => {
+		vi.resetModules();
+		const fresh = await import('./insights.ts');
+		await sql!`alter table deploy rename to deploy_gone`;
+		try {
+			await fresh.noteDeploy(0);
+		} finally {
+			await sql!`alter table deploy_gone rename to deploy`;
+		}
+		// Not on the very next request.
+		await fresh.noteDeploy(1_000);
+		expect(await sql!`select 1 from deploy`).toHaveLength(0);
+		await fresh.noteDeploy(120_000);
+		expect(await sql!`select 1 from deploy`).toHaveLength(1);
+	});
+
+	it('leaves one full token after two renewals at once, and none of either half alone', async () => {
+		const id = await agentId();
+		await Promise.all([S.renewAgent(id, admin), S.renewAgent(id, admin)]);
+		const long = await sql!`select 1 from service_account_token
+			where expires_at > now() + interval '2 days'`;
+		expect(long).toHaveLength(1);
 	});
 
 	it('gives errors by fingerprint and route, never the message', async () => {

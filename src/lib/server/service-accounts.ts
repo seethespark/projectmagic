@@ -2,7 +2,8 @@
 // Made and removed by a platform admin. A token is shown once and only its hash is kept.
 import { createHash } from 'node:crypto';
 import { problem, type Problem } from '#lib/core/problem.ts';
-import { write } from './actor.ts';
+import type { TransactionSql } from 'postgres';
+import { change, write } from './actor.ts';
 import { randomToken } from './crypto.ts';
 import { db } from './db.ts';
 import { audit } from './tenants.ts';
@@ -47,11 +48,11 @@ export async function listAgents(): Promise<AgentRow[] | null> {
 type Made = { ok: true; token: string } | { ok: false; problem: Problem };
 
 /** A new token. The one before it works for one more day, so that an agent can change over. */
-async function newToken(accountId: string): Promise<string> {
+async function newToken(tx: TransactionSql, accountId: string): Promise<string> {
 	const token = PREFIX + randomToken(32);
-	await write`update service_account_token set expires_at = least(expires_at, now() + interval '1 day')
+	await tx`update service_account_token set expires_at = least(expires_at, now() + interval '1 day')
 		where service_account_id = ${accountId} and deleted_at is null and expires_at > now()`;
-	await write`insert into service_account_token (service_account_id, token_hash, expires_at)
+	await tx`insert into service_account_token (service_account_id, token_hash, expires_at)
 		values (${accountId}, ${hash(token)}, now() + make_interval(days => ${TOKEN_DAYS}))`;
 	return token;
 }
@@ -60,24 +61,36 @@ export async function createAgent(raw: string, actorId: string): Promise<Made> {
 	const name = raw.trim();
 	if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(name))
 		return { ok: false, problem: problem('agent.name_form') };
-	const [made] = await write<{ id: string }[]>`
-		insert into service_account (name, created_by_account_id) values (${name}, ${actorId})
-		on conflict (lower(name)) where deleted_at is null do nothing returning service_account_id as id`;
+	// The account and its token together: never an agent without one.
+	const made = await change(async (tx) => {
+		const [a] = await tx<{ id: string }[]>`
+			insert into service_account (name, created_by_account_id) values (${name}, ${actorId})
+			on conflict (lower(name)) where deleted_at is null do nothing returning service_account_id as id`;
+		return a ? { id: String(a.id), token: await newToken(tx, String(a.id)) } : null;
+	});
 	if (!made) return { ok: false, problem: problem('agent.name_taken') };
-	const token = await newToken(String(made.id));
 	await audit(null, actorId, 'platform.agent.created', `agent:${made.id}`);
-	return { ok: true, token };
+	return { ok: true, token: made.token };
 }
 
+const isId = (id: string) => /^[0-9a-f-]{36}$/.test(id);
+
 const live = async (id: string) =>
-	/^[0-9a-f-]{36}$/.test(id) &&
+	isId(id) &&
 	!!(
 		await db()`select 1 from service_account where service_account_id = ${id} and deleted_at is null`
 	).length;
 
 export async function renewAgent(id: string, actorId: string): Promise<Made> {
-	if (!(await live(id))) return { ok: false, problem: problem('agent.gone') };
-	const token = await newToken(id);
+	// The agent's row is locked, so that of two renewals the second shortens the first one's token.
+	const token = isId(id)
+		? await change(async (tx) => {
+				const [a] = await tx`select 1 from service_account
+					where service_account_id = ${id} and deleted_at is null for update`;
+				return a ? await newToken(tx, id) : null;
+			})
+		: null;
+	if (!token) return { ok: false, problem: problem('agent.gone') };
 	await audit(null, actorId, 'platform.agent.token', `agent:${id}`);
 	return { ok: true, token };
 }

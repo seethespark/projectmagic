@@ -260,4 +260,46 @@ describe.skipIf(!url)('acceptance (PM68)', () => {
 		expect(hub.commits).toEqual([{ as: `user ${user}`, message: 'Backlog: accept AA1, AA4' }]);
 		expect((await log()).map((r) => r.user_id)).toEqual([user, user]);
 	});
+
+	const counted = async () =>
+		(
+			await sql!<{ event: string; outcome: string; count: number }[]>`
+				select event, outcome, count from feature_event_day order by event, outcome`
+		).map((r) => `${r.event} ${r.outcome} ${r.count}`);
+
+	const picks = async (ids: string[]) => {
+		const { loadProjectState } = await import('./project-state.ts');
+		const s = await loadProjectState(project, { pending: false });
+		return s.items
+			.filter((i) => ids.includes(i.id))
+			.map((item) => ({ item, rule: 'accept: internal (routine)' }));
+	};
+
+	it('counts each item accepted on the Accept page, or by the rule (PM97)', async () => {
+		const { edits } = await import('./edits.ts');
+		const { projectById } = await import('./projects.ts');
+		const by = { id: user, githubLogin: 'sam-lee' } as never;
+		await edits.accept((await projectById(project))!, by, await picks(['AA2']));
+		await edits.accept((await projectById(project))!, null, await picks(['AA1', 'AA4']));
+		expect(await counted()).toEqual(['item.accepted person 1', 'item.accepted rule 2']);
+	});
+
+	it('counts a batched edit once, when it is made, and never its save as an acceptance (PM97)', async () => {
+		await setUp({ batchEdits: true });
+		await sql!`update account set batch_edits = true`;
+		const { edits } = await import('./edits.ts');
+		const { projectById } = await import('./projects.ts');
+		const by = { id: user, githubLogin: 'sam-lee', label: '@sam-lee' } as never;
+		const p = (await projectById(project))!;
+		const op = {
+			op: 'comment',
+			id: 'AA2',
+			by: '@sam-lee',
+			date: '2026-12-22',
+			text: 'No'
+		} as const;
+		expect((await edits.edit(by, p, op, null)).kind).toBe('queued');
+		expect(await edits.savePending(p)).toMatchObject({ saved: 1 });
+		expect(await counted()).toEqual(['item.changed comment 1']);
+	});
 });

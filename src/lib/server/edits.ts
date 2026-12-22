@@ -494,8 +494,6 @@ export async function savePending(
 					for (const c of conflicts)
 						await write`update pending_edit set conflict = ${c.detail}, claimed_at = null where pending_edit_id = ${c.id}`;
 					out.saved += applied.length;
-					for (let i = 0; i < applied.length; i++)
-						await countEvent('item.accepted', by ? 'person' : 'rule');
 					out.conflicts += conflicts.length;
 				} else {
 					await hold();
@@ -588,6 +586,8 @@ export async function accept(
 		out.conflicts += conflicts;
 		if (result.kind === 'merged' || result.kind === 'pending') {
 			out.saved += applied.length;
+			for (let i = 0; i < applied.length; i++)
+				await countEvent('item.accepted', by ? 'person' : 'rule');
 			out.lagging ||= !!result.lagging;
 			out.pending ||= result.kind === 'pending';
 		}

@@ -1,5 +1,6 @@
 // The Insights API (PM96; standards.md §6): read-only, counts and metadata. Everything that could say
 // who or whose is left out or taken out here, and every answer is recorded before it is given.
+import { mayMakeRows } from '#lib/core/settings.ts';
 import { EVENTS } from '#lib/core/events.ts';
 import { daysAsked, routePattern, scrub, small, SUPPRESSED_UNDER } from '#lib/core/insights.ts';
 import type { Code } from '#lib/core/problem.ts';
@@ -30,27 +31,38 @@ async function knownNames(): Promise<string[]> {
 
 async function feedback(days: number) {
 	const rows = await db()<
-		{ week: string; page: string; build: string | null; score: number | null; comment: string }[]
-	>`select date_trunc('week', f.created_at)::date::text as week, f.page, f.score, f.comment,
+		{
+			account_id: string | null;
+			week: string;
+			page: string;
+			build: string | null;
+			score: number | null;
+			comment: string;
+		}[]
+	>`select f.account_id, date_trunc('week', f.created_at)::date::text as week, f.page, f.score, f.comment,
 			${buildAt('f.created_at')} as build
 		from feedback f where f.created_at > ${since(days)} order by f.created_at desc`;
 	const groups = new Map<
 		string,
-		{ week: string; page: string; build: string | null; of: number[] }
+		{ week: string; page: string; build: string | null; of: number[]; who: Set<string> }
 	>();
 	for (const r of rows) {
 		if (r.score === null) continue;
 		const page = routePattern(r.page, routes());
 		const key = `${r.week} ${page} ${r.build}`;
-		const g = groups.get(key) ?? { week: r.week, page, build: r.build, of: [] };
+		const g = groups.get(key) ?? { week: r.week, page, build: r.build, of: [], who: new Set() };
 		g.of.push(r.score);
+		g.who.add(String(r.account_id));
 		groups.set(key, g);
 	}
 	const all = [...groups.values()];
 	const scores = all
-		.filter((g) => g.of.length >= SUPPRESSED_UNDER)
-		.map(({ of, ...g }) => ({
-			...g,
+		// People, not scores: one person's five are still theirs.
+		.filter((g) => g.who.size >= SUPPRESSED_UNDER)
+		.map(({ week, page, build, of }) => ({
+			week,
+			page,
+			build,
 			count: of.length,
 			average: Math.round((of.reduce((a, b) => a + b, 0) / of.length) * 100) / 100
 		}));
@@ -161,14 +173,20 @@ export async function insights(
 	}
 }
 
+const RETRY_MS = 60_000;
 let seen = false;
-/** Notes this build the first time this instance answers, so that nothing has to call Vercel. */
-export async function noteDeploy(): Promise<void> {
-	if (seen) return;
-	seen = true;
+let after = 0;
+/**
+ * Notes this build once for this instance, so that nothing has to call Vercel. A try that fails, as
+ * before the migration has run, is made again a minute later. A preview is not a deploy.
+ */
+export async function noteDeploy(now = Date.now()): Promise<void> {
+	if (seen || now < after || !mayMakeRows(process.env.VERCEL_ENV)) return;
+	after = now + RETRY_MS;
 	try {
 		await db()`insert into deploy (version, built_at) values (${version()}, ${builtAt()})
 			on conflict (version) do nothing`;
+		seen = true;
 	} catch (e) {
 		if ((e as { code?: string }).code !== '42P01') await failed('insights', {}, e);
 	}
