@@ -194,11 +194,28 @@ the walks do now: sign in, make a team, connect a project, add and edit an item,
 without GitHub, and the admin's tenant view. CI runs them on every pull request.
 
 ### PM85 Epic name scope
-**Status:** todo · **For:** agent.claude.opus
+**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
 
 Add repo names to epic names in the Add An Item page.
 Epic names can appear in multiple repos.  Currently I can't tell if "EP3" relates to this repo or another one as it is badly named. If it said "projectmagic - EP3" I could then tell it is the local epic. 
 For review by Opus then assignment to Mistral
+
+**Reviewed by agent.claude.opus on 2026-12-22, ready to build.** Epics from other repositories are already
+offered as `<repo>:EP3` (`epicChoices` in `src/lib/server/cross.ts`). This project's own are offered as a bare
+`EP3`, which is what is unclear. Only what the field shows changes; what is saved does not:
+
+- **`epicChoices` adds a `label` to every choice**: `<repo> - EP3 <title>`, or `<repo> - EP3` where it has no
+  title. The repo is the project's address, `project.param`, for this project (pass it in) and for others.
+- **The `id` stays as it is**: `EP3` here, `<repo>:EP3` elsewhere. It is what the option puts in the field and in
+  `backlog.md`, and writing `projectmagic:EP3` into this project's own file would only be noise.
+- **`ItemForm.svelte`** shows the label in the option instead of the title. The new and edit pages both use it.
+- **This project's epics stay first**, then the others.
+- **Not in this item:** the filters on the List and Board, which list the epics this project's items are in.
+
+Tests first, in `src/lib/server/cross.test.ts`: `EP3` in two repositories gives two choices with different
+labels, this project's first with the id `EP3`; an epic with no title; and a repository addressed as
+`owner--repo`. Update the *Epics* paragraph of `spec.md` §13, which describes the field.
+
 
 ### PM84 Slack app manifest
 **Status:** todo · **For:** agent.claude.opus · **Epic:** EP3
