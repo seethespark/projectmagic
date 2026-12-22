@@ -178,7 +178,7 @@ accepted from Slack, a project connected, an edit merged, a digest opened. The f
 in PM96's `events`. Add it to the conventions' list of what a feature spec holds.
 
 ### PM98 Help pages
-**Status:** todo · **Size:** M · **Type:** feature · **Epic:** EP4 · **For:** agent.claude.opus
+**Status:** in progress · **Size:** M · **Type:** feature · **Epic:** EP4 · **For:** agent.claude.opus · **Branch:** `feat/pm98-help-pages`
 
 `features.md` *Help pages*. `/help/*` in Markdown from the repo, for visitors signed in or not, written as
 tasks ("Connect a repository", "Accept an item from Slack", "Let someone without GitHub comment"). Each screen
