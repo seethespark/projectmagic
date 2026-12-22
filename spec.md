@@ -568,7 +568,7 @@ written:
   line. Where neither exists, `AGENTS.md` is `# Agents` and the section, and `CLAUDE.md` is
   `@AGENTS.md`. Where only `AGENTS.md` exists, `CLAUDE.md` is created as `@AGENTS.md`. Where only
   `CLAUDE.md` exists, it gets the section and no `AGENTS.md` is made. Where both exist and `CLAUDE.md`
-  imports `AGENTS.md` (`@AGENTS.md` on a line of its own), only `AGENTS.md` gets it (BUG22).
+  imports `AGENTS.md` (`@AGENTS.md` or `@./AGENTS.md` on a line of its own), only `AGENTS.md` gets it (BUG22).
 - The templates are in Appendix C. The config is every key commented out at its default, with
   `new_id_prefix` set to the repository's initials: the words' first letters (`furniture-magic` is
   `FM`, camelCase splits), or the first two letters of a single word (`orchard` is `OR`), at most four,
@@ -1877,7 +1877,8 @@ test/fixtures/     two made-up projects' files (Orchard, Lantern), test/golden/ 
   assert), including the route table, webhook signatures, the write path against a fake GitHub, the
   settle loop and snapshot tests of states. `tenancy.test.ts` runs the cross-tenant isolation checks against Postgres when `TEST_DATABASE_URL` is set, and is skipped
   otherwise. **Playwright** (`*.e2e.ts`, against a production build on port 4173): the signed-out home
-  page, the sign-in redirect for a project page, a 404, and navigation.
+  page, the sign-in redirect for a project page, a 404, and navigation. In CI both jobs have a Postgres 18, and
+  Playwright's is migrated and seeded (`make seed`), as those pages read it (BUG23).
 - **`make`** targets: `install` (`npm ci`), `dev`, `test` (`test-unit`, `check` and `lint`),
   `test-unit` (`vitest --run`), `test-e2e`, `check` (`svelte-kit sync` and `svelte-check`), `lint`
   (`prettier --check .` and `eslint .`), `format`, `build`, `migrate`, and `sync` (`scripts/sync.ts`:
