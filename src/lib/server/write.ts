@@ -9,6 +9,7 @@ import { wantsReview } from '#lib/core/approve.ts';
 import { approveAndMerge, vouch, type Approver, type MergeReply } from './approve.ts';
 import type { GitHubClient } from './github-client.ts';
 import { plainMessage } from '#lib/core/by-email.ts';
+import { m, sayCode } from '#lib/text.ts';
 
 export const EDITS_PR_TITLE = 'Project Magic edits';
 
@@ -71,13 +72,13 @@ const ok = (status: number) => status >= 200 && status < 300;
 
 /** "Your GitHub account can't write to this repository" and friends (§11.2). */
 function refused(app: boolean, status: number, body: unknown, doing: string): WriteResult {
-	const message = (body as { message?: string } | null)?.message ?? '';
+	const said = (body as { message?: string } | null)?.message ?? '';
 	if (status === 403 || status === 404)
 		return {
 			kind: 'refused',
-			detail: `${app ? 'Project Magic’s GitHub App' : 'Your GitHub account'} can’t ${doing} in this repository (${status} ${message}).`
+			detail: sayCode(app ? 'github.app_may_not' : 'github.you_may_not', { doing, status, said })
 		};
-	return { kind: 'refused', detail: `GitHub refused to ${doing}: ${status} ${message}` };
+	return { kind: 'refused', detail: sayCode('github.refused', { doing, status, said }) };
 }
 
 /** A change to one file: what the write path needs to know, whatever the file is (PM6). */
@@ -127,7 +128,7 @@ export async function applyChange(
 
 	// 1. The branch's state decides what happens first (§10.2's table).
 	const mainRef = await gh.send<Ref>('GET', `${repo}/git/ref/heads/${enc(t.main)}`);
-	if (!ok(mainRef.status)) return refusal(mainRef.status, mainRef.body, 'read main');
+	if (!ok(mainRef.status)) return refusal(mainRef.status, mainRef.body, m.doing_read_main());
 	const mainSha = mainRef.body.object.sha;
 	const branch = await gh.send<Ref>('GET', `${repo}/git/ref/heads/${EDIT_BRANCH}`);
 	const open = await gh.send<Pull[]>(
@@ -148,11 +149,11 @@ export async function applyChange(
 			ref: `refs/heads/${EDIT_BRANCH}`,
 			sha: mainSha
 		});
-		if (!ok(made.status)) return refusal(made.status, made.body, 'create the projectmagic branch');
+		if (!ok(made.status)) return refusal(made.status, made.body, m.doing_create_branch());
 		created = true;
 		pr = null;
 	} else if (!ok(branch.status)) {
-		return refusal(branch.status, branch.body, 'read the projectmagic branch');
+		return refusal(branch.status, branch.body, m.doing_read_branch());
 	} else if (pr) {
 		// An open PR: bring main into the branch first, so the edit is made against today's backlog.
 		const cmp = await gh.send<{ behind_by: number }>(
@@ -169,11 +170,11 @@ export async function applyChange(
 				return {
 					kind: 'blocked',
 					state: 'needs-merge-by-hand',
-					detail: `Main has changed in a way that conflicts with the pending edits in PR #${pr.number}. Resolve it on GitHub, then edit again.`,
+					detail: sayCode('edit.conflicts_with_main', { number: pr.number }),
 					pr: pr.number
 				};
 			if (!ok(merged.status))
-				return refusal(merged.status, merged.body, `merge ${t.main} into the edits branch`);
+				return refusal(merged.status, merged.body, m.doing_merge_main({ main: t.main }));
 			if (merged.body?.sha) await t.wrote?.(merged.body.sha);
 		}
 	} else {
@@ -183,7 +184,7 @@ export async function applyChange(
 			'GET',
 			`${repo}/compare/${enc(t.main)}...${EDIT_BRANCH}`
 		);
-		if (!ok(cmp.status)) return refusal(cmp.status, cmp.body, 'compare the edits branch with main');
+		if (!ok(cmp.status)) return refusal(cmp.status, cmp.body, m.doing_compare());
 		// A squash merge never makes the branch's own commits part of main's history, so a branch
 		// left behind after one looks unmerged. If its last PR was merged at exactly this commit,
 		// nothing on it is lost by starting again.
@@ -198,14 +199,13 @@ export async function applyChange(
 			return {
 				kind: 'blocked',
 				state: 'edits-not-merged',
-				detail: `The projectmagic branch has ${cmp.body.ahead_by} commit(s) that aren't in ${t.main} and no open PR. A maintainer needs to reopen a PR for them or discard them.`
+				detail: sayCode('edit.branch_not_merged', { count: cmp.body.ahead_by, main: t.main })
 			};
 		const moved = await gh.send('PATCH', `${repo}/git/refs/heads/${EDIT_BRANCH}`, {
 			sha: mainSha,
 			force: true
 		});
-		if (!ok(moved.status))
-			return refusal(moved.status, moved.body, 'reset the projectmagic branch');
+		if (!ok(moved.status)) return refusal(moved.status, moved.body, m.doing_reset_branch());
 	}
 
 	// 2–4. Read the branch's backlog, splice by id, and commit with the blob sha as
@@ -220,7 +220,7 @@ export async function applyChange(
 		);
 		const missing = file.status === 404 && change.create !== undefined;
 		if (!ok(file.status) && !missing)
-			return cleanup(refusal(file.status, file.body, `read ${t.path}`));
+			return cleanup(refusal(file.status, file.body, m.doing_read_file({ path: t.path })));
 		const text = missing
 			? change.create!
 			: Buffer.from(file.body.content, 'base64').toString('utf8');
@@ -260,7 +260,7 @@ export async function applyChange(
 			break;
 		}
 		if ((put.status === 409 || put.status === 422) && attempt < 2) continue;
-		return cleanup(refusal(put.status, put.body, `commit to ${t.path}`));
+		return cleanup(refusal(put.status, put.body, m.doing_commit({ path: t.path })));
 	}
 
 	// 5. The PR that carries the edits to main.
@@ -271,7 +271,7 @@ export async function applyChange(
 			base: t.main,
 			body: 'Edits made in Project Magic.'
 		});
-		if (!ok(made.status)) return refusal(made.status, made.body, 'open the edits pull request');
+		if (!ok(made.status)) return refusal(made.status, made.body, m.doing_open_pr());
 		pr = made.body;
 	}
 
@@ -296,7 +296,7 @@ export async function applyChange(
 					pr: number,
 					message,
 					baseOid,
-					reason: `someone with a GitHub account needs to merge it: ${r.why}`
+					reason: sayCode('edit.needs_merger', { why: r.why })
 				};
 			checked = r.sha;
 		}
@@ -306,7 +306,7 @@ export async function applyChange(
 		if (sha === null && t.approver && wantsReview(why)) {
 			const r = await approveAndMerge(t.approver, repo, number, merge, commit);
 			if ('merged' in r) sha = r.merged;
-			else why += `. Project Magic couldn’t approve it: ${r.why}`;
+			else why = sayCode('approve.failed', { github: why, why: r.why });
 		}
 		if (sha !== null) {
 			await gh.send('DELETE', `${repo}/git/refs/heads/${EDIT_BRANCH}`);
@@ -318,7 +318,7 @@ export async function applyChange(
 			pr: number,
 			message,
 			baseOid,
-			reason: `GitHub refused the merge: ${why}`
+			reason: sayCode('github.merge_refused', { why })
 		};
 	}
 	return { kind: 'pending', commit, pr: pr.number, message, baseOid, reason: 'auto_merge is off' };

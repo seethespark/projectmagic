@@ -55,7 +55,7 @@ describe('applyBatch', () => {
 			{ id: '2', op: status('A2', 'done'), base: itemSource(changed, 'A2') }
 		]);
 		expect(r.applied).toEqual(['2']);
-		expect(r.conflicts).toEqual([{ id: '1', detail: 'A1 has changed since this edit' }]);
+		expect(r.conflicts).toEqual([{ id: '1', detail: 'A1 has changed since this edit.' }]);
 		expect(r.text).toContain('One, edited on main.');
 	});
 
@@ -65,7 +65,10 @@ describe('applyBatch', () => {
 			{ id: '2', op: status('A9', 'done'), base: null }
 		]);
 		expect(r.applied).toEqual([]);
-		expect(r.conflicts.map((c) => c.detail)).toEqual(['A9 is no longer there', 'no item A9']);
+		expect(r.conflicts.map((c) => c.detail)).toEqual([
+			'A9 is no longer there.',
+			'There is no item A9.'
+		]);
 	});
 
 	it('adds an item', () => {

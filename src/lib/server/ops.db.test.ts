@@ -193,7 +193,7 @@ describe.skipIf(!sql)('observability on a database', () => {
 				await actions.runAction('release', { project: formatId('project', ids.project) }, ids.user)
 			).toMatchObject({
 				ok: true,
-				message: 'Released 1 edit.'
+				message: 'Released. Edits: 1.'
 			});
 			expect(await actions.runAction('resolve', {}, ids.user)).toEqual({
 				ok: false,
@@ -202,7 +202,7 @@ describe.skipIf(!sql)('observability on a database', () => {
 			// A failed job's run is kept under Background work, but leaves the attention list.
 			expect(await actions.runAction('dismiss', { kind: 'digest' }, ids.user)).toEqual({
 				ok: true,
-				message: 'Dismissed 1 failure.'
+				message: 'Dismissed. Failures: 1.'
 			});
 			expect(attention(await view.snapshot()).map((a) => a.key)).not.toContain('job:digest');
 			expect(await view.jobs({ kind: 'digest' })).toHaveLength(1);

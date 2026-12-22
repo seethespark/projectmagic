@@ -432,6 +432,9 @@ describe('redact (BUG20)', () => {
 		[`Slack refused xoxb-${'1234567890-'.repeat(2)}abc`, 'Slack refused xox…'],
 		[`Anthropic 401 for sk-ant-api03-${'Ab1_'.repeat(6)}`, 'Anthropic 401 for sk-…'],
 		[`fetch failed: api_key=${'q9'.repeat(10)}&x=1`, 'fetch failed: api_key=…&x=1'],
+		[`refused access_token=${'q9'.repeat(10)}`, 'refused access_token=…'],
+		[`client_secret: ${'q9'.repeat(10)}`, 'client_secret: …'],
+		[`x-api-key=${'q9'.repeat(10)}`, 'x-api-key=…'],
 		[`sent Authorization: Bearer ${'ab12'.repeat(6)}`, 'sent Authorization: Bearer …'],
 		['Postmark 406 for pat.lee+pm@example.co.uk', 'Postmark 406 for …@…'],
 		['blob 3f786850e387550fdab836ed7e6dc881de23001b missing', 'blob 3f78685… missing']
@@ -442,6 +445,13 @@ describe('redact (BUG20)', () => {
 		const out = redact(`Key (${'('.repeat(200_000)}`);
 		expect(out.length).toBe(16_000);
 		expect(Date.now() - t0).toBeLessThan(500);
+	});
+
+	it('doesn’t slow down on a long run of joined words', () => {
+		const t0 = performance.now();
+		redact('a-'.repeat(8_000));
+		redact('a_'.repeat(8_000));
+		expect(performance.now() - t0).toBeLessThan(50);
 	});
 
 	it('keeps what says where it went wrong', () => {

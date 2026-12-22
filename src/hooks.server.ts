@@ -31,6 +31,7 @@ import { crossSiteForm } from '#lib/core/csrf.ts';
 import { failed, recordError } from '#lib/server/ops.ts';
 // Registers the alerts' check after a recorded failure (PM55).
 import '#lib/server/alerts.ts';
+import { sayCode } from '#lib/text.ts';
 
 const app: Handle = async ({ event, resolve }) => {
 	event.locals.user = null;
@@ -180,5 +181,5 @@ export const handleError: HandleServerError = async (caught) => {
 		tenantId: event.locals.tenant?.id ?? null,
 		projectId: event.locals.project?.id ?? null
 	});
-	return { message: 'Something went wrong on our side.', ref };
+	return { message: sayCode('server.unexpected'), code: 'server.unexpected', ref };
 };

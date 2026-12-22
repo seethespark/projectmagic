@@ -9,6 +9,7 @@ if (!url) throw new Error('DATABASE_URL is not set');
 
 const sql = postgres(url, { prepare: false, max: 1, onnotice: () => {} });
 try {
+	await sql`select projectmagic_log.clear_lapsed_invitations()`;
 	const due = await sql<{ id: string }[]>`
 		select erasure_ledger_id as id from erasure_ledger where completed_at is null order by created_at`;
 	for (const { id } of due) {

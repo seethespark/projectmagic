@@ -5,11 +5,12 @@ import { attention } from '#lib/core/ops.ts';
 import { projectOps, snapshot } from '#lib/server/ops-view.ts';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import { errorBody } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ params }) => {
 	const projectId = parseId('project', params.id);
 	const p = projectId ? await projectOps(projectId) : null;
-	if (!p) error(404, 'Not found');
+	if (!p) error(404, errorBody('page.not_found'));
 	const items = attention(await snapshot(parseId('tenant', p.tenantId))).filter(
 		(a) => a.key.endsWith(`:${p.id}`) || a.key.includes(`:${p.id}:`)
 	);

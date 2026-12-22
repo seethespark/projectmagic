@@ -22,7 +22,8 @@ export async function askErasure(
 		});
 }
 
-/** Erases every account that waits for it, each on its own, so one that fails doesn't hold up the rest. */
+/** Erases every account that waits for it, each on its own, so one that fails doesn't hold up the rest, and
+ * takes the person out of invitations that closed without them. */
 export async function eraseDue(): Promise<{ erased: number; failed: number }> {
 	const out = { erased: 0, failed: 0 };
 	let due: { id: string }[];
@@ -32,6 +33,12 @@ export async function eraseDue(): Promise<{ erased: number; failed: number }> {
 	} catch (e) {
 		if (missingSchema(e)) return out;
 		throw e;
+	}
+	try {
+		await db()`select projectmagic_log.clear_lapsed_invitations()`;
+	} catch (e) {
+		out.failed++;
+		await failed('erasure', {}, e, { step: 'lapsed invitations' });
 	}
 	for (const { id } of due) {
 		try {

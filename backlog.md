@@ -104,7 +104,7 @@ empty, so old ids in cookies, emails and Slack fail as expired ones do (§5.3). 
 again from the baseline on. Comes first of the data items.
 
 ### PM92 Error codes and the message catalogue
-**Status:** in progress · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus · **Branch:** `feat/pm92-message-catalogue`
+**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `feat/pm92-phase2-codes` · **Change:** customer
 
 Standards §3 *Code* and `features.md` *Errors and language*. Every error that crosses a boundary (form actions,
 API routes, the MCP server, Slack replies) gets a registered, dotted, lowercase code with parameters, never
@@ -118,11 +118,16 @@ a cookie or the browser, in `<html lang>`; `ago()` through `Intl`; the lint rule
 members and invitations moved, with the Members page. **Phase 2:** the rest of the server's errors (about 150
 sites in form actions, endpoints and `Result` reasons), and Slack replies.
 
+**Phase 2, built on 2026-12-22:** every error the server answers with is a registered code, Slack's replies
+included, and a test refuses a sentence in its place. It finishes `feat/pm92-phase2`, brought onto PM91's schema.
+
 
 ### PM93 Every component's words from the catalogue, and a pseudo-locale pass
 **Status:** todo · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent
 
-After PM92. About 90 components still hold their own words. Move every one into the catalogue, with the CI
+After PM92. About 90 components still hold their own words. So do the Slack forms and daily message
+(`core/slack.ts`), the admin's attention list (`core/ops.ts`), why an item isn't accepted (`core/accept.ts`) and
+`STATUS_NOTICE` (`core/tenants.ts`). Move every one into the catalogue, with the CI
 check turned on for all of `src/`. Then run one Playwright pass in the `en-XA` pseudo-locale to find
 anything still hard-coded. The catalogue and the check say how, so this needs no design work.
 
@@ -199,14 +204,35 @@ the walks do now: sign in, make a team, connect a project, add and edit an item,
 without GitHub, and the admin's tenant view. CI runs them on every pull request.
 
 ### PM85 Epic name scope
-**Status:** todo · **For:** agent.claude.opus
+**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
 
 Add repo names to epic names in the Add An Item page.
 Epic names can appear in multiple repos.  Currently I can't tell if "EP3" relates to this repo or another one as it is badly named. If it said "projectmagic - EP3" I could then tell it is the local epic. 
 For review by Opus then assignment to Mistral
 
+**Reviewed by agent.claude.opus on 2026-12-22, ready to build.** Epics from other repositories are already
+offered as `<repo>:EP3` (`epicChoices` in `src/lib/server/cross.ts`). This project's own are offered as a bare
+`EP3`, which is what is unclear. Only what the field shows changes; what is saved does not:
+
+- **`epicChoices` adds a `label` to every choice**: `<repo> - EP3 <title>`, or `<repo> - EP3` where it has no
+  title. The repo is the project's address, `project.param`, for this project (pass it in) and for others.
+- **An id that already names a repo is labelled from that repo**: `person-service - EP1`, never
+  `projectmagic - person-service:EP1`. `mine` holds these too: `epicsInUse` (`src/lib/server/item-view.ts`) adds
+  other repositories' epics that this project's items use, and one stays as it is when its repository is hidden
+  from the person or doesn't declare it. Read the id with `parseRef`.
+- **The `id` stays as it is**: `EP3` here, `<repo>:EP3` elsewhere. It is what the option puts in the field and in
+  `backlog.md`, and writing `projectmagic:EP3` into this project's own file would only be noise.
+- **`ItemForm.svelte`** shows the label in the option instead of the title. The new and edit pages both use it.
+- **This project's epics stay first**, then the others.
+- **Not in this item:** the filters on the List and Board, which list the epics this project's items are in.
+
+Tests first, in `src/lib/server/cross.test.ts`: `EP3` in two repositories gives two choices with different
+labels, this project's first with the id `EP3`; an epic with no title; a repository addressed as
+`owner--repo`; and an epic in use here from a repository that is hidden, or doesn't declare it. Update the *Epics* paragraph of `spec.md` §13, which describes the field.
+
+
 ### PM84 Slack app manifest
-**Status:** todo · **For:** agent.claude.opus · **Epic:** EP3
+**Status:** built · **Waiting:** Nick's check in Slack · **For:** person · **Epic:** EP3 · **Branch:** `feat/pm84-slack-manifest` · **Size:** S · **Type:** chore · **Change:** customer
 
 PR #163 has instructions for setting up a new Slack app.  THis would be better stored as a repo artefact as a Slack manifest.  Create the manifest which can then be added into Slack. A person can then add the generated keys to settings or env vars.
 

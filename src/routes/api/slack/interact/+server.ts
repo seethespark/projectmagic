@@ -14,10 +14,12 @@ import { setActor } from '#lib/server/actor.ts';
 import { failed } from '#lib/server/ops.ts';
 import { openRaise, raiseFromSlack, tell } from '#lib/server/slack-raise.ts';
 import { raiseProblem } from '#lib/core/raise.ts';
+import { SHORTCUTS } from '#lib/core/slack.ts';
 import type { TypeValue } from '#lib/core/meta.ts';
 import { waitUntil } from '@vercel/functions';
 import { json, text } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { say, sayCode } from '#lib/text.ts';
 
 interface Payload {
 	type: string;
@@ -69,9 +71,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		const respond = p.response_url ?? '';
 		if (!a?.value) return text('');
 		if (!person) {
-			later('not linked', () =>
-				reply(respond, 'Link your Slack account in your Project Magic settings first.')
-			);
+			later('not linked', () => reply(respond, sayCode('slack.not_linked')));
 			return text('');
 		}
 		if (a.action_id === 'accept') {
@@ -91,8 +91,8 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	// Raise an item (PM69): from the shortcut, or from a message's menu with its text and link.
 	if (
-		(p.type === 'shortcut' && p.callback_id === 'raise') ||
-		(p.type === 'message_action' && p.callback_id === 'raise_message')
+		(p.type === 'shortcut' && p.callback_id === SHORTCUTS.raise) ||
+		(p.type === 'message_action' && p.callback_id === SHORTCUTS.raiseMessage)
 	) {
 		if (!p.trigger_id) return text('');
 		const from =
@@ -118,7 +118,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			return json({
 				response_action: 'errors',
 				errors: {
-					[bad.includes('title') ? 'title' : bad.includes('detail') ? 'detail' : 'type']: bad
+					[bad.code.slice('raise.'.length)]: say(bad)
 				}
 			});
 		if (!person || !p.user) return text('');
@@ -142,7 +142,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (p.type === 'view_submission' && p.view?.callback_id === 'send_back') {
 		const why = p.view.state?.values?.why?.text?.value ?? '';
 		if (!why.trim())
-			return json({ response_action: 'errors', errors: { why: 'Say what is wrong.' } });
+			return json({ response_action: 'errors', errors: { why: sayCode('slack.say_why') } });
 		let meta: { value: string; responseUrl: string };
 		try {
 			meta = JSON.parse(p.view.private_metadata ?? '');

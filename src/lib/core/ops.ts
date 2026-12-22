@@ -52,16 +52,17 @@ export function redact(text: string): string {
 			// Tokens and secrets: GitHub's, Slack's, a bearer token, long hex or base64 runs.
 			.replace(/\b(gh[pousr]_|github_pat_)[A-Za-z0-9_]{10,}/g, '$1…')
 			.replace(/\bxox[abposr]-[A-Za-z0-9-]{10,}/g, 'xox…')
-			// Model providers' keys, and a secret written as `key=…` or `token: …`.
+			// Model providers' keys, and a secret written as `key=…` or `client_secret: …`: whatever comes before
+			// the label is left alone rather than matched, which took quadratic time.
 			.replace(/\bsk-[A-Za-z0-9_-]{16,}/g, 'sk-…')
 			.replace(
-				/\b(api[_-]?key|key|secret|password|token)(\s*[=:]\s*)[A-Za-z0-9._~+/=-]{16,}/gi,
+				/(?<![A-Za-z0-9])(api[_-]?key|key|secret|password|token)(\s*[=:]\s*)[A-Za-z0-9._~+/=-]{16,}/gi,
 				'$1$2…'
 			)
 			.replace(/\b(Bearer|token)\s+[A-Za-z0-9._~+/=-]{16,}/gi, '$1 …')
 			.replace(/\b[A-Fa-f0-9]{40,}\b/g, (h) => `${h.slice(0, 7)}…`)
-			// Email addresses.
-			.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '…@…')
+			// Email addresses, tried only from the start of a run, not from each character in it.
+			.replace(/(?<![\w.+-])[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '…@…')
 	);
 }
 

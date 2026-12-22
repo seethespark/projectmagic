@@ -1,6 +1,7 @@
 // The feedback button's storage (PM35).
 import { HOURLY_LIMIT, type FeedbackInput } from '#lib/core/feedback.ts';
 import { db } from './db.ts';
+import { sayCode } from '#lib/text.ts';
 
 export async function submitFeedback(
 	userId: string,
@@ -10,8 +11,7 @@ export async function submitFeedback(
 	const [{ n }] = await db()<{ n: number }[]>`
 		select count(*)::int as n from feedback
 		where account_id = ${userId} and created_at > now() - interval '1 hour'`;
-	if (n >= HOURLY_LIMIT)
-		return { ok: false, reason: 'That is a lot of feedback; try again later.' };
+	if (n >= HOURLY_LIMIT) return { ok: false, reason: sayCode('feedback.too_many') };
 	await db()`insert into feedback (account_id, tenant_id, score, comment, page)
 		values (${userId}, ${tenantId}, ${f.score}, ${f.comment}, ${f.page})`;
 	return { ok: true };

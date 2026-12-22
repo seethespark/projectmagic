@@ -10,10 +10,11 @@ import { epicChoices } from '#lib/server/cross.ts';
 import { loadProjectState, neighbours, projectState } from '#lib/server/project-state.ts';
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { errorBody } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const s = await projectState({ locals, params });
-	if (!s.hasBacklog) error(404, 'This project has no backlog');
+	if (!s.hasBacklog) error(404, errorBody('project.no_backlog'));
 	// `?bug=1` starts a bug in the bugs file, with its own prefix (PM29).
 	// Without a bugs file the bug goes in the backlog, with `Type: bug`.
 	const bugs = url.searchParams.get('bug') === '1';

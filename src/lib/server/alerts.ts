@@ -3,6 +3,7 @@
 // Operations tab, and sends one message when a condition starts and one when it clears, never one
 // per failure. It runs at the end of the cron (with a daily summary), and after a failure is
 // recorded, at most every five minutes per instance.
+import { sayCode } from '#lib/text.ts';
 import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { alertChanges, alertMessage, attention, errorText, summaryMessage } from '#lib/core/ops.ts';
 import { waitUntil } from '@vercel/functions';
@@ -54,7 +55,7 @@ export async function setAlertWebhook(
 /** Sends a test message, so an admin knows the webhook works. */
 export async function testAlert(): Promise<void> {
 	const c = await config();
-	if (!c.webhookEnc) throw new Error('No alert webhook is set.');
+	if (!c.webhookEnc) throw new Error(sayCode('slack.no_webhook'));
 	await post(decrypt(c.webhookEnc, TOKEN_ENCRYPTION_KEY), {
 		text: `:wave: Project Magic alerts reach this channel. <${c.origin ?? ''}/admin/ops|Operations>`
 	});

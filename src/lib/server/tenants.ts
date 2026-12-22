@@ -4,6 +4,7 @@
 import type { Ctx, Membership, Project, TenantContext, TenantRole } from '#lib/core/access.ts';
 import { change, write } from './actor.ts';
 import { db } from './db.ts';
+import { sayCode } from '#lib/text.ts';
 
 export interface TenantInfo extends TenantContext {
 	slug: string;
@@ -129,7 +130,7 @@ export async function createTenant(
 		});
 	} catch (e) {
 		if ((e as { code?: string }).code === '23505')
-			return { ok: false, reason: 'That address is taken. Choose another.' };
+			return { ok: false, reason: sayCode('team.address_taken') };
 		throw e;
 	}
 }

@@ -4,6 +4,7 @@ import { diffLines } from '#lib/core/diff.ts';
 import { ReauthRequired } from './user-token.ts';
 import type { EditResult } from './edits.ts';
 import { WriteError } from './write.ts';
+import { sayCode } from '#lib/text.ts';
 
 export function respond<E extends object>(result: EditResult, done: string, extra: E = {} as E) {
 	const and = (flag: string) => `${done}${done.includes('?') ? '&' : '?'}${flag}`;
@@ -19,7 +20,7 @@ export function respond<E extends object>(result: EditResult, done: string, extr
 		case 'conflict':
 			return fail(409, {
 				...extra,
-				message: 'The backlog changed on main while you were looking. Reload and try again.',
+				message: sayCode('edit.backlog_changed'),
 				reauth: false
 			});
 		case 'blocked':

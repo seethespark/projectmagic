@@ -155,6 +155,7 @@ You install the App from Project Magic itself, in step 6: *Tenant → Installati
 | `BOOTSTRAP_ADMIN_GITHUB_LOGIN` | your GitHub login: the first person to sign in with it becomes the platform administrator, and creates the tenant |
 | `BILLING_PROVIDER`, `BILLING_STUB` | optional: leave unset and billing is off (a self-hosted copy). `stub` takes no money, for trying tiers; on a production deploy it also needs `BILLING_STUB` |
 | `POSTMARK_SERVER_TOKEN`, `EMAIL_FROM` | optional: a [Postmark](https://postmarkapp.com) server's token, to send people the daily email they ask for in *Settings*. Set `EMAIL_FROM` to a sender whose domain you have verified there, such as `Project Magic <pm@example.com>`. Unset, there is no email |
+| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET` | optional: the Slack app, made as in [Slack](#7-slack-optional). Without the first two it is off; without the third there are no buttons or shortcuts |
 | `CRON_SECRET` | protects the daily sync; Vercel sends it, so set the same value there |
 | `INFERENCE_PROVIDER`, `INFERENCE_MODEL`, `INFERENCE_BASE_URL`, `INFERENCE_API_KEY`, `INFERENCE_DAILY_TOKEN_LIMIT` | optional: a model (`ollama`, `openai` or `anthropic`) that proposes a status for items with no meta line, shown as *inferred*. Local Ollama needs `INFERENCE_BASE_URL`; Ollama cloud needs only `INFERENCE_API_KEY` (the address defaults to `https://ollama.com`); the others need `INFERENCE_API_KEY`. Unset, it is off. Each tenant may use 50 000 tokens a day unless you set a limit |
 
@@ -199,6 +200,24 @@ Sign in with the `BOOTSTRAP_ADMIN_GITHUB_LOGIN` account. You land on *Welcome*: 
 then *Connect GitHub* sends you to GitHub to install the App on an account and choose its
 repositories. Sign-up is closed by default, so nobody else can create a tenant; *Admin → Settings*
 changes that for a hosted service (`specs/tenants.md`).
+
+### 7. Slack (optional)
+
+A Slack app sends each person who links their account a daily message of what waits on them, with *Accept* and
+*Send back*, and lets them raise an item from Slack. Its settings are in [`docs/slack-app.yaml`](docs/slack-app.yaml):
+
+1. For your own copy, change the `projectmagic.work` addresses in that file to your deployment's. The request
+   URL must be the address that answers, not one that redirects.
+2. At [api.slack.com/apps](https://api.slack.com/apps), choose **Create New App → From a manifest**, pick a
+   workspace, and paste the file.
+3. From **Basic Information**, put the **Client ID**, **Client Secret** and **Signing Secret** in
+   `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` and `SLACK_SIGNING_SECRET`, and deploy.
+4. To let other workspaces add it, under **Manage Distribution**, activate public distribution. It stays unlisted.
+5. In Project Magic, a team's admin chooses *Connect Slack* in the team's *Settings*, then each person links their
+   own account in theirs.
+
+To change an app you have already, paste the file into its **App Manifest** page. If the scopes changed, each team's
+admin chooses *Connect again*.
 
 ## Adding a repository
 

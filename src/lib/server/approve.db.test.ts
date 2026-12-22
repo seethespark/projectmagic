@@ -191,7 +191,7 @@ describe.skipIf(!url)('edits where main needs a review (PM71)', () => {
 		await turn(true);
 		expect(await mergeEdits(as(user), await project())).toEqual({
 			ok: true,
-			detail: 'Merged PR #7.'
+			detail: 'Merged pull request #7.'
 		});
 	});
 

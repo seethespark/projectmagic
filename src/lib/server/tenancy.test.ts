@@ -565,7 +565,7 @@ describe.skipIf(!sql)('tenancy', () => {
 			// Its projects and people are gone, so it can't come back empty.
 			expect(await platform.moveTenant(waiting, 'undelete', nick)).toEqual({
 				ok: false,
-				reason: 'This tenant was purged, so it cannot be undeleted.'
+				reason: 'This team’s data has been removed for good, so it can’t be brought back.'
 			});
 		});
 

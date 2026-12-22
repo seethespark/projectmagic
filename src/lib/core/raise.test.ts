@@ -52,9 +52,12 @@ describe('an item raised from Slack (PM69)', () => {
 	it('makes the title one plain line', () => {
 		expect(cleanTitle('  Fix\nthe `###` *thing* <@U1>  ')).toBe('Fix the thing @U1');
 		expect(cleanTitle('x'.repeat(500))).toHaveLength(120);
-		expect(raiseProblem(' \n ', '', 'feature')).toBe('Give it a title.');
-		expect(raiseProblem('T', 'x'.repeat(3001), 'feature')).toMatch(/3000/);
-		expect(raiseProblem('T', '', 'idea')).toBe('Choose a type.');
+		expect(raiseProblem(' \n ', '', 'feature')).toEqual({ code: 'raise.title' });
+		expect(raiseProblem('T', 'x'.repeat(3001), 'feature')).toEqual({
+			code: 'raise.detail',
+			params: { most: 3000 }
+		});
+		expect(raiseProblem('T', '', 'idea')).toEqual({ code: 'raise.type' });
 	});
 
 	it('writes a bug’s type only outside the bugs file', () => {

@@ -23,6 +23,7 @@ import { tenantsOf } from './tenants.ts';
 import { membershipsOf, userById, type SessionUser } from './users.ts';
 import { ReauthRequired } from './user-token.ts';
 import { WriteError } from './write.ts';
+import { m, sayCode } from '#lib/text.ts';
 
 /** How old a signed request may be: older ones are refused, so one can't be replayed later. */
 const SKEW_S = 300;
@@ -74,16 +75,15 @@ export async function mayAct(
 ): Promise<Act> {
 	const id = parseId('project', projectId);
 	const [user, project] = await Promise.all([userById(userId), id ? projectById(id) : null]);
-	if (!user || !project) return { ok: false, text: 'That project is no longer in Project Magic.' };
+	if (!user || !project) return { ok: false, text: sayCode('slack.project_gone') };
 	const tenant = (await tenantsOf(userId)).find((t) => t.id === project.tenantId) ?? null;
 	const memberships = await membershipsOf(userId);
 	if (!can(user, action, { tenant, project, memberships }))
 		return {
 			ok: false,
-			text:
-				action === 'accept'
-					? `You can’t accept items in ${project.name} now.`
-					: `You can’t change ${project.name}’s backlog now.`
+			text: sayCode(action === 'accept' ? 'slack.may_not_accept' : 'slack.may_not_edit', {
+				project: project.name
+			})
 		};
 	return { ok: true, user, project };
 }
@@ -95,18 +95,30 @@ async function itemNow(user: SessionUser, project: ProjectRow, id: string) {
 	return s.items.find((i) => i.id === id) ?? null;
 }
 
+const DID = {
+	accepted: m.slack_did_accepted,
+	sent_back: m.slack_did_sent_back,
+	raised: m.slack_did_raised
+};
+
 /** What happened, in a sentence for Slack. */
-export function told(id: string, did: string, result: EditResult, origin: string): string {
+export function told(
+	id: string,
+	act: keyof typeof DID,
+	result: EditResult,
+	origin: string
+): string {
+	const did = DID[act]({ id });
 	switch (result.kind) {
 		case 'merged':
 		case 'unchanged':
-			return `${did} ${id}.`;
+			return did;
 		case 'queued':
-			return `${did} ${id}. It is held with your other edits until they are saved: ${origin}`;
+			return m.slack_held({ did, origin });
 		case 'pending':
-			return `${did} ${id}, and it waits for a review: ${result.reason}`;
+			return m.slack_waits({ did, why: result.reason });
 		case 'conflict':
-			return `${id} changed on GitHub just now. Look again in Project Magic: ${origin}`;
+			return sayCode('slack.item_changed', { id, origin });
 		case 'blocked':
 		case 'refused':
 			return result.detail;
@@ -115,7 +127,7 @@ export function told(id: string, did: string, result: EditResult, origin: string
 
 export function failure(e: unknown, origin: string): string {
 	if (e instanceof ReauthRequired)
-		return `Your GitHub sign-in has expired. Sign in to Project Magic again, then try once more: ${origin}/signin`;
+		return sayCode('slack.signin_expired', { url: `${origin}/signin` });
 	if (e instanceof WriteError || e instanceof SpliceError) return e.message;
 	throw e;
 }
@@ -123,17 +135,17 @@ export function failure(e: unknown, origin: string): string {
 /** Accept: the item goes to done, recorded as an acceptance, as the Board's Accept does. */
 export async function acceptFromSlack(userId: string, value: string, origin: string) {
 	const b = readButton(value);
-	if (!b) return 'That button is broken. Open the item in Project Magic instead.';
+	if (!b) return sayCode('slack.bad_button');
 	const may = await mayAct(userId, b.project, 'accept');
 	if (!may.ok) return may.text;
 	const it = await itemNow(may.user, may.project, b.item);
-	if (!it) return `${b.item} is no longer in ${may.project.name}’s backlog.`;
+	if (!it) return sayCode('slack.item_gone', { id: b.item, project: may.project.name });
 	if (it.status !== 'built' && it.status !== 'in review')
-		return `${it.id} is ${it.status} now, so there is nothing to accept.`;
+		return sayCode('slack.nothing_to_accept', { id: it.id, status: it.status });
 	const op: Op = { op: 'edit', id: it.id, change: statusChange(it, 'done'), accepted: true };
 	try {
 		const result = await edits.edit(may.user, may.project, op, null, it.file, it.source);
-		return told(it.id, 'Accepted', result, origin);
+		return told(it.id, 'accepted', result, origin);
 	} catch (e) {
 		return failure(e, origin);
 	}
@@ -147,16 +159,20 @@ export async function sendBackFromSlack(
 	origin: string
 ) {
 	const b = readButton(value);
-	if (!b) return 'That button is broken. Open the item in Project Magic instead.';
+	if (!b) return sayCode('slack.bad_button');
 	const why = text.replace(/\r\n/g, '\n').trim();
-	if (!why) return 'Say what is wrong, then send it back.';
-	if (why.length > 3000) return 'Keep it under 3000 characters.';
+	if (!why) return sayCode('slack.say_why');
+	if (why.length > 3000) return sayCode('comment.too_long', { most: 3000 });
 	const may = await mayAct(userId, b.project, 'edit');
 	if (!may.ok) return may.text;
 	const it = await itemNow(may.user, may.project, b.item);
-	if (!it) return `${b.item} is no longer in ${may.project.name}’s backlog.`;
+	if (!it) return sayCode('slack.item_gone', { id: b.item, project: may.project.name });
 	if (it.status !== 'built' && it.status !== 'in review')
-		return `${it.id} is ${it.status} now, so there is nothing to send back. Comment on it in Project Magic instead: ${origin}/p/${may.project.param}/i/${encodeURIComponent(it.id)}`;
+		return sayCode('slack.nothing_to_send_back', {
+			id: it.id,
+			status: it.status,
+			url: `${origin}/p/${may.project.param}/i/${encodeURIComponent(it.id)}`
+		});
 	const user = may.user;
 	const op: Op = {
 		op: 'comment',
@@ -178,7 +194,7 @@ export async function sendBackFromSlack(
 					quoteAgentMentions(why)
 				)
 				.catch((e) => failed('slack', { projectId: may.project.id, trigger: 'send back' }, e));
-		return told(it.id, 'Sent back', result, origin);
+		return told(it.id, 'sent_back', result, origin);
 	} catch (e) {
 		return failure(e, origin);
 	}

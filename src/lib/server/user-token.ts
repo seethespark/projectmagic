@@ -8,10 +8,11 @@ import { db } from './db.ts';
 import { refreshUserToken } from './github-app.ts';
 import { GitHubError, tokenClient, type GitHubClient } from './github-client.ts';
 import { errorText } from '#lib/core/ops.ts';
+import { sayCode } from '#lib/text.ts';
 
 export class ReauthRequired extends Error {
 	constructor() {
-		super('Your GitHub sign-in has expired. Sign in again to edit.');
+		super(sayCode('github.signin_expired'));
 	}
 }
 

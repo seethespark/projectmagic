@@ -4,6 +4,7 @@ import { BY_EMAIL_ROLES, roleOn, type AccessMode, type ProjectRole } from '#lib/
 import { isUuid } from '#lib/core/ids.ts';
 import { change } from './actor.ts';
 import { db } from './db.ts';
+import { sayCode } from '#lib/text.ts';
 
 export type RoleSource = 'admin' | 'manual' | 'github' | 'default' | 'none';
 
@@ -98,22 +99,22 @@ export async function setProjectRole(
 	mayAccept = false
 ): Promise<SetResult> {
 	if (!isUuid(projectId) || !isUuid(userId))
-		return { ok: false, reason: 'That person or project is not in this team.' };
+		return { ok: false, reason: sayCode('access.not_in_team') };
 	const [ok] = await db()<{ by_email: boolean }[]>`
 		select u.github_id is null as by_email from project p
 		join tenant_membership m on m.tenant_id = p.tenant_id and m.deleted_at is null
 		join account u on u.account_id = m.account_id and u.deleted_at is null
 		where p.project_id = ${projectId} and p.deleted_at is null and p.tenant_id = ${tenantId} and m.account_id = ${userId}`;
-	if (!ok) return { ok: false, reason: 'That person or project is not in this team.' };
+	if (!ok) return { ok: false, reason: sayCode('access.not_in_team') };
 	if (ok.by_email && !['none', 'inherit', ...BY_EMAIL_ROLES].includes(role))
 		return {
 			ok: false,
-			reason: 'Someone with no GitHub account can only be a viewer or an editor.'
+			reason: sayCode('access.email_member_role')
 		};
 	if (mayAccept && !ok.by_email)
-		return { ok: false, reason: 'Someone with a GitHub account can accept items as an editor.' };
+		return { ok: false, reason: sayCode('access.accept_needs_editor') };
 	if (mayAccept && role !== 'editor')
-		return { ok: false, reason: 'Only an editor can accept items.' };
+		return { ok: false, reason: sayCode('access.accept_editors_only') };
 	await change(async (tx) => {
 		if (role === 'inherit')
 			await tx`update project_membership set deleted_at = now()

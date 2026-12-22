@@ -620,8 +620,8 @@ the work is done, `initialised_at` is set. `scripts/sync.ts` (§12) never sets u
   time, BUG18) does, in
   order: re-list installations and projects; sync every active tenant's live, in-plan projects,
   longest since last synced first, until 40 s have been spent, the rest reported `deferred`; save
-  every due batch (§10.5); delete `blob_text` older than 14 days; reconcile billing (§17.7); erase deleted accounts (§8.1); purge
-  tenants deleted more than 30 days ago (§17.8); delete `webhook_delivery` rows older than 14 days;
+  every due batch (§10.5); delete `blob_text` older than 14 days; reconcile billing (§17.7); purge
+  tenants deleted more than 30 days ago (§17.8); erase deleted accounts (§8.1); delete `webhook_delivery` rows older than 14 days;
   and post the **daily digest** (PM39) of each active tenant with a Slack webhook whose
   `digest_sent_on` isn't today: what waits on a person in each project with a backlog (agents'
   replies, then the founder queue, §16, oldest first, with its age and reason, each linked), sent
@@ -842,10 +842,14 @@ the columns, *removed* or *erased*. What a column held never leaves the database
 
 **Erasure.** Deleting an account clears it at once (§17.9) and adds a row to `erasure_ledger` (`account_id`,
 `requested_by_account_id`, `completed_at`, `scrubbed_json`). The next cron's `erasures` step, or `make erase`, calls
-`projectmagic_log.erase_account`, which takes every login, address and name the account ever had from its logs, then
-scrubs them from the account, its email and Slack rows, invitations that are over, its feedback comments, error
-messages and audit entries that name it, and its finished held edits, in the tables and their logs. Each row scrubbed
-gets an `X` row in its log. Edit attempts and memberships stay, pointing to *Deleted person*. A failure is recorded
+`projectmagic_log.erase_account`, which takes every login and sign-in address the account had from its log, and its
+email address, then scrubs the account, its email and Slack rows, invitations that are over, its feedback comments,
+its edits' errors, its finished held edits, and every audit entry, error, job, cron step, alert and webhook note that
+holds one of those logins or addresses as a whole word, in the tables and their logs. It doesn't search for the
+person's name, which other people may share and nothing writes there. Each logged row scrubbed gets an `X` row. An
+invitation still open is left, as the person may yet accept it; the same step takes the login and address from every
+invitation that closed without being accepted (`clear_lapsed_invitations`). Migration 002 asks for the erasure of
+accounts deleted before it. Edit attempts and memberships stay, pointing to *Deleted person*. A failure is recorded
 and tried again the next day.
 
 **Threats (STRIDE).**
@@ -1707,9 +1711,14 @@ Off until a tenant admin turns on *Members → People without a GitHub account*
 - **Signing in** is by a link from `/signin`, sent to the address if it is somebody's: the answer is the
   same either way, and the sending happens after it. The link (`/signin/email/[token]`) works once, for
   15 minutes; one a minute and five an hour are sent. Opening it changes nothing until its button is pressed.
+  That page and an invitation's ask for the referrer policy `same-origin`, which keeps the token in their address
+  from other sites. Never `no-referrer`: a browser then sends the page's own form with `Origin: null` (BUG25).
 - They can't create a tenant or connect GitHub, and aren't offered for @mentions.
 
 ### 11.2b Accept and Send back from Slack (PM43)
+
+The Slack app's own settings are its manifest, `docs/slack-app.yaml` (PM84), pasted into Slack to make or change
+the app. `slack-manifest.test.ts` checks its scopes, shortcuts and addresses against the code, and Slack's limits.
 
 SvelteKit's cross-site form check is off (`csrf.trustedOrigins: ['*']`), and `hooks.server.ts` makes it
 instead, before anything else (`core/csrf.ts`, BUG14): a `POST`, `PUT`, `PATCH` or `DELETE` with a form
@@ -1750,9 +1759,10 @@ press's `response_url`, which must be on `hooks.slack.com`, seen only by the per
 
 ### 11.2c Raising an item from Slack (PM69)
 
-Two Slack shortcuts open the same form: *Raise an item* (global, `callback_id` `raise`) and *Raise an
-item from this message* (a message's menu, `raise_message`), which starts the detail with the message's
-text and keeps its link (`chat.getPermalink`). Both come through `/api/slack/interact` (§11.2b). The form
+Two Slack shortcuts open the same form: *Raise an item* (global, `callback_id` `raise`) and *Raise
+this as an item* (a message's menu, `raise_message`), which starts the detail with the message's
+text and keeps its link (`chat.getPermalink`). Slack shows them only where the app was granted `commands`, so a
+workspace connected before BUG24 connects again. Both come through `/api/slack/interact` (§11.2b). The form
 asks for the project, offering those where `can()` lets the person `edit` now, in teams that connected the
 workspace; the type (feature, bug or chore); a title, at most 120 characters; and the detail, at most
 3,000. Someone not linked, or with no such project, is told why instead.
@@ -1945,8 +1955,10 @@ The **locale** is a cookie, then the browser's language, then en-GB, set for eac
 middleware in `hooks.server.ts` and written into `<html lang>`. en-GB is the only locale so far. Dates,
 times and numbers go through `Intl` in it: `ago()` in `#lib/format.ts` is `Intl.RelativeTimeFormat`.
 
-Moved so far: team members and invitations (`members.ts`, `email-people.ts`, `lastAdminProblem`) and the
-Members page. The rest of the server's errors are PM92's second phase, and the other components are PM93.
+Every error the server answers with is a code: forms, endpoints, error pages, the edit path, Slack's replies and the
+admin's fixes. `sayCode(code, params)` gives its words at the edge, and `errorBody()` the body of an error page.
+`problem.test.ts` refuses a sentence where a code belongs. The words of the Slack forms, the daily messages, the
+attention list and every component but the Members page are PM93; an email's are PM99.
 
 ## 13. Built since v0.1, and later
 
@@ -2618,7 +2630,7 @@ units, GBP); a blank price takes it off sale and moves nobody.
   plan, pin, connect another, disconnect), *Plan & billing* (the tier, its limits, the subscription and
   its period, change tier, cancel), *Settings* (name, AI on or off, batch edits on by default for new
   members; **Slack** (PM43, while the app is on): *Connect Slack* adds the app
-  to a workspace the admin chooses in Slack (OAuth v2, bot scopes `chat:write` and `im:write`, back to
+  to a workspace the admin chooses in Slack (OAuth v2, bot scopes `chat:write`, `im:write` and `commands`, back to
   `/slack/installed`, admins only), keeping its bot token encrypted with `TOKEN_ENCRYPTION_KEY` and the
   admin's origin for links; it shows the workspace, how many members linked their account, and the last
   refusal; *Connect again*; *Disconnect*, which revokes the token unless another team connected the same

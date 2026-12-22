@@ -30,6 +30,7 @@ insert into projectmagic_log.log_exclusion (table_name, column_name, reason) val
 	('slack_link', 'slack_user_id', 'personal: goes when removed'),
 	('pending_edit', 'op', 'a team''s content'),
 	('pending_edit', 'base', 'a team''s content'),
+	('pending_edit', 'conflict', 'a team''s content'),
 	('project', 'config_json', 'a team''s content'),
 	-- Written by the service as it works, on every sync, page or message. They say nothing of who changed
 	-- what, and would bury what does.
@@ -278,7 +279,8 @@ begin
 		select slack_link_id, account_id, 'X' from public.slack_link where account_id = who;
 	done := done || pg_catalog.jsonb_build_object('slack_link', n);
 
-	-- Invitations that are over. One still open is another team's, to a person who may yet accept it.
+	-- Invitations that are over. One still open is another team's, to a person who may yet accept it: once it is
+	-- over without that, clear_lapsed_invitations() takes the name from it.
 	with over as (
 		update public.invitation set github_login = null, email = null,
 			github_id = case when github_id is null then null else 0 end
@@ -319,6 +321,32 @@ begin
 	update projectmagic_log.error_group_log set message = '[erased]' where projectmagic_log.names_any(message, people);
 	done := done || pg_catalog.jsonb_build_object('error_group', n);
 
+	-- What else recorded an error or a note that names them. The rows, their counts and times stay.
+	update public.job_run set error = case when error is null then null else '[erased]' end,
+			detail_json = case when projectmagic_log.names_any(detail_json::text, people) then '{"erased": true}' else detail_json end
+		where projectmagic_log.names_any(error, people) or projectmagic_log.names_any(detail_json::text, people);
+	get diagnostics n = row_count;
+	done := done || pg_catalog.jsonb_build_object('job_run', n);
+	update public.edit_attempt set error = '[erased]'
+		where error is not null and (account_id = who or projectmagic_log.names_any(error, people));
+	get diagnostics n = row_count;
+	done := done || pg_catalog.jsonb_build_object('edit_attempt', n);
+	update public.operations_alert set title = 'Erased', detail = null
+		where projectmagic_log.names_any(title, people) or projectmagic_log.names_any(detail, people);
+	get diagnostics n = row_count;
+	done := done || pg_catalog.jsonb_build_object('operations_alert', n);
+	update public.webhook_delivery set detail = '[erased]' where projectmagic_log.names_any(detail, people);
+	get diagnostics n = row_count;
+	done := done || pg_catalog.jsonb_build_object('webhook_delivery', n);
+	-- Only the step that names them: the others say how the run went.
+	update public.cron_run set steps_json = (
+			select coalesce(pg_catalog.jsonb_agg(case when projectmagic_log.names_any(s.step::text, people)
+				then (s.step - 'error' - 'detail') || '{"error": "[erased]"}' else s.step end order by s.n), '[]')
+			from pg_catalog.jsonb_array_elements(steps_json) with ordinality s(step, n))
+		where projectmagic_log.names_any(steps_json::text, people);
+	get diagnostics n = row_count;
+	done := done || pg_catalog.jsonb_build_object('cron_run', n);
+
 	update public.audit_entry set data_json = '{"erased": true}',
 			target = case when projectmagic_log.names_any(target, people) then null else target end
 		where projectmagic_log.names_any(data_json::text, people) or projectmagic_log.names_any(target, people);
@@ -335,6 +363,34 @@ begin
 		where erasure_ledger_id = ledger;
 	return done;
 end $$;
+
+-- Takes the person out of invitations that ended without being accepted, whoever they were for, in the table and
+-- its log. Every day, so that a name an erasure had to leave in an open invitation goes when it closes.
+create function projectmagic_log.clear_lapsed_invitations() returns bigint
+	language plpgsql security definer set search_path = '' as $$
+declare
+	n bigint;
+begin
+	with lapsed as (
+		update public.invitation set github_login = null, email = null,
+			github_id = case when github_id is null then null else 0 end
+		where accepted_at is null
+			and (revoked_at is not null or deleted_at is not null or expires_at < pg_catalog.now())
+			and (github_login is not null or email is not null or github_id <> 0)
+		returning invitation_id
+	), logs as (
+		update projectmagic_log.invitation_log l set github_login = null,
+			github_id = case when github_id is null then null else 0 end
+		from lapsed where l.invitation_id = lapsed.invitation_id
+	), marks as (
+		insert into projectmagic_log.invitation_log (invitation_id, op) select invitation_id, 'X' from lapsed
+	)
+	select pg_catalog.count(*) into n from lapsed;
+	return n;
+end $$;
+
+-- Accounts deleted before there was a ledger were cleared then, but not what they wrote.
+insert into erasure_ledger (account_id) select account_id from account where deleted_at is not null;
 
 revoke all on schema projectmagic_log from public;
 revoke execute on all functions in schema projectmagic_log from public;

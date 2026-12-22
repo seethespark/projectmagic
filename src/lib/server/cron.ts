@@ -3,6 +3,7 @@
 // recorded step by step in cron_run, which the Operations tab and the alerts read. Vercel Cron calls
 // it through /api/cron/sync; a platform admin can run it from the Operations tab.
 import { errorText, type CronStep } from '#lib/core/ops.ts';
+import { m } from '#lib/text.ts';
 import { actAs } from './actor.ts';
 import { db } from './db.ts';
 import { eraseDue } from './erasure.ts';
@@ -117,7 +118,7 @@ async function run(trigger: 'cron' | 'admin'): Promise<CronResult> {
 		const r = await eraseDue();
 		return {
 			counts: { erased: r.erased, failed: r.failed },
-			...(r.failed ? { error: `${r.failed} accounts could not be erased` } : {})
+			...(r.failed ? { error: m.erasures_failed({ n: r.failed }) } : {})
 		};
 	});
 	// The daily digest to Slack (PM39), after the sync so it is current.

@@ -257,6 +257,25 @@ describe.skipIf(!sql)('shadow logs', () => {
 			await sql!`insert into invitation (tenant_id, github_id, github_login, token_hash, expires_at, accepted_at) values
 				(${team}, 2, 'bo-smith', 'h1', now() + interval '1 day', now()),
 				(${team}, 7, 'cy', 'h2', now() + interval '1 day', null)`;
+			const [inst] =
+				await sql!`insert into installation (github_installation_id, tenant_id, github_account_login)
+				values (5, ${team}, 'acme') returning installation_id as id`;
+			const [p] =
+				await sql!`insert into project (github_repo_id, owner, repo, installation_id, tenant_id)
+				values (6, 'acme', 'web', ${inst.id}, ${team}) returning project_id as id`;
+			await sql!`insert into job_run (kind, outcome, error) values
+				('email', 'failed', 'GitHub refused bo-smith'), ('sync', 'failed', 'timed out')`;
+			await sql!`insert into edit_attempt (project_id, account_id, item_id, op, error) values
+				(${p.id}, ${bo}, 'A1', 'edit', 'refused'), (${p.id}, ${ana}, 'A2', 'edit', 'timed out')`;
+			await sql!`insert into operations_alert (key, title, detail) values ('k', 'Trouble', 'for bo@example.com')`;
+			await sql!`insert into webhook_delivery (delivery_id, event, detail) values ('d1', 'push', 'by bo-smith')`;
+			await sql!`insert into cron_run (steps_json) values (${sql!.json([
+				{ step: 'sync', ok: true, counts: { ran: 2 } },
+				{ step: 'email digest', ok: false, error: 'bo@example.com bounced' }
+			])})`;
+			// Still open, in another team's name: left alone until it closes.
+			await sql!`insert into invitation (tenant_id, github_id, github_login, token_hash, expires_at)
+				values (${team}, 2, 'bo-smith', 'h3', now() + interval '1 day')`;
 			await A.actAs(bo, () =>
 				A.change(async (tx) => {
 					await tx`update slack_link set deleted_at = now() where account_id = ${bo}`;
@@ -266,19 +285,36 @@ describe.skipIf(!sql)('shadow logs', () => {
 					await E.askErasure(tx, bo, bo);
 				})
 			);
-			expect(await everywhere('bo@example.com')).toEqual(['account_log']);
+			expect(await everywhere('bo@example.com')).toContain('account_log');
 
 			expect(await E.eraseDue()).toEqual({ erased: 1, failed: 0 });
 			for (const text of ['bo@example.com', 'bo@work.example', 'UBOBO', 'I am Bo'])
 				expect(await everywhere(text), text).toEqual([]);
 			// The one left is somebody else's name that starts the same.
-			expect((await everywhere('bo-smith')).sort()).toEqual(['error_group', 'error_group_log']);
+			expect((await everywhere('bo-smith')).sort()).toEqual([
+				'error_group',
+				'error_group_log',
+				'invitation',
+				'invitation_log'
+			]);
 			expect(await everywhere('I am Ana')).toEqual(['feedback']);
 			expect(
 				(await sql!`select github_login from invitation order by github_id`).map(
 					(r) => r.github_login
 				)
-			).toEqual([null, 'cy']);
+			).toEqual([null, 'bo-smith', 'cy']);
+			// Nothing else that recorded an error names them, and what doesn't is as it was.
+			expect((await sql!`select error from job_run order by kind`).map((r) => r.error)).toEqual([
+				'[erased]',
+				'timed out'
+			]);
+			expect(
+				(await sql!`select error from edit_attempt order by item_id`).map((r) => r.error)
+			).toEqual(['[erased]', 'timed out']);
+			expect((await sql!`select steps_json from cron_run`)[0].steps_json).toEqual([
+				{ step: 'sync', ok: true, counts: { ran: 2 } },
+				{ step: 'email digest', ok: false, error: '[erased]' }
+			]);
 			for (const t of ['account', 'account_email', 'slack_link'])
 				expect(await logs(t, sql!`op = 'X' and account_id = ${bo}`), t).toHaveLength(1);
 			for (const t of ['invitation', 'error_group'])
@@ -293,6 +329,32 @@ describe.skipIf(!sql)('shadow logs', () => {
 				audit_entry: 1
 			});
 			expect(await E.eraseDue()).toEqual({ erased: 0, failed: 0 });
+
+			// The invitation left open closes, and the next day's run takes the name from it.
+			await sql!`update invitation set expires_at = now() - interval '1 minute' where token_hash = 'h3'`;
+			await E.eraseDue();
+			expect((await everywhere('bo-smith')).sort()).toEqual(['error_group', 'error_group_log']);
+			expect((await sql!`select github_login from invitation where token_hash = 'h2'`)[0]).toEqual({
+				github_login: 'cy'
+			});
+		});
+
+		it('is asked for, by the migration, for accounts deleted before it', async () => {
+			let gone = '';
+			await freshSchema('shadow_logs', sql!, {
+				'002_shadow_logs.sql': async () => {
+					const [a] =
+						await sql!`insert into account (name, deleted_at) values ('Deleted person', now())
+						returning account_id as id`;
+					gone = a.id;
+					await sql!`insert into account (github_id, github_login) values (9, 'zoe')`;
+					await sql!`insert into feedback (account_id, comment) values (${gone}, 'Call me on 01234')`;
+				}
+			});
+			const E = await import('./erasure.ts');
+			expect(await sql!`select account_id from erasure_ledger`).toEqual([{ account_id: gone }]);
+			expect(await E.eraseDue()).toEqual({ erased: 1, failed: 0 });
+			expect(await everywhere('01234')).toEqual([]);
 		});
 	});
 });
