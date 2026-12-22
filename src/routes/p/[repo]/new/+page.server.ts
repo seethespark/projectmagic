@@ -13,6 +13,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { errorBody } from '#lib/text.ts';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
+	void params.repo; // a dependency, so moving between projects re-runs this load
 	const s = await projectState({ locals, params });
 	if (!s.hasBacklog) error(404, errorBody('project.no_backlog'));
 	// `?bug=1` starts a bug in the bugs file, with its own prefix (PM29).
@@ -50,7 +51,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 				: Number(url.searchParams.get('section') ?? (hasSection ? 0 : -1)),
 		sections: hasSection ? listed : [{ index: -1, title: 'Backlog' }, ...listed],
 		assignees: assigneesInUse(s),
-		epics: epicChoices(epicsInUse(s), await neighbours(locals), params.repo),
+		epics: epicChoices(epicsInUse(s), await neighbours(locals), locals.project!.param),
 		hasPlan: !!s.plan,
 		jobs: [...new Set(s.items.map((i) => i.job).filter((j): j is string => !!j))].sort(),
 		tasks: (s.plan?.tasks ?? [])

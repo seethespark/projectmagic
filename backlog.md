@@ -204,7 +204,7 @@ the walks do now: sign in, make a team, connect a project, add and edit an item,
 without GitHub, and the admin's tenant view. CI runs them on every pull request.
 
 ### PM85 Epic name scope
-**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm85-epic-repo-labels` · **Waiting:** Nick's check · **Change:** routine
+**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm85-epic-repo-labels` · **Waiting:** Nick's check · **Change:** customer
 
 Add repo names to epic names in the Add An Item page.
 Epic names can appear in multiple repos.  Currently I can't tell if "EP3" relates to this repo or another one as it is badly named. If it said "projectmagic - EP3" I could then tell it is the local epic. 
