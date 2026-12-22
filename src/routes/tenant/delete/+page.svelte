@@ -1,20 +1,25 @@
 <script lang="ts">
+	import Words from '#lib/components/Words.svelte';
+	import { m } from '#lib/text.ts';
 	let { data, form } = $props();
 </script>
 
-<svelte:head><title>Delete team · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_team_delete_team_project_magic()}</title></svelte:head>
 
 <form method="POST" class="panel danger form">
-	<h2>Delete this team</h2>
+	<h2>{m.ui_team_delete_this_team()}</h2>
 	<p>
-		Everyone loses access at once, its GitHub accounts are disconnected and the App is uninstalled
-		from them. The data is kept for 30 days, and a platform admin can restore it within that time.
-		After that it is purged.
+		{m.ui_team_everyone_loses_access_at_once()}
 	</p>
 	{#if form?.reason}<p class="flash error" role="alert">{form.reason}</p>{/if}
 	<label>
-		<span>Type <code>{data.slug}</code> to confirm</span>
+		<span
+			>{#snippet text()}<code>{data.slug}</code>{/snippet}<Words
+				message={m.words_type_to_confirm}
+				parts={{ text }}
+			/></span
+		>
 		<input type="text" name="slug" autocomplete="off" required />
 	</label>
-	<button class="button danger">Delete team</button>
+	<button class="button danger">{m.ui_team_delete_team()}</button>
 </form>

@@ -1,53 +1,56 @@
 <script lang="ts">
+	import Words from '#lib/components/Words.svelte';
+	import { m } from '#lib/text.ts';
 	import { page } from '$app/state';
 
 	let { data, form } = $props();
 	const next = $derived(page.url.searchParams.get('next'));
 </script>
 
-<svelte:head><title>Sign in · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_signin_sign_in_project_magic()}</title></svelte:head>
 
 <main>
-	<a class="brand" href="/"><span class="mark">M</span><span>Project Magic</span></a>
+	<a class="brand" href="/"
+		><span class="mark">{m.ui_signin_m()}</span><span>{m.ui_signin_project_magic()}</span></a
+	>
 	<div class="card">
-		<h1>Sign in</h1>
+		<h1>{m.ui_signin_sign_in()}</h1>
 		{#if data.message}<p class="error" role="alert">{data.message}</p>{/if}
 		{#if data.signup === 'approval'}
 			<div class="preview">
-				<span class="tag">Preview</span>
+				<span class="tag">{m.ui_signin_preview()}</span>
 				<p>
-					Project Magic is in preview. A new team needs the developer's approval before it can
-					connect GitHub, so you won't see your projects straight away. If you have been invited to
-					a team, you can use it as soon as you sign in.
+					{m.ui_signin_project_magic_is_in_preview()}
 				</p>
 			</div>
 		{/if}
-		<a class="button primary" href={data.href}>Sign in with GitHub</a>
+		<a class="button primary" href={data.href}>{m.ui_signin_sign_in_with_github()}</a>
 		{#if data.signup === 'approval'}
 			<p class="muted small">
-				Sign in with GitHub to request a team, or to join one you have been invited to.
+				{m.ui_signin_sign_in_with_github_to()}
 			</p>
 		{:else if data.signup === 'open'}
 			<p class="muted small">
-				Sign in with GitHub to create a team, or to join one you have been invited to.
+				{m.ui_signin_sign_in_with_github_to_2()}
 			</p>
 		{:else}
 			<p class="muted small">
-				This instance is for the people its owner has invited. To follow your own projects, run your
-				own:
-				<a href="https://github.com/seethespark/projectmagic#setting-up">the setup guide</a>.
+				{#snippet guide()}<a href="https://github.com/seethespark/projectmagic#setting-up"
+						>{m.ui_signin_the_setup_guide()}</a
+					>{/snippet}
+				<Words message={m.signin_invited_only} parts={{ guide }} />
 			</p>
 		{/if}
 		{#if data.byEmail}
 			<section class="by-email" aria-labelledby="by-email">
-				<h2 id="by-email">No GitHub account?</h2>
+				<h2 id="by-email">{m.ui_signin_no_github_account()}</h2>
 				{#if form?.sent}
 					<p class="small" role="status">
-						If <b>{form.sent}</b> belongs to someone invited to a team, a sign-in link is on its way to
-						it. It works for 15 minutes.
+						{#snippet email()}<b>{form.sent}</b>{/snippet}
+						<Words message={m.signin_link_sent} parts={{ email }} />
 					</p>
 				{:else}
-					<p class="muted small">If a team invited you by email, we can send you a sign-in link.</p>
+					<p class="muted small">{m.ui_signin_if_a_team_invited_you()}</p>
 					{#if form?.reason}<p class="error small" role="alert">{form.reason}</p>{/if}
 					<form
 						method="POST"
@@ -57,14 +60,14 @@
 						<input
 							type="email"
 							name="email"
-							aria-label="Email address"
-							placeholder="Email address"
+							aria-label={m.ui_signin_email_address()}
+							placeholder={m.ui_signin_email_address()}
 							autocomplete="email"
 							maxlength="254"
 							value={form?.email ?? ''}
 							required
 						/>
-						<button class="button">Email me a link</button>
+						<button class="button">{m.ui_signin_email_me_a_link()}</button>
 					</form>
 				{/if}
 			</section>

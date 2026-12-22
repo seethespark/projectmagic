@@ -123,7 +123,7 @@ included, and a test refuses a sentence in its place. It finishes `feat/pm92-pha
 
 
 ### PM93 Every component's words from the catalogue, and a pseudo-locale pass
-**Status:** todo · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent
+**Status:** in progress · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent · **Branch:** `chore/pm93-component-words`
 
 After PM92. About 90 components still hold their own words. So do the Slack forms and daily message
 (`core/slack.ts`), the admin's attention list (`core/ops.ts`), why an item isn't accepted (`core/accept.ts`) and
@@ -132,7 +132,7 @@ check turned on for all of `src/`. Then run one Playwright pass in the `en-XA` p
 anything still hard-coded. The catalogue and the check say how, so this needs no design work.
 
 ### PM94 Settings in the database, not the environment
-**Status:** in progress · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus · **Branch:** `feat/pm94-database-settings`
+**Status:** built · **Waiting:** Nick’s check · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `feat/pm94-database-settings` · **Change:** The service’s settings are in the database, encrypted, and changed under Admin → Settings
 
 Standards §3 *Code* and `features.md` *Settings in data*. Project Magic reads 24 environment variables. The
 standard allows the environment name, the database URL and the settings key. Everything else becomes a

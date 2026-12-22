@@ -1,70 +1,90 @@
 <script lang="ts">
-	import { say } from '#lib/text.ts';
+	import Words from '#lib/components/Words.svelte';
+	import { m, say } from '#lib/text.ts';
 	import { page } from '$app/state';
 
 	let { data, form } = $props();
+	// Names in code, the same in every language.
+	const SETTING = 'batch_edits';
+	const FILE = '.projectmagic.yml';
 </script>
 
-<svelte:head><title>Settings · Project Magic</title></svelte:head>
+{#snippet login()}<b>{data.login}</b>{/snippet}
+{#snippet loginEmail()}<b>{data.loginEmail}</b>{/snippet}
+{#snippet handle()}<code>@{data.login}</code>{/snippet}
+{#snippet address()}<b>{data.email?.email}</b>{/snippet}
+{#snippet setting()}<code>{SETTING}</code>{/snippet}
+{#snippet file()}<code>{FILE}</code>{/snippet}
+{#snippet welcome()}<a href="/welcome">{m.ui_settings_create_one_or_accept_an()}</a>{/snippet}
+{#snippet login_code()}<code>{data.login}</code>{/snippet}
+
+<svelte:head><title>{m.ui_settings_settings_project_magic()}</title></svelte:head>
 
 <div class="admin">
-	<h1>Your settings</h1>
+	<h1>{m.ui_settings_your_settings()}</h1>
 	{#if form?.done}<p class="flash" role="status">{form.done}</p>{/if}
 	{#if form?.problem}<p class="flash error" role="alert">{say(form.problem)}</p>{/if}
 
 	<section>
-		<h2>Your account</h2>
+		<h2>{m.ui_settings_your_account()}</h2>
 		{#if data.loginEmail}
 			<p>
-				<b>{data.login}</b>, signed in by email as <b>{data.loginEmail}</b>. Your team’s admins see
-				this address.
+				<Words message={m.settings_signed_in_by_email} parts={{ name: login, email: loginEmail }} />
 			</p>
 		{:else}
-			<p>Signed in with GitHub as <code>@{data.login}</code>.</p>
+			<p><Words message={m.settings_signed_in_with_github} parts={{ name: handle }} /></p>
 		{/if}
 	</section>
 
 	{#if data.email}
 		<section id="email">
-			<h2>Daily email</h2>
+			<h2>{m.ui_settings_daily_email()}</h2>
 			{#if form?.emailDone}<p class="flash" role="status">{form.emailDone}</p>{/if}
 			{#if form?.emailReason}<p class="flash error" role="alert">{form.emailReason}</p>{/if}
 			<p class="muted">
-				What is built or blocked and waiting on a person, in every project you can open, and
-				anything that needs you yourself: edits held until you sign in to GitHub again, an
-				invitation, or a fault in a team you run. It is sent each morning, only when there is
-				something to say. Your address is used for nothing else, and isn’t shown to your team.
+				{m.ui_settings_what_is_built_or_blocked()}
 			</p>
 			{#if data.email.email}
 				<p>
 					{#if data.email.confirmed}
-						It is <b>{data.email.digest ? 'on' : 'off'}</b> for <b>{data.email.email}</b>.
+						{#snippet state()}<b>{data.email?.digest ? m.words_on() : m.words_off()}</b>{/snippet}
+						<Words message={m.settings_email_state} parts={{ state, email: address }} />
 					{:else if data.email.problem}
-						<b>{data.email.email}</b>: {data.email.problem}
+						<Words
+							message={m.settings_email_problem}
+							values={{ problem: data.email.problem }}
+							parts={{ email: address }}
+						/>
 					{:else}
-						<b>{data.email.email}</b> isn’t confirmed yet. Open the link in the email sent to it.
+						<Words message={m.settings_email_unconfirmed} parts={{ email: address }} />
 					{/if}
 				</p>
 				<div class="buttons">
 					{#if data.email.confirmed}
 						<form method="POST" action="?/emailDigest">
 							<input type="hidden" name="on" value={data.email.digest ? '0' : '1'} />
-							<button class="button">Turn it {data.email.digest ? 'off' : 'on'}</button>
+							<button class="button"
+								>{data.email.digest ? m.words_turn_off() : m.words_turn_on()}</button
+							>
 						</form>
 					{:else if !data.email.problem}
 						<form method="POST" action="?/email">
 							<input type="hidden" name="email" value={data.email.email} />
-							<button class="button">Send the link again</button>
+							<button class="button">{m.ui_settings_send_the_link_again()}</button>
 						</form>
 					{/if}
 					<form method="POST" action="?/emailRemove">
-						<button class="button">Remove the address</button>
+						<button class="button">{m.ui_settings_remove_the_address()}</button>
 					</form>
 				</div>
 			{/if}
 			<form method="POST" action="?/email" class="form">
 				<label
-					><span>{data.email.email ? 'Use another address' : 'Email address'}</span><input
+					><span
+						>{data.email.email
+							? m.settings_use_another_address()
+							: m.ui_signin_email_address()}</span
+					><input
 						type="email"
 						name="email"
 						autocomplete="email"
@@ -73,37 +93,39 @@
 						required
 					/></label
 				>
-				<button class="button">Send a link to confirm it</button>
+				<button class="button">{m.ui_settings_send_a_link_to_confirm()}</button>
 			</form>
 		</section>
 	{/if}
 
 	{#if data.slack && (data.slack.canLink || data.slack.links.length)}
 		<section id="slack">
-			<h2>Slack</h2>
+			<h2>{m.ui_settings_slack()}</h2>
 			{#if form?.slackDone}<p class="flash" role="status">{form.slackDone}</p>{/if}
 			{#if form?.slackReason}<p class="flash error" role="alert">{form.slackReason}</p>{/if}
 			{#if page.url.searchParams.get('slack') === 'linked'}
 				<p class="flash" role="status">
-					Your Slack account is linked. The daily message starts tomorrow.
+					{m.ui_settings_your_slack_account_is_linked()}
 				</p>
 			{/if}
 			<p class="muted">
-				The daily email's content as a direct message from Project Magic in Slack, for the teams
-				that connected that workspace. Only you see it. You link your account by signing in with
-				Slack.
+				{m.ui_settings_the_daily_emails_content_as()}
 			</p>
 			{#each data.slack.links as l (l.team)}
-				<p>It is <b>{l.digest ? 'on' : 'off'}</b> in <b>{l.workspace}</b>.</p>
+				<p>
+					{#snippet workspace()}<b>{l.workspace}</b>{/snippet}
+					{#snippet state()}<b>{l.digest ? m.words_on() : m.words_off()}</b>{/snippet}
+					<Words message={m.settings_slack_state} parts={{ state, workspace }} />
+				</p>
 				<div class="buttons">
 					<form method="POST" action="?/slackDigest">
 						<input type="hidden" name="team" value={l.team} />
 						<input type="hidden" name="on" value={l.digest ? '0' : '1'} />
-						<button class="button">Turn it {l.digest ? 'off' : 'on'}</button>
+						<button class="button">{l.digest ? m.words_turn_off() : m.words_turn_on()}</button>
 					</form>
 					<form method="POST" action="?/slackUnlink">
 						<input type="hidden" name="team" value={l.team} />
-						<button class="button">Unlink</button>
+						<button class="button">{m.ui_settings_unlink()}</button>
 					</form>
 				</div>
 			{/each}
@@ -111,8 +133,8 @@
 				<form method="POST" action="?/slackLink">
 					<button class="button"
 						>{data.slack.links.length
-							? 'Link another workspace'
-							: 'Link your Slack account'}</button
+							? m.settings_link_another_workspace()
+							: m.settings_link_slack()}</button
 					>
 				</form>
 			{/if}
@@ -121,38 +143,39 @@
 
 	{#if page.data.ai}
 		<section>
-			<h2>Inferred statuses</h2>
+			<h2>{m.ui_settings_inferred_statuses()}</h2>
 			<p class="muted">
-				For an item with no meta line, a model can propose a status. They are
-				<b>{page.data.ai.optedOut ? 'hidden' : 'shown'}</b> in your views. This is your choice alone.
+				{#snippet state()}<b>{page.data.ai?.optedOut ? m.words_hidden() : m.words_shown()}</b
+					>{/snippet}
+				<Words message={m.settings_inferred} parts={{ state }} />
 			</p>
 			<form method="POST" action="/settings/ai">
 				<input type="hidden" name="optOut" value={page.data.ai.optedOut ? '0' : '1'} />
 				<input type="hidden" name="back" value="/settings" />
-				<button class="button">{page.data.ai.optedOut ? 'Show' : 'Hide'} inferred statuses</button>
+				<button class="button"
+					>{page.data.ai.optedOut ? m.settings_show_inferred() : m.settings_hide_inferred()}</button
+				>
 			</form>
 		</section>
 	{/if}
 
 	<section>
-		<h2>Batch edits</h2>
+		<h2>{m.ui_settings_batch_edits()}</h2>
 		<p class="muted">
-			Hold your edits in a project and save them together as one commit, instead of one commit each.
-			They are <b>{data.batchEdits ? 'on' : 'off'}</b> for you, in projects that allow them (<code
-				>batch_edits</code
-			>
-			in <code>.projectmagic.yml</code>). While edits are unsaved, a bar on the project page counts
-			them and saves them.
+			{#snippet state()}<b>{data.batchEdits ? m.words_on() : m.words_off()}</b>{/snippet}
+			<Words message={m.settings_batch} parts={{ state, setting, file }} />
 		</p>
 		<form method="POST" action="/settings/batch">
 			<input type="hidden" name="on" value={data.batchEdits ? '0' : '1'} />
 			<input type="hidden" name="back" value="/settings" />
-			<button class="button">Turn batch edits {data.batchEdits ? 'off' : 'on'}</button>
+			<button class="button"
+				>{data.batchEdits ? m.settings_turn_batch_off() : m.settings_turn_batch_on()}</button
+			>
 		</form>
 	</section>
 
 	<section>
-		<h2>Your teams</h2>
+		<h2>{m.ui_settings_your_teams()}</h2>
 		{#if data.tenants.length}
 			<table class="data">
 				<tbody>
@@ -162,7 +185,7 @@
 							<td>
 								<form method="POST" action="?/leave">
 									<input type="hidden" name="tenant" value={t.id} />
-									<button class="button danger">Leave</button>
+									<button class="button danger">{m.ui_settings_leave()}</button>
 								</form>
 							</td>
 						</tr>
@@ -170,28 +193,24 @@
 				</tbody>
 			</table>
 		{:else}
-			<p class="muted">
-				You are not in a team. <a href="/welcome">Create one or accept an invitation</a>.
-			</p>
+			<p class="muted"><Words message={m.settings_not_in_a_team} parts={{ link: welcome }} /></p>
 		{/if}
 	</section>
 
 	<form method="POST" action="?/delete" class="panel danger form">
-		<h2>Delete your account</h2>
+		<h2>{m.ui_settings_delete_your_account()}</h2>
 		<p>
-			Removes you from every team, erases your stored GitHub sign-in and deletes your account. Your
-			edits stay in the repositories and in each project's edit history, without your name. You
-			cannot do this while you are the only admin of a team.
+			{m.ui_settings_removes_you_from_every_team()}
 		</p>
 		<label
-			><span>Type <code>{data.login}</code> to confirm</span><input
+			><span><Words message={m.words_type_to_confirm} parts={{ text: login_code }} /></span><input
 				type="text"
 				name="login"
 				autocomplete="off"
 				required
 			/></label
 		>
-		<button class="button danger">Delete my account</button>
+		<button class="button danger">{m.ui_settings_delete_my_account()}</button>
 	</form>
 </div>
 
