@@ -10,7 +10,12 @@ import {
 	TOKEN_ENCRYPTION_KEY
 } from '$app/env/private';
 import { formatId, parseId } from '#lib/core/ids.ts';
-import { slackDigest, type SlackMessage } from '#lib/core/slack.ts';
+import {
+	SLACK_BOT_SCOPES,
+	SLACK_USER_SCOPES,
+	slackDigest,
+	type SlackMessage
+} from '#lib/core/slack.ts';
 import { decrypt, encrypt, sign, unsign } from './crypto.ts';
 import { db } from './db.ts';
 import { failed } from './ops.ts';
@@ -20,8 +25,6 @@ import { can } from '#lib/core/access.ts';
 import { membershipsOf, userById } from './users.ts';
 import { m, sayCode } from '#lib/text.ts';
 
-/** What the bot may do: write to people, in its own direct messages. */
-const BOT_SCOPES = ['chat:write', 'im:write'];
 /** How long a trip to Slack and back may take. */
 const STATE_MINUTES = 15;
 const BUDGET_MS = 60_000;
@@ -99,7 +102,7 @@ const back = (origin: string, trip: Trip) =>
 export function installUrl(tenantId: string, userId: string, origin: string, now = Date.now()) {
 	const q = new URLSearchParams({
 		client_id: SLACK_CLIENT_ID!,
-		scope: BOT_SCOPES.join(','),
+		scope: SLACK_BOT_SCOPES.join(','),
 		redirect_uri: back(origin, 'install'),
 		state: state('install', userId, tenantId, now)
 	});
@@ -110,7 +113,7 @@ export function installUrl(tenantId: string, userId: string, origin: string, now
 export function linkUrl(userId: string, origin: string, now = Date.now()) {
 	const q = new URLSearchParams({
 		response_type: 'code',
-		scope: 'openid',
+		scope: SLACK_USER_SCOPES.join(' '),
 		client_id: SLACK_CLIENT_ID!,
 		redirect_uri: back(origin, 'link'),
 		state: state('link', userId, null, now)

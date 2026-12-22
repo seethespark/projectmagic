@@ -222,3 +222,11 @@ looks for the heading in each file alone. An agent then reads the rules twice, a
 Since PM91 the schema needs Postgres 18 (`uuidv7()`), but `ci.yml` still ran the unit tests on 17, so every database
 test failed. The Playwright job has no database at all, and `/` and `/signin` read the sign-up mode from it, so they
 answered 500 there. Run both jobs on Postgres 18, and give Playwright's a migrated and seeded one.
+
+### BUG24 Raise an item's shortcuts can't appear in Slack
+**Status:** built · **Waiting:** Nick's check in Slack · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-22 · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm84-slack-manifest` · **Change:** customer
+
+Found while writing PM84's manifest. *Connect Slack* asks for the bot scopes `chat:write` and `im:write`, but Slack
+offers an app's shortcuts (PM69) only in a workspace that granted it `commands`. And the message shortcut's name,
+*Raise an item from this message*, is longer than the 24 characters Slack allows. Ask for `commands`, and call it
+*Raise this as an item*. A workspace connected before this uses *Connect again* once.

@@ -1671,6 +1671,9 @@ Off until a tenant admin turns on *Members → People without a GitHub account*
 
 ### 11.2b Accept and Send back from Slack (PM43)
 
+The Slack app's own settings are its manifest, `docs/slack-app.yaml` (PM84), pasted into Slack to make or change
+the app. `slack-manifest.test.ts` checks its scopes, shortcuts and addresses against the code, and Slack's limits.
+
 SvelteKit's cross-site form check is off (`csrf.trustedOrigins: ['*']`), and `hooks.server.ts` makes it
 instead, before anything else (`core/csrf.ts`, BUG14): a `POST`, `PUT`, `PATCH` or `DELETE` with a form
 content type, or none, whose `Origin` isn't the app's own, is a 403. The one exception is a route that checks
@@ -1710,9 +1713,10 @@ press's `response_url`, which must be on `hooks.slack.com`, seen only by the per
 
 ### 11.2c Raising an item from Slack (PM69)
 
-Two Slack shortcuts open the same form: *Raise an item* (global, `callback_id` `raise`) and *Raise an
-item from this message* (a message's menu, `raise_message`), which starts the detail with the message's
-text and keeps its link (`chat.getPermalink`). Both come through `/api/slack/interact` (§11.2b). The form
+Two Slack shortcuts open the same form: *Raise an item* (global, `callback_id` `raise`) and *Raise
+this as an item* (a message's menu, `raise_message`), which starts the detail with the message's
+text and keeps its link (`chat.getPermalink`). Slack shows them only where the app was granted `commands`, so a
+workspace connected before BUG24 connects again. Both come through `/api/slack/interact` (§11.2b). The form
 asks for the project, offering those where `can()` lets the person `edit` now, in teams that connected the
 workspace; the type (feature, bug or chore); a title, at most 120 characters; and the detail, at most
 3,000. Someone not linked, or with no such project, is told why instead.
@@ -2580,7 +2584,7 @@ units, GBP); a blank price takes it off sale and moves nobody.
   plan, pin, connect another, disconnect), *Plan & billing* (the tier, its limits, the subscription and
   its period, change tier, cancel), *Settings* (name, AI on or off, batch edits on by default for new
   members; **Slack** (PM43, while the app is on): *Connect Slack* adds the app
-  to a workspace the admin chooses in Slack (OAuth v2, bot scopes `chat:write` and `im:write`, back to
+  to a workspace the admin chooses in Slack (OAuth v2, bot scopes `chat:write`, `im:write` and `commands`, back to
   `/slack/installed`, admins only), keeping its bot token encrypted with `TOKEN_ENCRYPTION_KEY` and the
   admin's origin for links; it shows the workspace, how many members linked their account, and the last
   refusal; *Connect again*; *Disconnect*, which revokes the token unless another team connected the same
