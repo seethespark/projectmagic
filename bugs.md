@@ -230,3 +230,12 @@ Found while writing PM84's manifest. *Connect Slack* asks for the bot scopes `ch
 offers an app's shortcuts (PM69) only in a workspace that granted it `commands`. And the message shortcut's name,
 *Raise an item from this message*, is longer than the 24 characters Slack allows. Ask for `commands`, and call it
 *Raise this as an item*. A workspace connected before this uses *Connect again* once.
+
+### BUG25 Nobody can sign in by email, or accept an invitation from its link
+**Status:** in progress · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `fix/bug25-email-links-origin`
+
+Found by PM100's browser tests; it has been so since PM70. Pressing *Sign in* on an emailed link, or *Join* on an
+invitation's page, answers "Cross-site POST form submissions are forbidden". Both pages ask the browser for
+`no-referrer`, so that the token in their address isn't passed on, and a browser told that sends its own forms with
+`Origin: null`, which the cross-site check refuses. `same-origin` keeps the address from every other site just as well,
+and sends the real origin with the form.
