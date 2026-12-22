@@ -255,3 +255,13 @@ Answer first and open the form at once, filling it in when the projects are know
 reason in *Operations*, and say there and in `/api/health` whether Slack's settings are present. Nick also asked for
 names that say whose shortcut it is: *Raise Project Magic item*, and *Raise in Project Magic* on a message (Slack
 allows 24 characters).
+
+### BUG27 A Slack shortcut does nothing when no team connects the workspace
+**Status:** in progress · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 10:03 · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `fix/bug27-slack-not-connected`
+
+Reported by Nick. *Raise Project Magic item* does nothing, with no error. Production's log says "No team here connects
+that Slack workspace" for both presses. A form is opened with the workspace's token, and there is none until a team
+admin chooses *Connect Slack*; since BUG26 Slack has been told all is well by then.
+
+Answer a message's menu in words. The global shortcut comes with nowhere to answer, so let Slack say it failed, and
+say in *Operations* what to do.
