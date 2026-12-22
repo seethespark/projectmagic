@@ -881,7 +881,7 @@ Signed in, every page sits in a shell: a **left sidebar** (15 rem) with the bran
 mark and "Project Magic", linking to `/`), the views **Overview**, **Activity**, **Search** and, when
 AI is available (§13), **Ask**, then **Projects**: each project the person can see, by name, with a
 dot that turns red when its last sync failed. A **header** holds a search box (`/search?q=`,
-placeholder "Search ids, titles and text across projects") and the **user menu**: a button with the
+placeholder "Search ids, titles and text across projects"), **Help** (§19.1), **Feedback** and the **user menu**: a button with the
 person's name (or *Account* when GitHub has none) and ▾ that opens a panel with *Settings*, *Feedback* (§19), the tenant's
 name, or a switcher (a select and *Switch*, posting to `/tenant/switch`) when they belong to several,
 *Tenant* for an active tenant's admins, *Admin* for platform admins, and *Sign out* (`POST
@@ -2737,6 +2737,30 @@ and the page, and the average score over every scored submission with its count.
 stored as text and shown escaped. It goes only to platform admins. It keeps the page's path, never its
 query, so no token in a URL is kept.
 
+### 19.1 Help pages (built, PM98)
+
+`/help` lists the help and `/help/[page]` shows one page, to anyone, signed in or not. Each is a Markdown file in
+`help/`, built into the app and rendered as the Docs are (§11.3). Pages are tasks ("Connect a repository"), not a tour
+of the menus. `HELP_PAGES` (`src/lib/core/help.ts`) gives their order and group: *Use it*, *Your team and account* and
+*Run your own copy*.
+
+- **Each screen links to its own section.** *Help* in the header (in the user menu on a phone) goes to the screen's
+  entry in `HELP_FOR`, by route. A test fails when a signed-in screen has no entry, when an entry or a link in a page
+  names a section that isn't there, or when a file isn't listed.
+- **The error page** has *Get help*. For a fault of ours it shows the reference and *Tell us what you were doing*, which
+  opens Feedback with the reference in it. Feedback needs a sign-in, so someone signed out gets an email to the contact
+  address instead, with the reference as its subject.
+- **The set-up guides** (GitHub App, Slack, email) give the values to copy, with this copy's own address in them:
+  `{{origin}}` is the address being read, and `{{slack-manifest}}` is `docs/slack-app.yaml` with that address in place of
+  the hosted service's.
+- Help changes in the same pull request as the feature it describes (`AGENTS.md`).
+
+**Threats (STRIDE).** *Spoofing, repudiation:* nobody signs in and nothing is changed. *Tampering:* the text is the
+repository's own, reviewed like code, and still goes through rehype-sanitize; the address filled in is the request's
+own, as text. *Information disclosure:* the pages hold no data and read no database; the guides name settings and
+never their values. *Denial of service:* a page is rendered from a file already in memory. *Elevation of privilege:*
+the links lead to screens that check for themselves.
+
 ## 20. Constants
 
 | What | Value |
@@ -2956,6 +2980,7 @@ tenant and 404 for a project the person can't view.
 | ----- | ----- | ---- |
 | `/` | public | home page signed out; overview signed in |
 | `/demo`, `/demo/acme` (List), `…/board`, `…/plan`, `…/done`, `…/i/[id]`, `/demo/github/[...path]` | public | the demo project (§9, PM74): fixed data, no database |
+| `/help`, `/help/[page]` | public | the help pages (§19.1), from `help/*.md` |
 | `/about`, `/privacy` | public | About and the privacy policy (PM59), framed like the home page |
 | `/signin`, `/auth/github`, `/auth/github/callback`, `/auth/signout` | public | §11.1 |
 | `/api/github/webhook`, `/api/cron/sync` | machine | §7.4 |

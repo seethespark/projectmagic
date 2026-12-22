@@ -5,10 +5,14 @@
 	import { goto } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { STATUS_NOTICE } from '#lib/core/tenants.ts';
+	import { helpFor } from '#lib/core/help.ts';
+	import { m } from '#lib/text.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
 	const path = $derived(page.url.pathname);
+	// The part of the help about this screen (PM98).
+	const help = $derived(helpFor(page.route.id));
 	// The user menu (PM34): the name opens it. It closes on a click elsewhere, Escape or a new page.
 	let menuOpen = $state(false);
 	let feedback = $state<ReturnType<typeof FeedbackButton> | null>(null);
@@ -103,6 +107,7 @@
 					/>
 				</form>
 				<div class="who">
+					<a class="button help" href={help}>{m.help()}</a>
 					<!-- In the header for pre-launch (PM62), and in the user menu as well. -->
 					<FeedbackButton bind:this={feedback} />
 					<div class="usermenu">
@@ -128,6 +133,7 @@
 									href="/settings"
 									aria-current={path === '/settings' ? 'page' : undefined}>Settings</a
 								>
+								<a role="menuitem" class="phone-only" href={help}>{m.help()}</a>
 								<button
 									type="button"
 									role="menuitem"
@@ -465,6 +471,7 @@
 			margin: 0;
 		}
 		.wide-only,
+		.help,
 		.projects,
 		.group,
 		header form[role='search'] {

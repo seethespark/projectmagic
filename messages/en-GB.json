@@ -363,5 +363,16 @@
 	"audit_older": "Older",
 	"audit_nothing": "Nothing matches.",
 	"audit_no_logs": "The database has no logs yet. Run migration 002.",
-	"erasures_failed": "Erasures that failed: {n}."
+	"erasures_failed": "Erasures that failed: {n}.",
+	"help": "Help",
+	"help_head": "{title} · Help · Project Magic",
+	"help_intro": "How to do things in Project Magic.",
+	"help_group_use": "Use it",
+	"help_group_team": "Your team and account",
+	"help_group_run": "Run your own copy",
+	"help_all": "All help",
+	"help_on_this_page": "On this page",
+	"problem_get_help": "Get help",
+	"problem_write_to_us": "Tell us what you were doing",
+	"problem_report_subject": "Project Magic error {ref}"
 }
