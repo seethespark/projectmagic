@@ -61,8 +61,8 @@ export function redact(text: string): string {
 			)
 			.replace(/\b(Bearer|token)\s+[A-Za-z0-9._~+/=-]{16,}/gi, '$1 …')
 			.replace(/\b[A-Fa-f0-9]{40,}\b/g, (h) => `${h.slice(0, 7)}…`)
-			// Email addresses.
-			.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '…@…')
+			// Email addresses, tried only from the start of a run, not from each character in it.
+			.replace(/(?<![\w.+-])[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '…@…')
 	);
 }
 
