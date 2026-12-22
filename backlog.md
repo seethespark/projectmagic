@@ -196,7 +196,7 @@ catalogue in the recipient's locale. Slack messages go in the same log. The plat
 lists it. With no Postmark token, the sender logs links instead of sending, as now.
 
 ### PM100 Playwright for the main journeys
-**Status:** todo · **Size:** M–L · **Type:** chore · **Epic:** EP4 · **For:** agent
+**Status:** built · **Waiting:** Nick's check · **Size:** M–L · **Type:** chore · **Epic:** EP4 · **For:** person · **Branch:** `chore/pm100-journeys` · **Change:** routine
 
 Standards §3 *Testing*. The Playwright suite has four files and stays on signed-out pages. Cover the main
 journeys against a production build and a database filled by `make seed` (PM86), with GitHub stood in for as

@@ -283,7 +283,7 @@ admin chooses *Connect again*.
 ```sh
 make dev        # the dev server
 make test       # unit tests, type check and lint
-make test-e2e   # Playwright
+make test-e2e   # Playwright; with CI=1 and a database made for it (make migrate seed), the main journeys too
 make build      # a production build
 make seed       # a demo team, people and projects in a local database
 make erase      # erase deleted accounts now, rather than with the daily cron
