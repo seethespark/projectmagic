@@ -1,25 +1,26 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import ProjectTabs from '#lib/components/ProjectTabs.svelte';
 	import { ago } from '#lib/format.ts';
 
 	let { children, data } = $props();
 	const p = $derived(data.project);
 	const tabs = $derived([
-		{ href: p.base, label: 'List', count: p.counts.items },
-		{ href: `${p.base}/board`, label: 'Board' },
-		{ href: `${p.base}/plan`, label: 'Plan' },
-		{ href: `${p.base}/done`, label: 'Done', count: p.counts.done }
+		{ href: p.base, label: m.project_list(), count: p.counts.items },
+		{ href: `${p.base}/board`, label: m.project_board() },
+		{ href: `${p.base}/plan`, label: m.project_plan() },
+		{ href: `${p.base}/done`, label: m.project_done(), count: p.counts.done }
 	]);
 </script>
 
 <div class="head">
 	<div>
 		<p class="crumb muted">
-			<a href="/demo">Overview</a> / <a href={p.github}>{p.owner}/{p.repo}</a>
+			<a href="/demo">{m.ui_shell_overview()}</a> / <a href={p.github}>{p.owner}/{p.repo}</a>
 		</p>
 		<h1>{p.name}</h1>
 	</div>
-	<span class="muted small">synced {ago(p.lastSyncAt)}</span>
+	<span class="muted small">{m.ui_demo_synced({ when: ago(p.lastSyncAt) })}</span>
 </div>
 
 <ProjectTabs base={p.base} {tabs}>{@render children()}</ProjectTabs>

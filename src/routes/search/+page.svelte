@@ -1,27 +1,32 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import StatusPill from '#lib/components/StatusPill.svelte';
-	import { plural } from '#lib/format.ts';
 
 	let { data } = $props();
 </script>
 
-<svelte:head><title>{data.q ? `${data.q} · ` : ''}Search · Project Magic</title></svelte:head>
+<svelte:head
+	><title>{data.q ? m.ui_search_title_for({ query: data.q }) : m.ui_search_title()}</title
+	></svelte:head
+>
 
-<h1>Search</h1>
+<h1>{m.ui_shell_search()}</h1>
 <form method="GET" role="search">
 	<input
 		name="q"
 		type="search"
 		value={data.q}
-		placeholder="An id such as NW9, or words from a title or body"
-		aria-label="Search"
+		placeholder={m.ui_search_an_id_such_as_nw9()}
+		aria-label={m.ui_shell_search()}
 	/>
-	<button class="button">Search</button>
+	<button class="button">{m.ui_shell_search()}</button>
 </form>
 
 {#if data.q}
 	<p class="muted">
-		{plural(data.hits.length, 'item')} on main{data.hits.length === 100 ? ' (the first 100)' : ''}.
+		{data.hits.length === 100
+			? m.ui_search_found_first({ count: data.hits.length })
+			: m.ui_search_found({ count: data.hits.length })}
 	</p>
 	<ul>
 		{#each data.hits as h (h.repo + h.id)}
