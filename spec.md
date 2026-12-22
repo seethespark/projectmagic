@@ -2081,6 +2081,10 @@ Before migration `005` the endpoints answer 503, nothing is counted, and the res
 - *Elevation of privilege:* a token opens these five reads and nothing else: it is no session, and no other
   route reads it.
 
+### 12.4 The MCP server (PM41, proposed)
+
+A read-only MCP server for agents, designed in `specs/mcp.md` and not built.
+
 ## 13. Built since v0.1, and later
 
 Each one is also an item in this repository's `backlog.md`.

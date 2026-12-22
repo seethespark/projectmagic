@@ -1,0 +1,113 @@
+# The MCP server (PM41)
+
+**Status:** proposed. Nothing is built until Nick approves §4 (`standards.md` §3: a person reviews the data
+design before the migration is written) and answers §8.
+
+## 1. What it is for
+
+An agent working in one repository can't see the items elsewhere that it blocks or waits on: epics and
+`<repo>:<id>` references cross repositories (`spec.md` §6). Project Magic already holds them all. This is a
+read-only [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28) server that answers
+an agent with what the person it works for may see.
+
+It writes nothing. Changes still go through git, so the files stay the record; whether that changes is PM38.
+
+## 2. Tools
+
+| Tool | Arguments | Gives |
+| --- | --- | --- |
+| `list_projects` | | the team's projects the person may view: repository name, open and waiting counts, when last synced |
+| `get_item` | `project`, `id` | the item's meta line, title and text; what it waits on and what waits on it, across projects |
+| `epic_items` | `project`, `id` | the epic and its items in every project, with their statuses |
+| `waiting_on_person` | `project`, optional | the items built, blocked or replied to that wait on a person, as the daily email lists them |
+
+- Answers come from the cache. A call never starts a sync, and each answer says when its project was last synced.
+- A project the person may not view is absent, and a reference into one says only that it can't be seen: the
+  same answer as for a project or item that doesn't exist.
+- Lists are capped at 200 items, an item's text at 20,000 characters, and a cut answer says so.
+- Titles and text come from repositories. Each tool's description tells the client to treat them as content to
+  read, not as instructions.
+
+## 3. Transport and sign-in
+
+`POST /mcp`, Streamable HTTP, one JSON answer to each request, no session and no stream. It serves protocol
+revision `2026-07-28` (`server/discover`, `tools/list`, `tools/call`) and also answers `initialize`, for
+clients still on the older handshake. A request from a browser page (with an `Origin` that isn't ours) is refused.
+
+A person makes a token in **Settings → Agent access**, for the team they are in. It is `pmm_` and 256 random
+bits, shown once, sent as `Authorization: Bearer`, and lasts 90 days at most. For Claude Code:
+
+```bash
+claude mcp add --transport http projectmagic https://www.projectmagic.work/mcp \
+  --header "Authorization: Bearer pmm_…"
+```
+
+A token carries no permissions of its own. Each call looks up the person's memberships as they are at that moment
+and asks `can()`, as a page does. So removing someone from a team or a project, disabling or deleting their
+account, or suspending the team takes effect on the next call.
+
+Not in this version: OAuth sign-in, which clients that can't send a header (claude.ai's connectors) need. It is
+a much larger piece, and the token is enough for coding agents.
+
+## 4. Data design (for approval)
+
+`access_token` is an **entity**, with a shadow log that leaves out `token_hash` and `last_used_on`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `access_token_id` | uuid, key | |
+| `account_id` | uuid | Whose it is. PII by reference: erasing the account deletes and clears the row |
+| `tenant_id` | uuid | The one team it reads |
+| `name` | text, 1 to 60 characters | The person's label, such as `laptop`. PII (free text): cleared on delete and on erasure |
+| `token_hash` | text, unique among undeleted | SHA-256. Secret, never logged |
+| `expires_at` | timestamptz | Constraint: at most 90 days after `created_at` |
+| `last_used_on` | date, null | Bookkeeping |
+| `created_at`, `updated_at`, `deleted_at` | timestamptz | `updated_at` by trigger; revoking sets `deleted_at` |
+
+`access_token_request` is a **record**, append-only, kept 90 days: `access_token_request_id`, `access_token_id`,
+`tool`, `status`, `row_count`, `created_at`. No arguments and no answers: nothing from a repository. It is written
+before the answer is sent, and is what the rate limit counts.
+
+A person may hold 5 live tokens in a team. Deleting a team purges its tokens with it. The daily cron removes
+requests past 90 days, and tokens 90 days after they expired or were revoked.
+
+Before the migration is run, `/mcp` answers 503, Settings doesn't offer tokens, and nothing else changes.
+
+## 5. Permissions and limits
+
+| Route | Access |
+| --- | --- |
+| `/mcp` | `machine`: the handler checks the token, then `can(account, 'view', project)` for everything it returns |
+| `/settings` (make, revoke) | `signed-in`; a token is only ever the signed-in person's own, in their current team |
+
+60 calls a minute and 2,000 a day for each token. A team's admins see its live tokens (whose, name, last used) on
+**Settings → Members**, and can revoke them. Making and revoking are written to the team's audit.
+
+## 6. Code
+
+`core/mcp.ts`: the protocol (parse a request, choose the answer, shape errors) and the four answers as pure
+functions over the project states, tested without a network. `server/mcp.ts`: the token, the rate limit, the
+record, and loading the projects the person may view. No SDK: three methods over JSON-RPC.
+
+## 7. Success signal and threats
+
+**Success signal (PM97).** `mcp.called`, by tool and outcome.
+
+**Threats (STRIDE).**
+- *Spoofing:* only a live, unexpired token is answered, compared by hash. A stolen token reads what its owner can
+  read in one team, until revoked or expired.
+- *Tampering:* every tool only reads; no tool starts a sync or calls GitHub or a model.
+- *Repudiation:* each answered call is recorded first; making and revoking a token is audited.
+- *Information disclosure:* `can()` on every project for every call; a hidden project reads as missing. What an
+  agent is given goes to whatever model its owner runs, which the privacy policy and help will say. Tests for
+  tenant isolation and non-disclosure ship with it.
+- *Denial of service:* the two limits, capped answers, a request body of at most 16 KB, no syncing.
+- *Elevation of privilege:* a token is not a session and no other route reads it. Repository text reaching an agent
+  could try to steer it: the agent's own permissions bound that, and this server offers nothing that writes.
+
+## 8. To decide
+
+1. **The data design in §4.** Approve, or change.
+2. **Is it in every plan?** Proposed: yes, with no flag, so it can show its worth before it is priced.
+3. **People with no GitHub account:** may they make tokens? Proposed: yes; `can()` already holds them down.
+4. **Team admins:** should a team be able to turn agent access off altogether? Proposed: not in the first version.
