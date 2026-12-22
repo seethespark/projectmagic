@@ -5,14 +5,17 @@ A proposed design. Nothing here is built. I read "It will reply on the branch be
 
 ## Phase 1: look
 
-A switcher on List and Board offers main (the default) and every **active** branch (§7.1). The choice is in the
-address (`?branch=feat/pm12-invoices`), so it can be shared, and is not remembered.
+A switcher on List and Board offers main (the default) and every **active** branch (§7.1), leaving out the
+`projectmagic` branch and deployment branches. It is the Docs page's branch picker, so the two behave alike. The
+choice is in the address (`?branch=feat/pm12-invoices`), so it can be shared, and is not remembered.
 
 - Items and bugs are shown **as that branch's files have them**: the sync already stores and parses them, so it
   needs no new table, fetch or migration.
 - A bar says which branch is shown, how far it is ahead of and behind main, and links its pull request.
-- Items added or changed on the branch are marked, compared with main. One the branch lacks only because it is
-  behind main is not marked as removed.
+- **Only what is known is marked.** The sync holds the branch's files and main's, not the version they both
+  started from, so it can't say which side changed. An item that isn't the same as main's says **Differs from
+  main**, as the item page does. One main doesn't have says **Not on main**, unless done history has it: then it
+  says it has **shipped since**. Nothing is said about items the branch lacks.
 - Read-only: no Edit, New, Accept or drag. An item opened from there shows the branch's text.
 - A branch that has gone, or isn't active, shows main and says so.
 
