@@ -68,6 +68,7 @@ export default defineConfig(
 			'src/routes/admin/support/+page.svelte',
 			'src/routes/help/**/*.svelte',
 			'src/lib/components/ServiceSettings.svelte',
+			'src/lib/components/project/*.svelte',
 			'src/lib/components/AssigneeFilter.svelte',
 			'src/lib/components/AttentionList.svelte',
 			'src/lib/components/EpicFilter.svelte',

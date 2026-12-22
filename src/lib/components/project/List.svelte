@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { page } from '$app/state';
 	import type { listView } from '#lib/server/project-views.ts';
 	import { goto } from '$app/navigation';
@@ -10,7 +11,7 @@
 	import { shownUrl } from '#lib/address.ts';
 	import { assigneeFilter, assigneeMatches } from '#lib/core/assignee.ts';
 	import { dragHandlers, type MoveState } from '#lib/move.ts';
-	import { plural, STATUS_ORDER } from '#lib/format.ts';
+	import { STATUS_ORDER } from '#lib/format.ts';
 
 	let { data }: { data: ReturnType<typeof listView> } = $props();
 	const base = $derived(page.data.project.base as string);
@@ -120,33 +121,32 @@
 	);
 </script>
 
-<svelte:head><title>{page.data.project.name} · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_project_title({ project: page.data.project.name })}</title></svelte:head>
 
 {#if !page.data.project.hasBacklog}
 	<p class="muted">
-		This repository has no backlog.md, so there is nothing to list. Its branches and docs are in the
-		other tabs.
+		{m.ui_list_this_repository_has_no_backlog()}
 	</p>
 {:else}
 	{#if empty}
 		<FirstItem notes={h.notes.length} />
 	{:else}
 		<div class="tools">
-			<p class="muted small">In the file’s order, which is its priority.</p>
+			<p class="muted small">{m.ui_list_in_the_files_order_which()}</p>
 			<FilterBar
 				active={[status, job, epic, type, assignee].filter(Boolean).length + (showDone ? 1 : 0)}
 			>
 				<label
-					>Status
+					>{m.ui_list_status()}
 					<select value={status} onchange={(e) => filter('status', e.currentTarget.value)}>
-						<option value="">all</option>
+						<option value="">{m.ui_board_all()}</option>
 						{#each STATUS_ORDER as s (s)}<option value={s}>{s}</option>{/each}
 					</select>
 				</label>
 				<label
-					>Area
+					>{m.ui_list_area()}
 					<select value={job} onchange={(e) => filter('job', e.currentTarget.value)}>
-						<option value="">all</option>
+						<option value="">{m.ui_board_all()}</option>
 						{#each data.jobs as j (j)}<option value={j}>{j}</option>{/each}
 					</select>
 				</label>
@@ -157,13 +157,14 @@
 						disabled={!!status}
 						onchange={(e) => toggleDone(e.currentTarget.checked)}
 					/>
-					Show done {#if data.doneCount}<span class="muted">({data.doneCount})</span>{/if}
+					{m.ui_list_show_done()}
+					{#if data.doneCount}<span class="muted">({data.doneCount})</span>{/if}
 				</label>
 				{#if data.types.length}
 					<label
-						>Type
+						>{m.ui_board_type()}
 						<select value={type} onchange={(e) => filter('type', e.currentTarget.value)}>
-							<option value="">all</option>
+							<option value="">{m.ui_board_all()}</option>
 							{#each data.types as t (t)}<option value={t}>{t}</option>{/each}
 						</select>
 					</label>
@@ -178,10 +179,14 @@
 			</FilterBar>
 			{#if page.data.project.canEdit}
 				<a class="button" href="{base}/new"
-					><span class="wide">Add </span><span class="narrow">+ </span>item</a
+					><span class="wide">{m.ui_list_add()} </span><span class="narrow"
+						>+
+					</span>{m.ui_list_item()}</a
 				>
 				<a class="button" href="{base}/new?bug=1"
-					><span class="wide">Add </span><span class="narrow">+ </span>bug</a
+					><span class="wide">{m.ui_list_add()} </span><span class="narrow"
+						>+
+					</span>{m.ui_list_bug()}</a
 				>
 			{/if}
 		</div>
@@ -189,31 +194,41 @@
 
 	{#if notices}
 		<details class="health" id="health">
-			<summary>Health: {plural(notices, 'notice')}</summary>
+			<summary>{m.ui_list_health({ count: notices })}</summary>
 			<ul>
-				{#each h.disagreements as d, i (i)}<li><strong>Disagreement:</strong> {d}</li>{/each}
+				{#each h.disagreements as d, i (i)}<li>
+						<strong>{m.ui_list_disagreement()}</strong>
+						{d}
+					</li>{/each}
 				{#each h.warnings as w, i (i)}<li>
-						<strong>Backlog line {w.line}:</strong>
+						<strong>{m.ui_list_backlog_line({ line: w.line })}</strong>
 						{w.message}
 					</li>{/each}
-				{#each h.dangling as d, i (i)}<li><strong>Dangling reference:</strong> {d}</li>{/each}
-				{#each h.unknownTasks as t, i (i)}<li>
-						<strong>Plan task {t}:</strong> its status cell doesn’t start with a known word
+				{#each h.dangling as d, i (i)}<li>
+						<strong>{m.ui_list_dangling_reference()}</strong>
+						{d}
 					</li>{/each}
-				{#each h.configWarnings as c, i (i)}<li><strong>.projectmagic.yml:</strong> {c}</li>{/each}
-				{#each h.assignees as a, i (i)}<li><strong>For:</strong> {a}</li>{/each}
-				{#each h.changes as c, i (i)}<li><strong>Change:</strong> {c}</li>{/each}
-				{#each h.epics as x, i (i)}<li><strong>Epic:</strong> {x}</li>{/each}
+				{#each h.unknownTasks as t, i (i)}<li>
+						<strong>{m.ui_list_plan_task({ task: t })}</strong>
+						{m.ui_list_unknown_status()}
+					</li>{/each}
+				{#each h.configWarnings as c, i (i)}<li>
+						<strong>{m.ui_list_projectmagic_yml()}</strong>
+						{c}
+					</li>{/each}
+				{#each h.assignees as a, i (i)}<li><strong>{m.ui_list_for()}</strong> {a}</li>{/each}
+				{#each h.changes as c, i (i)}<li><strong>{m.ui_list_change()}</strong> {c}</li>{/each}
+				{#each h.epics as x, i (i)}<li><strong>{m.ui_list_epic()}</strong> {x}</li>{/each}
 			</ul>
 			{#if h.notes.length}<p class="muted small">
-					Notes (headings without an id): {h.notes.join(' · ')}
+					{m.ui_list_notes({ notes: h.notes.join(' · ') })}
 				</p>{/if}
 		</details>
 	{/if}
 
 	{#if data.preambleHtml && !filtered}
 		<details class="preamble">
-			<summary>Preamble</summary>
+			<summary>{m.ui_list_preamble()}</summary>
 			<div class="prose">{@html data.preambleHtml}</div>
 		</details>
 	{/if}
@@ -242,7 +257,7 @@
 
 	{#if moves.message}<p class="move-error" role="alert">{moves.message}</p>{/if}
 	{#if canDrag}<p class="muted small hint">
-			Drag a row onto another to put it just before that one.
+			{m.ui_list_drag_a_row_onto_another()}
 		</p>{/if}
 	<div
 		role="list"
@@ -259,7 +274,7 @@
 					{#if sec.introHtml}<div class="intro">{@html sec.introHtml}</div>{/if}
 					{@render entries(sec.entries)}
 					{#if canDrag}<div class="zone" data-to="end:{i}">
-							Drop here to put it last in {sec.title}
+							{m.ui_list_drop_last({ section: sec.title })}
 						</div>{/if}
 				</section>
 			{/if}
