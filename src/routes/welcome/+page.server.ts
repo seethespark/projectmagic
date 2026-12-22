@@ -1,5 +1,5 @@
 import { formatId, parseId } from '#lib/core/ids.ts';
-import { chooseSlug, nameProblem } from '#lib/core/tenants.ts';
+import { chooseSlug, nameProblem, slugBase } from '#lib/core/tenants.ts';
 import { emailProblem } from '#lib/core/email.ts';
 import { db } from '#lib/server/db.ts';
 import { emailDeclined, emailPrompt, setEmail } from '#lib/server/email.ts';
@@ -62,24 +62,18 @@ export const actions: Actions = {
 		const status = signup === 'approval' && !admin ? 'pending' : 'active';
 		// The address is made from the name, so a valid name always works (PM81): a fallback when the
 		// name gives too little or a reserved word, a suffix when the address is taken, and a retry
-		// on the unique violation so two people creating at once both succeed.
-		const tried = new Set<string>();
-		const slugTaken = async (slug: string) => {
-			if (tried.has(slug)) return true;
-			const [r] =
-				await db()`select 1 from tenant where slug = ${slug} and deleted_at is null limit 1`;
-			if (r) tried.add(slug);
-			return !!r;
-		};
-		const pick = async () => {
-			let slug = chooseSlug(name, (s) => tried.has(s));
-			while (await slugTaken(slug)) slug = chooseSlug(name, (s) => tried.has(s));
-			return slug;
-		};
-		let slug = await pick();
+		// on the unique violation so two people creating at once both succeed. One query fetches
+		// every address the name could lead to.
+		const base = slugBase(name);
+		const rows = await db()<
+			{ slug: string }[]
+		>`select slug from tenant where deleted_at is null and slug like ${`${base}%`}`;
+		const taken = new Set(rows.map((r) => r.slug));
+		let slug = chooseSlug(name, (s) => taken.has(s));
 		let made: CreateResult = await createTenant(locals.user!.id, name, slug, status);
 		for (let i = 0; i < 5 && !made.ok && made.addressTaken; i++) {
-			slug = await pick();
+			taken.add(slug);
+			slug = chooseSlug(name, (s) => taken.has(s));
 			made = await createTenant(locals.user!.id, name, slug, status);
 		}
 		if (!made.ok) return fail(400, { reason: made.reason, name, email });

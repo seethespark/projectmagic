@@ -1,6 +1,6 @@
 // The audit pages' actions in plain words (PM81): "Created the team", not `tenant.created`. Shared
 // by the team Audit page and the team overview's recent actions. An action with no words yet keeps
-// its code; audit-words.test.ts proves every action in spec.md §17.9's list has words.
+// its code; audit-words.test.ts reads spec.md §17.9's list and proves every action there has words.
 import { m } from '#lib/text.ts';
 
 type Words = (inputs?: Record<string, unknown>) => string;

@@ -22,11 +22,17 @@ export function slugify(name: string): string {
 		.replace(/-+$/, '');
 }
 
+/** The address a name starts from (PM81): its own slug, or `team` when that is too short or a
+ * reserved word. */
+export function slugBase(name: string): string {
+	const base = slugify(name);
+	return base.length >= 3 && !RESERVED.has(base) ? base : 'team';
+}
+
 /** A slug that works for any valid name (PM81): the name's own slug, or `team` when that is too
  * short or a reserved word, then `-2`, `-3`, …, always within 40 characters, skipping any `taken`. */
 export function chooseSlug(name: string, taken: (slug: string) => boolean): string {
-	const base = slugify(name);
-	const first = base.length >= 3 && !RESERVED.has(base) ? base : 'team';
+	const first = slugBase(name);
 	if (!taken(first)) return first;
 	for (let n = 2; n < 1000; n++) {
 		const suffix = `-${n}`;

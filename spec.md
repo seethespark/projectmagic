@@ -2778,12 +2778,13 @@ units, GBP); a blank price takes it off sale and moves nobody.
 
 Every admin action is written to `audit_entry` with who, what, the target and the before and after.
 The actions: `tenant.created`, `tenant.migrated`, `tenant.settings`, `tenant.slack.set`,
-`tenant.slack.removed`, `tenant.slack_app.added`, `tenant.slack_app.removed`, `tenant.join_by_github`,
+`tenant.slack.removed`, `tenant.slack_app.added`, `tenant.slack_app.removed`, `tenant.join_by_github`, `tenant.email_members`,
 `tenant.approve|suspend|restore|delete|undelete`, `member.role`, `member.left`, `member.removed`,
 `member.joined` (`via` invitation or github), `invitation.sent`, `invitation.revoked`,
 `access.mode`, `access.role`, `installation.connected`, `installation.disconnected`,
 `installation.uninstalled`, `support.opened`, `support.ended`, `billing.checkout`, `billing.tier`,
-`billing.cancelled`, `user.disabled`, `user.enabled`, `platform.signup`, `platform.default_tier`,
+`billing.cancelled`, `billing.reconcile_failed`, `edits.approve`, `user.disabled`, `user.enabled`,
+`platform.signup`, `platform.default_tier`,
 `tier.created`, `tier.updated`, `tier.moved`, `tier.quota`, `price.set`, `price.off`,
 `flag.updated`, `tenant.tier_override`, `tenant.quota_override`, `tenant.quota_override_removed` and
 `tenant.flag_override`. Targets are

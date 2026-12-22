@@ -88,9 +88,16 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const id = Number(form.get('installation'));
 		if (!Number.isInteger(id)) return fail(400, { reason: sayCode('installation.choose') });
+		// The account is recorded in the audit entry, so the team's Audit page can say which (PM81);
+		// the disconnect clears the installation's team, so it must be read first.
+		const [inst] = await database()<
+			{ login: string | null }[]
+		>`select github_account_login as login from installation where github_installation_id = ${id} and tenant_id = ${t.id} and deleted_at is null`;
 		if (!(await disconnect(t.id, id)))
 			return fail(404, { reason: sayCode('installation.not_here') });
-		await audit(t.id, locals.user!.id, 'installation.disconnected', `installation:${id}`);
+		await audit(t.id, locals.user!.id, 'installation.disconnected', `installation:${id}`, {
+			account: inst?.login ?? null
+		});
 		let uninstalled: boolean | null = null;
 		if (form.get('uninstall') === 'on') {
 			const r = await asApp()
