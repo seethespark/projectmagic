@@ -230,3 +230,19 @@ Found while writing PM84's manifest. *Connect Slack* asks for the bot scopes `ch
 offers an app's shortcuts (PM69) only in a workspace that granted it `commands`. And the message shortcut's name,
 *Raise an item from this message*, is longer than the 24 characters Slack allows. Ask for `commands`, and call it
 *Raise this as an item*. A workspace connected before this uses *Connect again* once.
+
+### BUG26 Raise an item in Slack answers "Sorry, that didn't work", and nothing says why
+**Status:** in progress · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 09:10 · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `fix/bug26-slack-raise`
+
+Reported by Nick. Slack says that when `/api/slack/interact` answers with anything but a 200, or takes more than three
+seconds. Two faults could each cause it, and nothing in Project Magic tells them apart:
+
+- The shortcut was answered only after about eight database reads and a call or two to Slack, one after another. On an
+  instance that is starting, that can pass three seconds, which also spends the trigger that opens the form.
+- A request whose signature doesn't match `SLACK_SIGNING_SECRET`, or that comes while it isn't set, is a 401 that is
+  recorded nowhere.
+
+Answer first and open the form at once, filling it in when the projects are known. Record a refused signature with its
+reason in *Operations*, and say there and in `/api/health` whether Slack's settings are present. Nick also asked for
+names that say whose shortcut it is: *Raise Project Magic item*, and *Raise in Project Magic* on a message (Slack
+allows 24 characters).
