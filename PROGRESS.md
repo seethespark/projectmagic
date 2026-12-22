@@ -135,3 +135,8 @@ Sizes are rough: S is about half a day of agent work, M is a day or two.
   session secret can be replaced and not cleared, which the design didn't say: clearing one would lock everyone out.
   `CRON_SECRET` stays in the environment (approved departure). `platform_setting` is still there, read no more once
   `setting` exists, for a later migration to drop.
+- 2026-12-22 (PM99, built by Claude Sonnet at Nick's word; an Opus review is wanted): against the approved design,
+  addresses are cleared by database triggers, so that no way of closing an invitation or removing an address can miss
+  it; `communication_log` has `deleted_at`, which `standards.md` asks of every table, though a record is never
+  logically deleted; a Slack reply to a button has no recipient, as Slack's reply address doesn't say who it is.
+  Email words are in the catalogue and sent in en-GB: no account stores a locale, and there is only the one.

@@ -2,6 +2,7 @@
 // their own Slack account by signing in with Slack, never by a matching name or address; and each
 // morning the app sends each of them a direct message of what waits on them, across the teams that
 // added it to that workspace. Off unless `slack.on`, with the app's ID and secret.
+import { logged } from './communication-log.ts';
 import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { isOn, sessionSecret, text } from './settings.ts';
 import { formatId, parseId } from '#lib/core/ids.ts';
@@ -324,7 +325,19 @@ export async function unlinkSlack(userId: string, team: string): Promise<void> {
 }
 
 /** Sends one message to a person's direct messages with the app. */
-async function sendTo(token: string, slackUser: string, m: SlackMessage): Promise<void> {
+async function sendTo(
+	token: string,
+	slackUser: string,
+	m: SlackMessage,
+	about: { accountId: string; tenantId: string }
+): Promise<void> {
+	await logged(
+		{ ...about, kind: 'daily_slack', channel: 'slack', recipient: slackUser, subject: m.text },
+		() => postTo(token, slackUser, m)
+	);
+}
+
+async function postTo(token: string, slackUser: string, m: SlackMessage): Promise<void> {
 	const { channel } = await slackApi<{ channel: { id: string } }>(
 		'conversations.open',
 		{ users: slackUser },
@@ -400,7 +413,10 @@ export async function sendSlackDigests(
 				!!text('slack.signing_secret')
 			);
 			if (message) {
-				await sendTo(decrypt(by.bot_token_enc, TOKEN_ENCRYPTION_KEY), r.slack_user, message);
+				await sendTo(decrypt(by.bot_token_enc, TOKEN_ENCRYPTION_KEY), r.slack_user, message, {
+					accountId: userId,
+					tenantId: String(by.tenant_id)
+				});
 				out.sent++;
 			}
 			bad = 0;

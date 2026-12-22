@@ -3,6 +3,7 @@
 // account it came from, linked by signing in with Slack, and the edit is made as them, by the same path
 // as the Board: with their own GitHub sign-in, or by the GitHub App for someone without GitHub (PM70).
 // Their rights are checked again now, not when the message was sent.
+import { logged, NotSent } from './communication-log.ts';
 import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { text } from './settings.ts';
 import { can } from '#lib/core/access.ts';
@@ -229,11 +230,18 @@ export async function openSendBack(
 /** Tells the person how it went, under the message they pressed it in. */
 export async function reply(responseUrl: string, text: string): Promise<void> {
 	if (!/^https:\/\/hooks\.slack\.com\//.test(responseUrl)) return;
-	await fetch(responseUrl, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ response_type: 'ephemeral', replace_original: false, text }),
-		signal: AbortSignal.timeout(10_000)
+	// Slack's address for the reply doesn't say who it goes to.
+	await logged({ kind: 'slack_reply', channel: 'slack' }, async () => {
+		const res = await fetch(responseUrl, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ response_type: 'ephemeral', replace_original: false, text }),
+			signal: AbortSignal.timeout(10_000)
+		});
+		if (!res.ok) throw new NotSent('refused', `Slack said ${res.status}`);
+	}).catch((e) => {
+		// The record says so; there is nobody left to tell.
+		if (!(e instanceof NotSent)) throw e;
 	});
 }
 

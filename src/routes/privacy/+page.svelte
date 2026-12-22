@@ -146,6 +146,12 @@
 			</li>
 			<li>Fault and background-job records: 90 days. Invitations: 14 days unless accepted.</li>
 			<li>
+				A record of each email and Slack message we send: that it was sent, when, and to which
+				address or Slack user. We don’t keep sign-in links, or what a repository says. The address
+				goes when you remove it or unlink Slack, or when an invitation closes, and the record itself
+				after 400 days.
+			</li>
+			<li>
 				A deleted team, with its projects and records, is removed for good 30 days after it is
 				deleted.
 			</li>

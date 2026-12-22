@@ -143,7 +143,8 @@ export async function setEmail(
 	try {
 		await sendEmail(
 			email,
-			confirmEmail(user.label, emailLink('confirm', origin, user.id, email), origin)
+			confirmEmail(user.label, emailLink('confirm', origin, user.id, email), origin),
+			{ kind: 'email_confirm', accountId: user.id }
 		);
 	} catch (e) {
 		if (e instanceof EmailRefused && e.address) {

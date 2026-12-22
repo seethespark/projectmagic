@@ -77,6 +77,7 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 	});
 	/** Everyone who signed in by email, and what refers to them. */
 	const wipeEmailPeople = async () => {
+		await sql!`delete from communication_log`;
 		await sql!`delete from invitation`;
 		const gone = `(select account_id from account where login_email is not null)`;
 		for (const t of ['sign_in_link', 'project_membership', 'tenant_membership', 'account_email'])
@@ -283,6 +284,21 @@ describe.skipIf(!sql)('people with no GitHub account', () => {
 			const both = await Promise.all([P.useSignIn(t), P.useSignIn(t)]);
 			expect(both.filter(Boolean)).toEqual([{ userId: pat, next: '/p/web' }]);
 			expect(await P.readSignIn(t)).toBeNull();
+		});
+
+		it('records the link’s email before sending, and never the link', async () => {
+			await join();
+			const invited = tokenIn('invite');
+			await ask('pat@x.test');
+			const kept = await sql!<{ kind: string; outcome: string; account_id: string | null }[]>`
+				select * from communication_log order by communication_log_id desc limit 2`;
+			expect(kept.map((r) => [r.kind, r.outcome])).toEqual([
+				['sign_in', 'sent'],
+				['invitation', 'sent']
+			]);
+			expect(kept[0].account_id).not.toBeNull();
+			expect(JSON.stringify(kept)).not.toContain(tokenIn('signin/email'));
+			expect(JSON.stringify(kept)).not.toContain(invited);
 		});
 
 		it('sends nothing to an address nobody has, or that only a GitHub account gave', async () => {

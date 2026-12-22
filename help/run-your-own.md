@@ -31,3 +31,13 @@ one when it clears.
 ## See what changed
 
 **[Audit](/admin/audit)** lists what admins did. *Changes* lists each change to a record, and who made it.
+
+## See what was sent
+
+**Admin → Support** lists the latest emails and Slack messages: what each was, when, which team it was
+for, and whether it was sent. Who it went to is masked. If someone says their sign-in link or invitation
+never came, look here: *Refused* means the mail service would not send to that address, *Not set up* that
+email is off in **Admin → Settings**, and *Sent* that it left Project Magic, so their spam folder is next.
+
+Sign-in links and the words of a repository are never kept. A record is removed after 400 days, or 90 for
+an alert.

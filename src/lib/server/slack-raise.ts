@@ -2,6 +2,7 @@
 // committed as the person, by the Board's path (the GitHub App for someone with no GitHub account,
 // PM70), to the bugs file for a bug or else the backlog's Triage section, and a direct message links
 // to it. Only projects the person may edit now, in teams that connected the workspace, are offered.
+import { logged } from './communication-log.ts';
 import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { can } from '#lib/core/access.ts';
 import { formatId } from '#lib/core/ids.ts';
@@ -153,10 +154,12 @@ export async function raiseFromSlack(
 export async function tell(team: string, slackUser: string, text: string): Promise<void> {
 	const bot = await botToken(team);
 	if (!bot) return;
-	const { channel } = await slackApi<{ channel: { id: string } }>(
-		'conversations.open',
-		{ users: slackUser },
-		bot
-	);
-	await slackApi('chat.postMessage', { channel: channel.id, text, unfurl_links: false }, bot);
+	await logged({ kind: 'slack_reply', channel: 'slack', recipient: slackUser }, async () => {
+		const { channel } = await slackApi<{ channel: { id: string } }>(
+			'conversations.open',
+			{ users: slackUser },
+			bot
+		);
+		await slackApi('chat.postMessage', { channel: channel.id, text, unfurl_links: false }, bot);
+	});
 }

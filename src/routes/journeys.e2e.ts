@@ -140,3 +140,13 @@ test('the platform admin changes a service setting, and no secret comes back', a
 	await expect(form('github.client_secret')).toContainText('Set.');
 	await expect(form('github.client_secret').getByRole('button', { name: 'Clear' })).toHaveCount(0);
 });
+
+test('the platform admin sees what was sent, and not to whom', async ({ page }) => {
+	await signIn(page, 'ada-demo');
+	await page.goto('/admin/support');
+	// The sign-in link someone asked for above.
+	const row = page.locator('tbody tr', { hasText: 'Sign-in link' }).first();
+	await expect(row).toContainText('d…@example.com');
+	await expect(row).toContainText('Sent');
+	await expect(page.locator('table')).not.toContainText('dee@example.com');
+});

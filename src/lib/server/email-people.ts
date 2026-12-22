@@ -100,7 +100,11 @@ export async function inviteByEmail(
 	});
 	if (!made.ok) return made;
 	try {
-		await sendEmail(email, inviteEmail(team.name, `${origin}/invite/${token}`, origin));
+		await sendEmail(email, inviteEmail(team.name, `${origin}/invite/${token}`, origin), {
+			kind: 'invitation',
+			tenantId: team.id,
+			invitationId: made.id
+		});
 	} catch (e) {
 		await write`update invitation set revoked_at = now(), email = null where invitation_id = ${made.id}`;
 		if (e instanceof EmailRefused && e.address)
@@ -191,9 +195,13 @@ export async function sendSignIn(email: string, next: string, origin: string): P
 		if (n.minute || n.hour >= LINKS_AN_HOUR) return null;
 		await tx`insert into sign_in_link (token_hash, account_id, next, expires_at)
 			values (${hash(token)}, ${u.id}, ${next}, now() + ${`${SIGN_IN_MINUTES} minutes`}::interval)`;
-		return u.login_email;
+		return { email: u.login_email, userId: String(u.id) };
 	});
-	if (to) await sendEmail(to, signInEmail(`${origin}/signin/email/${token}`, SIGN_IN_MINUTES));
+	if (to)
+		await sendEmail(to.email, signInEmail(`${origin}/signin/email/${token}`, SIGN_IN_MINUTES), {
+			kind: 'sign_in',
+			accountId: to.userId
+		});
 }
 
 /** Whose sign-in link this is, if it still works. */
