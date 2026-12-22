@@ -21,15 +21,16 @@ features:
   bot_user:
     display_name: Project Magic
     always_online: true
+  # Named for people looking through every app's shortcuts. Slack allows 24 characters.
   shortcuts:
-    - name: Raise an item
+    - name: Raise Project Magic item
       type: global
       callback_id: raise
-      description: Add an item or a bug to one of your projects
-    - name: Raise this as an item
+      description: Add an item or a bug to one of your Project Magic projects
+    - name: Raise in Project Magic
       type: message
       callback_id: raise_message
-      description: Start an item or a bug from this message
+      description: Start a Project Magic item or bug from this message
 oauth_config:
   redirect_urls:
     - https://projectmagic.work/slack/installed
