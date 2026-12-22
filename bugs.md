@@ -232,7 +232,7 @@ offers an app's shortcuts (PM69) only in a workspace that granted it `commands`.
 *Raise this as an item*. A workspace connected before this uses *Connect again* once.
 
 ### BUG26 Raise an item in Slack answers "Sorry, that didn't work", and nothing says why
-**Status:** in progress · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 09:10 · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `fix/bug26-slack-raise`
+**Status:** built · **Waiting:** Nick's check in Slack · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 09:10 · **Epic:** EP3 · **For:** person · **Branch:** `fix/bug26-slack-raise` · **Change:** customer
 
 Reported by Nick. Slack says that when `/api/slack/interact` answers with anything but a 200, or takes more than three
 seconds. Two faults could each cause it, and nothing in Project Magic tells them apart:

@@ -1,6 +1,7 @@
 // The Slack app's direct message (PM43): the daily email's content (PM44) as Slack blocks, with plain
 // text for notifications and for Slack clients that can't show blocks. Titles and reasons come from
 // repositories, so Slack's three special characters are escaped and nobody can be mentioned.
+import { m } from '#lib/text.ts';
 import { KIND, type DigestItem, type DigestProject } from './evidence.ts';
 import type { Notice } from './email.ts';
 
@@ -181,7 +182,7 @@ export function raiseView(
 		type: 'modal',
 		callback_id: 'raise',
 		private_metadata: meta,
-		title: { type: 'plain_text', text: 'Raise an item' },
+		title: { type: 'plain_text', text: m.slack_raise_title() },
 		submit: { type: 'plain_text', text: 'Raise it' },
 		close: { type: 'plain_text', text: 'Cancel' },
 		blocks: [

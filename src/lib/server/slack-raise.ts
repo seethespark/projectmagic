@@ -55,31 +55,47 @@ async function token(team: string): Promise<string | null> {
 	return r ? decrypt(r.bot_token_enc, TOKEN_ENCRYPTION_KEY) : null;
 }
 
-/** Opens the form, or says why there is none. Slack allows three seconds for it. */
+/**
+ * Opens the form, then fills it in, or says why it can't. Slack's trigger lasts three seconds, so it is spent
+ * at once on a form that says to wait (BUG26), whatever finding the person and their projects takes.
+ */
 export async function openRaise(
 	team: string,
 	triggerId: string,
-	person: string | null,
+	who: () => Promise<string | null>,
 	from?: { text: string; channel: string; ts: string }
 ): Promise<void> {
 	const bot = await token(team);
-	if (!bot) return;
-	const open = (view: unknown) => slackApi('views.open', { trigger_id: triggerId, view }, bot);
-	if (!person)
-		return void (await open(noticeView(m.slack_raise_title(), sayCode('slack.not_linked'))));
-	const projects = await raisable(person, team);
-	if (!projects.length)
-		return void (await open(noticeView(m.slack_raise_title(), sayCode('slack.no_projects'))));
-	let link: string | null = null;
-	if (from)
-		link = await slackApi<{ permalink: string }>(
-			'chat.getPermalink',
-			{ channel: from.channel, message_ts: from.ts },
-			bot
-		)
-			.then((r) => r.permalink)
-			.catch(() => null);
-	await open(raiseView(projects, from?.text ?? '', JSON.stringify({ link })));
+	if (!bot) throw new Error('No team here connects that Slack workspace');
+	const title = m.slack_raise_title();
+	const { view } = await slackApi<{ view: { id: string } }>(
+		'views.open',
+		{ trigger_id: triggerId, view: noticeView(title, m.slack_one_moment()) },
+		bot
+	);
+	const show = (next: unknown) => slackApi('views.update', { view_id: view.id, view: next }, bot);
+	try {
+		const person = await who();
+		if (!person) return void (await show(noticeView(title, sayCode('slack.not_linked'))));
+		const [projects, link] = await Promise.all([
+			raisable(person, team),
+			from
+				? slackApi<{ permalink: string }>(
+						'chat.getPermalink',
+						{ channel: from.channel, message_ts: from.ts },
+						bot
+					).then(
+						(r) => r.permalink,
+						() => null
+					)
+				: null
+		]);
+		if (!projects.length) return void (await show(noticeView(title, sayCode('slack.no_projects'))));
+		await show(raiseView(projects, from?.text ?? '', JSON.stringify({ link })));
+	} catch (e) {
+		await show(noticeView(title, sayCode('slack.try_again'))).catch(() => {});
+		throw e;
+	}
 }
 
 export async function raiseFromSlack(

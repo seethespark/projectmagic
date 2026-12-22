@@ -236,7 +236,8 @@ export const CODES = [
 	'team.name_too_long',
 	'project.no_file',
 	'slack.no_webhook',
-	'slack.webhook_refused'
+	'slack.webhook_refused',
+	'slack.try_again'
 ] as const;
 
 export type Code = (typeof CODES)[number];

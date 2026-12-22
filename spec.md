@@ -1681,12 +1681,14 @@ a signature over the whole request, which is only `/api/slack/interact`: Slack p
 
 Slack posts each press to `POST /api/slack/interact` (a `machine` route). Only a request whose
 `X-Slack-Signature` is `v0=` and the HMAC-SHA256, with the signing secret, of `v0:<timestamp>:<body>`, and
-whose timestamp is within five minutes, is read; anything else is 401. The press is the Project Magic person
+whose timestamp is within five minutes, is read; anything else is 401. One that carries a signature is recorded with
+why it was refused, at most once an hour (`slack signature`, §22). The press is the Project Magic person
 linked to that Slack user in that workspace, while a team still connects it; nobody else's press does
 anything but say to link an account. A button carries only `<project id>:<item id>`, and everything else is
 read and checked again when it is pressed: `can()` for `accept` or `edit` in that project now, and the item as
 it is now, which must still be built or in review to be accepted. Slack wants an answer within three
-seconds, so the answer is empty and the edit is made after it (`waitUntil`); how it went is posted to the
+seconds, and tells the person it didn't work without one, so the answer is empty and comes before anything is read
+from the database or asked of Slack; the edit is made after it (`waitUntil`); how it went is posted to the
 press's `response_url`, which must be on `hooks.slack.com`, seen only by the person.
 
 - **Accept** makes the same edit as the Board's: the item to done, recorded as an acceptance.
@@ -1713,10 +1715,11 @@ press's `response_url`, which must be on `hooks.slack.com`, seen only by the per
 
 ### 11.2c Raising an item from Slack (PM69)
 
-Two Slack shortcuts open the same form: *Raise an item* (global, `callback_id` `raise`) and *Raise
-this as an item* (a message's menu, `raise_message`), which starts the detail with the message's
+Two Slack shortcuts open the same form: *Raise Project Magic item* (global, `callback_id` `raise`)
+and *Raise in Project Magic* (a message's menu, `raise_message`), which starts the detail with the message's
 text and keeps its link (`chat.getPermalink`). Slack shows them only where the app was granted `commands`, so a
-workspace connected before BUG24 connects again. Both come through `/api/slack/interact` (§11.2b). The form
+workspace connected before BUG24 connects again. The form opens at once, saying *One moment…*, as Slack's trigger
+lasts three seconds, and is filled in (`views.update`) once the person and their projects are read (BUG26). Both come through `/api/slack/interact` (§11.2b). The form
 asks for the project, offering those where `can()` lets the person `edit` now, in teams that connected the
 workspace; the type (feature, bug or chore); a title, at most 120 characters; and the detail, at most
 3,000. Someone not linked, or with no such project, is told why instead.
