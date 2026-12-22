@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { ago } from '#lib/format.ts';
 
 	let { data } = $props();
@@ -12,20 +13,26 @@
 			: '';
 </script>
 
-<svelte:head><title>Background work · Operations · Admin · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_ops_background_work_operations_admin_project()}</title></svelte:head>
 
 <p class="muted">
-	<a href="/admin/ops#jobs">Operations</a> · Background work, newest first{data.kind
-		? `, ${data.kind} only`
-		: ''}{data.outcome === 'problem' ? ', problems only' : ''}.
-	{#if data.kind || data.outcome}<a href="/admin/ops/jobs">Show everything</a>{/if}
+	<a href="/admin/ops#jobs">{m.ui_admin_operations()}</a> · {data.kind
+		? data.outcome === 'problem'
+			? m.ui_ops_jobs_intro_both({ kind: data.kind })
+			: m.ui_ops_jobs_intro_kind({ kind: data.kind })
+		: data.outcome === 'problem'
+			? m.ui_ops_jobs_intro_problems()
+			: m.ui_ops_jobs_intro()}
+	{#if data.kind || data.outcome}<a href="/admin/ops/jobs">{m.ui_ops_show_everything()}</a>{/if}
 </p>
 {#if data.rows.length}
 	<div class="scroll">
 		<table class="data">
 			<thead
 				><tr
-					><th>When</th><th>Kind</th><th>For</th><th>Started by</th><th>Took</th><th>Result</th></tr
+					><th>{m.ui_team_when()}</th><th>{m.ui_ops_kind()}</th><th>{m.ui_filter_for()}</th><th
+						>{m.ui_project_started_by()}</th
+					><th>{m.ui_project_took()}</th><th>{m.ui_project_result()}</th></tr
 				></thead
 			>
 			<tbody>
@@ -49,7 +56,7 @@
 		</table>
 	</div>
 {:else}
-	<p class="muted">Nothing recorded.</p>
+	<p class="muted">{m.ui_ops_nothing_recorded()}</p>
 {/if}
 
 <style>
