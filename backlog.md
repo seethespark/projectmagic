@@ -1793,3 +1793,14 @@ disagreements, section lanes, plan groups and tasks, docs headings, the epic and
 and the item lists on the board, epics, branches, done, edit and Overview pages. Lists keyed by
 PR numbers, branch names or database ids are unchanged. A repeated notice or a duplicate id now
 shows twice instead of crashing the page.
+
+## Triage
+
+_Raised from Slack. A person places each item, or removes it, before an agent takes it._
+
+### PM101 Slack is working
+**Status:** todo · **Raised:** 2026-12-22 · **For:** person
+
+Raised by @nickwhiteley in Slack, for triage.
+
+> Item raised to tell agent that Slack is working. This was raised via Slack
