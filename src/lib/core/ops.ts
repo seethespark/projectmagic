@@ -533,7 +533,7 @@ const JOB_REMEDY: Record<string, string> = {
 	'set up repository':
 		'Opening the setup PR in a new repository failed. The App may lack write access to contents or pull requests.',
 	slack:
-		'Something Slack asked for failed after it was answered: see the error. If the app was removed from the workspace, the team’s admin connects it again.',
+		'Something Slack asked for failed after it was answered: see the error. If the workspace isn’t connected, or the app was removed from it, the team’s admin chooses Connect Slack in the team’s Settings.',
 	'slack signature':
 		'Slack’s buttons and shortcuts are refused. Copy the Signing Secret from the app’s Basic Information page into SLACK_SIGNING_SECRET, and deploy.',
 	'pr comment': 'A comment couldn’t be posted on a PR. It is still in the backlog.',
