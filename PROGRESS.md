@@ -125,7 +125,7 @@ Sizes are rough: S is about half a day of agent work, M is a day or two.
   change with it, and neither half is green alone.
 - **2026-12-18** (PM86) `standards.md` is pinned at v0.1.0, the latest release. Refresh it with
   `make standards` when a later version is released.
-- **2026-12-22** (PM94, PM96, for Nick to confirm on PR #194) Two departures come with `docs/data-design-2.md`:
+- **2026-12-22** (PM94, PM96, Nick on PR #194) Two departures come with `docs/data-design-2.md`:
   `CRON_SECRET` stays in the environment, as Vercel sends the cron's secret from there and nowhere else
   (`standards.md` §3), and the Insights API gives counts under 5 for `errors` and `jobs` (§6), because a fault seen
   once matters and neither names a person, team or project.

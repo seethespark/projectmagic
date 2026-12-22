@@ -1,9 +1,9 @@
 # Data design: settings, the Insights API and the communication log (PM94, PM96, PM99)
 
-**Status: for Nick to approve.** The standard asks for a person's review of the data design before a migration is
+**Status: approved by Nick on 2026-12-22**, with its ten decisions (§5), on PR #194. The standard asks for a person's review of the data design before a migration is
 written (`standards.md` §3). These three items each need new tables, so they are designed together, on the rules of
 `docs/data-design.md`: UUIDv7 keys named after their table, timestamps by trigger, logical deletes, and a shadow log
-or a registered reason for none (PM90). §5 lists what to decide, each with a proposal.
+or a registered reason for none (PM90). §5 lists what was decided.
 
 ## 1. Settings (PM94)
 

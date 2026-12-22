@@ -132,7 +132,7 @@ check turned on for all of `src/`. Then run one Playwright pass in the `en-XA` p
 anything still hard-coded. The catalogue and the check say how, so this needs no design work.
 
 ### PM94 Settings in the database, not the environment
-**Status:** blocked · **Waiting:** Nick's approval of `docs/data-design-2.md` · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** person.nickwhiteley
+**Status:** todo · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
 
 Standards §3 *Code* and `features.md` *Settings in data*. Project Magic reads 24 environment variables. The
 standard allows the environment name, the database URL and the settings key. Everything else becomes a
@@ -160,7 +160,7 @@ new feature section for one.
 
 
 ### PM96 The Insights API
-**Status:** blocked · **Waiting:** Nick's approval of `docs/data-design-2.md` · **Size:** L · **Type:** feature · **Epic:** EP4 · **For:** person.nickwhiteley
+**Status:** todo · **Size:** L · **Type:** feature · **Epic:** EP4 · **For:** agent.claude.opus
 
 Standards §6. A read-only `/insights/v1/` with `feedback`, `errors`, `events`, `jobs` and `deploys`, built on
 what is already recorded (`feedback`, `error_group`, `event`, `job_run`, `cron_run`, the build in the admin
@@ -187,7 +187,7 @@ Setup guides give the exact values to copy for the GitHub App, Slack and email. 
 the same PR as the feature it describes, and the conventions say so.
 
 ### PM99 A communication log for every email
-**Status:** blocked · **Waiting:** Nick's approval of `docs/data-design-2.md` · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** person.nickwhiteley
+**Status:** todo · **Size:** M · **Type:** chore · **Epic:** EP4 · **For:** agent.claude.opus
 
 `features.md` *Email*. Every message is recorded in `communication_log` before it is sent. Each kind is
 declared with its category, which sets retention: operational 400 days, internal 90. A kind carrying a
