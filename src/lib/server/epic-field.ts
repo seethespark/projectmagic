@@ -4,6 +4,7 @@ import type { ProjectState } from '#lib/core/state.ts';
 import { editFile } from './edits.ts';
 import type { ProjectRow } from './projects.ts';
 import type { SessionUser } from './users.ts';
+import { say, sayCode } from '#lib/text.ts';
 
 /**
  * The epic id to write on the item, or a message to show. A new epic is declared first, in the
@@ -21,14 +22,14 @@ export async function settleEpic(
 	);
 	if (c.kind === 'none') return { epic: '' };
 	if (c.kind === 'id') return { epic: c.id };
-	if (c.kind === 'bad') return { message: c.message };
+	if (c.kind === 'bad') return { message: say(c.problem) };
 	if (user.byEmail)
 		return {
-			message: `“${c.title}” would be a new epic, and starting one needs a GitHub account. Choose one from the list.`
+			message: sayCode('epic.new_needs_github', { title: c.title })
 		};
 	if (!s.epicsPath)
 		return {
-			message: `“${c.title}” would be a new epic, but this project doesn't read an epics file (the epics key in .projectmagic.yml). Use an epic id such as EP3.`
+			message: sayCode('epic.no_epics_file', { title: c.title })
 		};
 	const result = await editFile(
 		user,
@@ -43,7 +44,6 @@ export async function settleEpic(
 		{ op: 'doc', item: s.epicsPath }
 	);
 	if (result.kind === 'blocked' || result.kind === 'refused') return { message: result.detail };
-	if (result.kind === 'conflict')
-		return { message: 'The epics file changed while you were saving. Try again.' };
+	if (result.kind === 'conflict') return { message: sayCode('epic.file_changed') };
 	return { epic: c.id };
 }

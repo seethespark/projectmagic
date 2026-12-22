@@ -55,7 +55,7 @@ export function redact(text: string): string {
 			// Model providers' keys, and a secret written as `key=…` or `token: …`.
 			.replace(/\bsk-[A-Za-z0-9_-]{16,}/g, 'sk-…')
 			.replace(
-				/\b(api[_-]?key|key|secret|password|token)(\s*[=:]\s*)[A-Za-z0-9._~+/=-]{16,}/gi,
+				/\b((?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|key|secret|password|token))(\s*[=:]\s*)[A-Za-z0-9._~+/=-]{16,}/gi,
 				'$1$2…'
 			)
 			.replace(/\b(Bearer|token)\s+[A-Za-z0-9._~+/=-]{16,}/gi, '$1 …')

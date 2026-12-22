@@ -18,6 +18,7 @@ import {
 } from '#lib/server/ops-view.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { sayCode } from '#lib/text.ts';
 
 // Running the cron by hand can take minutes.
 export const config = { maxDuration: 300 };
@@ -62,7 +63,8 @@ export const actions: Actions = {
 	fix: async ({ locals, request }) => {
 		const form = await request.formData();
 		const action = String(form.get('action') ?? '') as OpsAction;
-		if (!OPS_ACTIONS.includes(action)) return fail(400, { message: 'Unknown action.' });
+		if (!OPS_ACTIONS.includes(action))
+			return fail(400, { message: sayCode('form.unknown_action') });
 		const params: Record<string, string> = {};
 		for (const k of ['project', 'tenant', 'installation', 'fingerprint', 'kind']) {
 			const v = form.get(k);
@@ -79,7 +81,7 @@ export const actions: Actions = {
 	ref: async ({ request }) => {
 		const ref = String((await request.formData()).get('ref') ?? '').trim();
 		const fp = ref ? await errorByRef(ref) : null;
-		if (!fp) return fail(404, { message: `No error has the reference ${ref || '(none)'}.` });
+		if (!fp) return fail(404, { message: sayCode('ops.no_such_reference', { ref }) });
 		redirect(303, `/admin/ops/errors/${encodeURIComponent(fp)}?ref=${encodeURIComponent(ref)}`);
 	}
 };

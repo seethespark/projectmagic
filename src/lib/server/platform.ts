@@ -6,6 +6,7 @@ import { PURGE_AFTER_DAYS, parseSignup, type SignupMode } from '#lib/core/tenant
 import type { TenantStatus } from '#lib/core/access.ts';
 import { db } from './db.ts';
 import { audit } from './tenants.ts';
+import { sayCode } from '#lib/text.ts';
 
 export async function getSignup(): Promise<SignupMode> {
 	const [r] = await db()<{ value_json: unknown }[]>`
@@ -132,18 +133,18 @@ export async function moveTenant(
 ): Promise<MoveResult> {
 	const move = MOVES[action];
 	if (action === 'suspend' && !reason?.trim())
-		return { ok: false, reason: 'Give a reason for suspending.' };
+		return { ok: false, reason: sayCode('form.give_reason') };
 	return db().begin(async (tx) => {
 		const [t] = await tx<{ status: TenantStatus; purged: boolean }[]>`
 			select status,
 				coalesce(deleted_at < now() - ${`${PURGE_AFTER_DAYS} days`}::interval, false) as purged
 			from tenant where tenant_id = ${tenantId} for update`;
-		if (!t) return { ok: false, reason: 'No such tenant.' } as const;
+		if (!t) return { ok: false, reason: sayCode('team.not_found') } as const;
 		if (!move.from.includes(t.status))
-			return { ok: false, reason: `A ${t.status} tenant cannot be ${action}d.` } as const;
+			return { ok: false, reason: sayCode('team.cannot_move', { status: t.status }) } as const;
 		// Past the purge, its projects and people are gone: undeleting would bring back an empty team.
 		if (action === 'undelete' && t.purged)
-			return { ok: false, reason: 'This tenant was purged, so it cannot be undeleted.' } as const;
+			return { ok: false, reason: sayCode('team.purged') } as const;
 		await tx`update tenant set status = ${move.to},
 			status_reason = ${action === 'suspend' ? reason!.trim() : null},
 			deleted_at = ${action === 'delete' ? tx`now()` : null} where tenant_id = ${tenantId}`;

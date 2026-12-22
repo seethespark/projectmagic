@@ -4,7 +4,7 @@ import { emailProblem } from '#lib/core/email.ts';
 import { emailDeclined, emailPrompt, setEmail } from '#lib/server/email.ts';
 import { getSignup } from '#lib/server/platform.ts';
 import { acceptInvitation, invitationsFor } from '#lib/server/members.ts';
-import { say } from '#lib/text.ts';
+import { errorBody, say, sayCode } from '#lib/text.ts';
 import { createTenant } from '#lib/server/tenants.ts';
 import type { SessionUser } from '#lib/server/users.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
@@ -36,7 +36,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 export const actions: Actions = {
 	accept: async ({ locals, request }) => {
 		const id = parseId('invitation', (await request.formData()).get('invitation'));
-		if (!id) error(404, 'Not found');
+		if (!id) error(404, errorBody('page.not_found'));
 		const r = await acceptInvitation(locals.user!, id);
 		if (!r.ok) return fail(400, { accept: r.problem });
 		redirect(303, '/');
@@ -47,8 +47,8 @@ export const actions: Actions = {
 		if (!canCreate(signup, locals.user!))
 			return fail(403, {
 				reason: locals.user!.githubId
-					? 'New teams are not being created at the moment.'
-					: 'Creating a team needs a GitHub account.'
+					? sayCode('team.signup_closed')
+					: sayCode('team.create_needs_github')
 			});
 		const form = await request.formData();
 		const name = String(form.get('name') ?? '');
@@ -57,8 +57,8 @@ export const actions: Actions = {
 		const asked = form.has('email');
 		const email = String(form.get('email') ?? '').trim();
 		const bad = email ? emailProblem(email) : null;
-		const problem = nameProblem(name) ?? slugProblem(slug) ?? (bad ? say(bad) : null);
-		if (problem) return fail(400, { reason: problem, name, slug, email });
+		const problem = nameProblem(name) ?? slugProblem(slug) ?? bad;
+		if (problem) return fail(400, { reason: say(problem), name, slug, email });
 		const status = signup === 'approval' && !admin ? 'pending' : 'active';
 		const made = await createTenant(locals.user!.id, name, slug, status);
 		if (!made.ok) return fail(400, { reason: made.reason, name, slug, email });

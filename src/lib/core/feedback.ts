@@ -1,3 +1,4 @@
+import { problem, type Problem } from './problem.ts';
 // What the feedback button accepts (PM35). Pure, so the dialog and the server agree.
 export const SCORES = [
 	{ value: 1, label: 'Very poor' },
@@ -17,17 +18,18 @@ export interface FeedbackInput {
 	page: string;
 }
 
-export function readFeedback(body: unknown): FeedbackInput | { error: string } {
+export function readFeedback(body: unknown): FeedbackInput | { error: Problem } {
 	const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
 	const score = b.score === undefined || b.score === null ? null : b.score;
 	if (
 		score !== null &&
 		!(Number.isInteger(score) && (score as number) >= 1 && (score as number) <= 5)
 	)
-		return { error: 'The score is from 1 to 5.' };
+		return { error: problem('feedback.score_range') };
 	const comment = typeof b.comment === 'string' ? b.comment.trim() : '';
-	if (comment.length > MAX_COMMENT) return { error: `Keep it under ${MAX_COMMENT} characters.` };
-	if (score === null && !comment) return { error: 'Leave a score, or tell us what is wrong.' };
+	if (comment.length > MAX_COMMENT)
+		return { error: problem('feedback.too_long', { most: MAX_COMMENT }) };
+	if (score === null && !comment) return { error: problem('feedback.empty') };
 	// Only a path on this site: never a URL someone chose.
 	const page = typeof b.page === 'string' && /^\/[^\s]{0,300}$/.test(b.page) ? b.page : '';
 	return { score: score as number | null, comment, page };

@@ -1,14 +1,14 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { emailPeopleOn, requestSignIn } from '#lib/server/email-people.ts';
-import { say } from '#lib/text.ts';
+import { say, sayCode } from '#lib/text.ts';
 import { emailProblem } from '#lib/core/email.ts';
 import { localPath } from '#lib/server/edit-actions.ts';
 import { getSignup } from '#lib/server/platform.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-const MESSAGES: Record<string, string> = {
-	'not-invited': 'That GitHub account has not been invited to Project Magic.',
-	disabled: 'That account has been disabled.'
+const MESSAGES: Record<string, () => string> = {
+	'not-invited': () => sayCode('signin.not_invited'),
+	disabled: () => sayCode('account.disabled')
 };
 
 export const load: PageServerLoad = async ({ url, locals }) => {
@@ -17,7 +17,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	return {
 		signup: await getSignup(),
 		byEmail: await emailPeopleOn(),
-		message: MESSAGES[url.searchParams.get('error') ?? ''] ?? null,
+		message: MESSAGES[url.searchParams.get('error') ?? '']?.() ?? null,
 		href: `/auth/github${next ? `?next=${encodeURIComponent(next)}` : ''}`
 	};
 };

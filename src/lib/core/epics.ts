@@ -4,6 +4,7 @@
 import { parseBacklog } from './backlog.ts';
 import type { Status } from './meta.ts';
 import { isHere, parseRef, refString } from './crossref.ts';
+import { problem, type Problem } from './problem.ts';
 
 const EPIC_ID = /^EP\d+$/;
 
@@ -164,7 +165,7 @@ export type EpicChoice =
 	| { kind: 'none' }
 	| { kind: 'id'; id: string }
 	| { kind: 'new'; id: string; title: string }
-	| { kind: 'bad'; message: string };
+	| { kind: 'bad'; problem: Problem };
 
 /**
  * Reads what a person typed in the Epic field. `EP3` names that epic, as before, and
@@ -180,9 +181,8 @@ export function chooseEpic(raw: string, known: { id: string; title: string | nul
 	const ref = parseRef(typed);
 	if (ref && EPIC_ID.test(ref.id)) return { kind: 'id', id: refString(ref) };
 	if (typed.length > EPIC_NAME_MAX)
-		return { kind: 'bad', message: `An epic's name is at most ${EPIC_NAME_MAX} characters.` };
-	if (/^#|[`\n]/.test(typed))
-		return { kind: 'bad', message: 'An epic is an id such as EP3, or a name in plain text.' };
+		return { kind: 'bad', problem: problem('epic.name_too_long', { most: EPIC_NAME_MAX }) };
+	if (/^#|[`\n]/.test(typed)) return { kind: 'bad', problem: problem('epic.bad_form') };
 	const hit = known.find((e) => e.title?.trim().toLowerCase() === typed.toLowerCase());
 	if (hit) return { kind: 'id', id: hit.id };
 	const highest = Math.max(0, ...known.map((e) => Number(e.id.slice(2)) || 0));

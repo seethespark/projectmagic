@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mayApprove, reviewFreePaths, wantsReview, type PullFacts } from './approve.ts';
 import { defaults } from './config.ts';
+import { say } from '#lib/text.ts';
 
 const pr = (over: Partial<PullFacts> = {}): PullFacts => ({
 	state: 'open',
@@ -23,7 +24,7 @@ const ask = (
 		commits.map((sha) => ({ sha })),
 		{ paths, ours: ['ours1', 'ours2'] }
 	);
-	return d.ok ? 'ok' : d.why;
+	return d.ok ? 'ok' : say(d.why);
 };
 const at = (sha: string, commits: number) => pr({ commits, head: { ...pr().head, sha } });
 

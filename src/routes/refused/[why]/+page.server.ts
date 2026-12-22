@@ -2,10 +2,11 @@
 import { REFUSALS, type Refusal } from '#lib/server/refused.ts';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import { errorBody } from '#lib/text.ts';
 
 export const load: PageServerLoad = ({ params }) => {
 	const r = Object.hasOwn(REFUSALS, params.why)
 		? REFUSALS[params.why as Refusal]
 		: REFUSALS['not-found'];
-	error(r.status, r.message);
+	error(r.status, errorBody(r.code));
 };

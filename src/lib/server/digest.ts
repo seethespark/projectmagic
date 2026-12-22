@@ -1,6 +1,7 @@
 // The daily digest (PM39): what waits on a person across a tenant's projects, posted to the Slack
 // incoming webhook a tenant admin set. Sent by the daily cron after the sync, at most once a day,
 // and never when nothing waits.
+import { sayCode } from '#lib/text.ts';
 import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { founderQueue } from '#lib/core/delivery.ts';
 import { digestMessage, type DigestItem, type DigestProject } from '#lib/core/evidence.ts';
@@ -114,14 +115,20 @@ export async function post(webhook: string, message: { text: string }): Promise<
 		body: JSON.stringify(message),
 		signal: AbortSignal.timeout(10_000)
 	});
-	if (!res.ok) throw new Error(`Slack said ${res.status}: ${(await res.text()).slice(0, 200)}`);
+	if (!res.ok)
+		throw new Error(
+			sayCode('slack.webhook_refused', {
+				status: res.status,
+				said: (await res.text()).slice(0, 200)
+			})
+		);
 }
 
 /** Sends one tenant's digest now (the settings page's *Send now*). False when nothing waits. */
 export async function sendDigestNow(tenantId: string, origin: string): Promise<boolean> {
 	const [r] = await db()<{ slack_webhook_enc: string | null }[]>`
 		select slack_webhook_enc from tenant_setting where tenant_id = ${tenantId} and deleted_at is null`;
-	if (!r?.slack_webhook_enc) throw new Error('No Slack webhook is set.');
+	if (!r?.slack_webhook_enc) throw new Error(sayCode('slack.no_webhook'));
 	const message = await digestFor(tenantId, origin);
 	if (!message) return false;
 	try {
@@ -138,7 +145,7 @@ export async function sendDigestNow(tenantId: string, origin: string): Promise<b
 export async function resendDigest(tenantId: string): Promise<boolean> {
 	const [r] = await db()<{ digest_origin: string | null }[]>`
 		select digest_origin from tenant_setting where tenant_id = ${tenantId} and deleted_at is null`;
-	if (!r?.digest_origin) throw new Error('The tenant has no digest set up.');
+	if (!r?.digest_origin) throw new Error(sayCode('slack.no_webhook'));
 	return sendDigestNow(tenantId, r.digest_origin);
 }
 

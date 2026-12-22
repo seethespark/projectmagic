@@ -9,6 +9,7 @@ import { db } from './db.ts';
 import { failed } from './ops.ts';
 import { forgetAiCache } from './plans.ts';
 import { applyProjectLimit, loadPlanData } from './plan-queries.ts';
+import { sayCode } from '#lib/text.ts';
 
 export type Interval = 'month' | 'year';
 
@@ -117,17 +118,18 @@ export async function startCheckout(
 	interval: Interval
 ): Promise<Started> {
 	const p = provider();
-	if (!p) return { ok: false, reason: 'Billing is not set up on this service.' };
+	if (!p) return { ok: false, reason: sayCode('billing.not_set_up') };
 	const [price] = await db()<{ id: string; tier_enabled: boolean }[]>`
 		select bp.billing_price_id as id, t.enabled as tier_enabled from billing_price bp
 		join tier t on t.tier_id = bp.tier_id and t.deleted_at is null
 		where bp.tier_id = ${tierId} and bp.interval = ${interval} and bp.provider = ${p.name} and bp.active
 		and bp.deleted_at is null`;
-	if (!price || !price.tier_enabled) return { ok: false, reason: 'That plan is not on sale.' };
+	if (!price || !price.tier_enabled) return { ok: false, reason: sayCode('billing.not_on_sale') };
 	const [tenant] = await db()<
 		{ id: string; name: string; status: string }[]
 	>`select tenant_id as id, name, status from tenant where tenant_id = ${tenantId} and deleted_at is null`;
-	if (!tenant || tenant.status === 'deleted') return { ok: false, reason: 'No such team.' };
+	if (!tenant || tenant.status === 'deleted')
+		return { ok: false, reason: sayCode('team.not_found') };
 	await p.ensureCustomer({ id: tenantId, name: tenant.name });
 	const [sub] = await db()<{ id: string }[]>`
 		insert into subscription (tenant_id, tier_id, billing_price_id, provider) values (${tenantId}, ${tierId}, ${price.id}, ${p.name}) returning subscription_id as id`;

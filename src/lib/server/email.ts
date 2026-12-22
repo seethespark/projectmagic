@@ -3,7 +3,7 @@
 // address, so they work on any device and stop working when the address changes. Opening one changes
 // nothing, because mail scanners open links: the page has a button.
 import { createHash } from 'node:crypto';
-import { say } from '#lib/text.ts';
+import { m, say, sayCode } from '#lib/text.ts';
 import { SESSION_SECRET } from '$app/env/private';
 import { confirmEmail, emailProblem } from '#lib/core/email.ts';
 import { formatId, parseId } from '#lib/core/ids.ts';
@@ -112,7 +112,7 @@ export async function setEmail(
 	origin: string
 ): Promise<Result> {
 	if (!emailOn() || !(await emailSetting(user.id)))
-		return { ok: false, reason: 'Email isn’t set up here.' };
+		return { ok: false, reason: sayCode('email.not_set_up') };
 	const email = raw.trim();
 	const bad = emailProblem(email);
 	if (bad) return { ok: false, reason: say(bad) };
@@ -120,7 +120,7 @@ export async function setEmail(
 		select email, confirmed_at is not null as confirmed from account_email
 		where account_id = ${user.id} and deleted_at is null`;
 	if (had?.confirmed && had.email?.toLowerCase() === email.toLowerCase())
-		return { ok: true, done: 'That address is already confirmed.' };
+		return { ok: true, done: m.email_already_confirmed() };
 	const [claimed] = await db()`
 		insert into account_email as e (account_id, email, origin, confirms, confirms_from, confirm_sent_at)
 		values (${user.id}, ${email}, ${origin}, 1, now(), now())
@@ -137,7 +137,7 @@ export async function setEmail(
 	if (!claimed)
 		return {
 			ok: false,
-			reason: `Nothing was changed: a confirmation can be sent once a minute, and ${CONFIRMS_A_DAY} times a day. Try again later.`
+			reason: sayCode('email.confirm_limit', { most: CONFIRMS_A_DAY })
 		};
 	try {
 		await sendEmail(
@@ -147,15 +147,15 @@ export async function setEmail(
 	} catch (e) {
 		if (e instanceof EmailRefused && e.address) {
 			await refusedAddress(user.id, email);
-			return { ok: false, reason: 'Email to that address was refused. Check it, or use another.' };
+			return { ok: false, reason: sayCode('email.refused') };
 		}
 		await failed('email', {}, e);
 		return {
 			ok: false,
-			reason: 'The address is saved, but the confirmation couldn’t be sent. Try again in a minute.'
+			reason: sayCode('email.confirm_not_sent')
 		};
 	}
-	return { ok: true, done: `Sent. Open the link in the email to ${email} to confirm it.` };
+	return { ok: true, done: m.email_confirm_sent({ email }) };
 }
 
 /** The address can't be used: stop sending to it, and say so in Settings. */
