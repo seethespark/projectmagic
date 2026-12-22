@@ -2,6 +2,7 @@
 // request an instance serves and again after three minutes. A failed refresh keeps the last good one.
 // Until the table is there (migrations run after a deploy) a setting is what the environment says.
 import * as environment from '$app/env/private';
+import { createHash, createPublicKey } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
 	declared,
@@ -170,7 +171,9 @@ export async function stored(name: SettingName): Promise<unknown> {
 		return await readSetting(db(), name, settingsKey());
 	} catch (e) {
 		// A row that can't be read is the last good value, or none; a database fault is the caller's.
-		if ((e as { code?: string }).code) throw e;
+		// Node's crypto errors have codes too (`ERR_CRYPTO_…`), for a value cut short.
+		const { code } = e as { code?: string };
+		if (code && !code.startsWith('ERR_')) throw e;
 		return snapshot?.get(name) ?? null;
 	}
 }
@@ -259,6 +262,25 @@ export interface SettingRow {
 	value: string | null;
 	set: boolean;
 	required: boolean;
+	/** Which secret is stored, for comparing with where it came from. */
+	hint: Hint | null;
+}
+
+export type Hint = { ending: string } | { fingerprint: string };
+
+/** Worked out as the page is read, so no part of a secret is stored or logged. A private key is known
+ * by the fingerprint GitHub lists; anything else by its last four characters, if it is long enough
+ * that four give little away. */
+function hint(name: SettingName, value: string): Hint | null {
+	if (name === 'github.private_key') {
+		try {
+			const der = createPublicKey(value).export({ type: 'spki', format: 'der' });
+			return { fingerprint: `SHA256:${createHash('sha256').update(der).digest('base64')}` };
+		} catch {
+			return null;
+		}
+	}
+	return value.length >= 12 ? { ending: value.slice(-4) } : null;
 }
 
 /** The list for the settings page. */
@@ -273,7 +295,8 @@ export async function settingRows(): Promise<SettingRow[]> {
 			choices: 'choices' in d ? d.choices : null,
 			value: d.kind === 'secret' || value === null ? null : String(value),
 			set: value !== null,
-			required: 'required' in d
+			required: 'required' in d,
+			hint: d.kind === 'secret' && value !== null ? hint(d.name, String(value)) : null
 		};
 	});
 }

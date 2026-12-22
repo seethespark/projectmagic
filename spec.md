@@ -1843,7 +1843,9 @@ row is never deleted: clearing sets the value to null. The shadow log holds ever
   that exists. A new installation can also use `make setting NAME=…`, which reads standard input.
 - **On or off.** `slack.on`, `email.on`, `inference.on` and `billing.on` start as the variables made them, and can be
   turned on only once what they need is set.
-- **Admin → Settings** changes them (platform admins). A secret is never sent back to the page. What sign-in and
+- **Admin → Settings** changes them (platform admins). A secret is never sent back to the page in full:
+  one of 12 characters or more shows its last four, and the App's private key its SHA-256 fingerprint, as GitHub lists it.
+  Both are worked out as the page is read, so neither is stored or logged. What sign-in and
   signature checks need (the GitHub App's values and the session secret) can be replaced but not cleared, and a
   missing one refuses: no cookie or webhook is checked against nothing. Each change is audited by name, never value.
 
@@ -1864,7 +1866,7 @@ The settings, and the variable each came from: `github.app_id`, `github.app_slug
 
 **Threats (STRIDE).** Spoofing: a cleared signing secret can't verify anything, as above. Tampering: only the
 `platform.settings` permission changes a setting, behind the cross-site check. Repudiation: the log and audit name who.
-Information disclosure: values are encrypted at rest, secrets never reach a page, and neither the log nor the audit
+Information disclosure: values are encrypted at rest, no secret reaches a page whole (four characters or a public key's fingerprint), and neither the log nor the audit
 holds a value. Denial of service: a failed load keeps the last good settings. Elevation of privilege:
 `admin.bootstrap_login` makes an admin only while there is none.
 

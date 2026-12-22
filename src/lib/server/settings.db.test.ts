@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { freshSchema, testSql } from './test-database.ts';
 
@@ -102,7 +102,27 @@ describe.skipIf(!sql)('the settings (PM94)', () => {
 
 	it('never gives a page a secret', async () => {
 		const secret = (await settings.settingRows()).find((r) => r.name === 'slack.client_secret');
-		expect(secret).toMatchObject({ set: true, value: null });
+		expect(secret).toMatchObject({ set: true, value: null, hint: { ending: '-env' } });
+		expect(JSON.stringify(await settings.settingRows())).not.toContain('secret-from-env');
+	});
+
+	it('hints at which secret is stored, never at a short one, and at a key by its fingerprint', async () => {
+		const row = async (name: string) =>
+			(await settings.settingRows()).find((r) => r.name === name)!.hint;
+		await settings.changeSetting('email.postmark_token', 'short-one', admin);
+		expect(await row('email.postmark_token')).toBeNull();
+		await settings.changeSetting('email.postmark_token', 'a-longer-token-wxyz', admin);
+		expect(await row('email.postmark_token')).toEqual({ ending: 'wxyz' });
+		const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+		await settings.changeSetting(
+			'github.private_key',
+			privateKey.export({ type: 'pkcs1', format: 'pem' }).toString(),
+			admin
+		);
+		const der = publicKey.export({ type: 'spki', format: 'der' });
+		expect(await row('github.private_key')).toEqual({
+			fingerprint: `SHA256:${createHash('sha256').update(der).digest('base64')}`
+		});
 	});
 
 	it('logs every change, with who and without the value', async () => {
@@ -171,6 +191,18 @@ describe.skipIf(!sql)('the settings (PM94)', () => {
 			select error from job_run where kind = 'setting value' order by started_at desc limit 1`;
 		expect(run.error).toContain('email.from');
 		await settings.changeSetting('email.from', 'two@example.com', admin);
+	});
+
+	it('gives nothing, not an error, for a value cut short', async () => {
+		await settings.loadSettings();
+		const [was] = await sql!<{ value_encrypted: string }[]>`
+			select value_encrypted from setting where name = 'signup'`;
+		for (const broken of ['not.a.value', '']) {
+			await sql!`update setting set value_encrypted = ${broken} where name = 'signup'`;
+			settings.forgetSettings();
+			await expect(settings.stored('signup')).resolves.toBeNull();
+		}
+		await sql!`update setting set value_encrypted = ${was.value_encrypted} where name = 'signup'`;
 	});
 
 	it('changes nothing on a preview', async () => {

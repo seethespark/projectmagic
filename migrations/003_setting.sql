@@ -7,8 +7,8 @@ create table setting (
 	value_encrypted text,
 	-- Null when the value came from the environment.
 	updated_by_account_id uuid references account on delete restrict,
-	-- The log holds no value, and writes no row for an update that changes only what it doesn't hold:
-	-- this is what changes with a value, so that every change is in the log.
+	-- Not the same as updated_at. The log's trigger ignores updated_at and holds no value, so without
+	-- this a new value saved by the same person would write no log row. This one is logged.
 	value_changed_at timestamptz not null default clock_timestamp(),
 	created_at timestamptz not null default now(),
 	updated_at timestamptz not null default now(),

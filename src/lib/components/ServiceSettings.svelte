@@ -29,7 +29,14 @@
 				<label>
 					<span
 						><b>{words[id(s.name)]()}</b>
-						<span class="muted small">{s.set ? m.settings_is_set() : m.settings_not_set()}</span
+						<span class="muted small"
+							>{!s.set
+								? m.settings_not_set()
+								: !s.hint
+									? m.settings_is_set()
+									: 'ending' in s.hint
+										? m.settings_set_ending(s.hint)
+										: m.settings_set_fingerprint(s.hint)}</span
 						></span
 					>
 					{#if s.choices}
