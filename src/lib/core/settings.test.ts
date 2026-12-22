@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
 	DECLARED,
@@ -106,6 +107,18 @@ describe('what a person types', () => {
 		expect(valueOf('slack.on', null)).toBe('off');
 		expect(valueOf('slack.client_id', null)).toBeNull();
 	});
+});
+
+it('has a name and help in the catalogue for every setting on the list', () => {
+	const catalogue = JSON.parse(readFileSync('messages/en-GB.json', 'utf8')) as Record<
+		string,
+		string
+	>;
+	for (const d of DECLARED.filter((d) => !('elsewhere' in d))) {
+		const id = `setting_${d.name.replace('.', '_')}`;
+		expect(catalogue[id], id).toBeTruthy();
+		expect(catalogue[`${id}_help`], `${id}_help`).toBeTruthy();
+	}
 });
 
 it('makes rows on production, or away from Vercel, and never on a preview', () => {

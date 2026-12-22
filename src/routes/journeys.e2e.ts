@@ -124,3 +124,18 @@ test('the platform admin sees the new team’s counts, and not its projects', as
 	await expect(page.getByText('Glaze recipes')).toHaveCount(0);
 	expect((await page.goto('/p/kiln'))!.status()).toBe(404);
 });
+
+test('the platform admin changes a service setting, and no secret comes back', async ({ page }) => {
+	await signIn(page, 'ada-demo');
+	await page.goto('/admin/settings');
+	const form = (name: string) => page.locator(`form:has(input[value="${name}"])`);
+	await form('email.from').locator('input[name="value"]').fill('Demo <demo@example.com>');
+	await form('email.from').getByRole('button', { name: 'Save' }).click();
+	await expect(form('email.from').getByRole('status')).toContainText('saved');
+	await expect(form('email.from').locator('input[name="value"]')).toHaveValue(
+		'Demo <demo@example.com>'
+	);
+	await expect(form('github.client_secret').locator('input[name="value"]')).toHaveValue('');
+	await expect(form('github.client_secret')).toContainText('Set.');
+	await expect(form('github.client_secret').getByRole('button', { name: 'Clear' })).toHaveCount(0);
+});

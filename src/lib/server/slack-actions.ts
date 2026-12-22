@@ -38,7 +38,7 @@ export function refusal(
 	now = Date.now(),
 	secret = text('slack.signing_secret') ?? undefined
 ): string | null {
-	if (!secret) return 'SLACK_SIGNING_SECRET is not set, so nothing from Slack can be checked';
+	if (!secret) return 'The Slack signing secret is not set, so nothing from Slack can be checked';
 	if (!timestamp || !signature || !/^\d+$/.test(timestamp)) return 'The request is not signed';
 	if (Math.abs(now / 1000 - Number(timestamp)) > SKEW_S)
 		return 'The request was signed more than five minutes ago';
@@ -48,7 +48,7 @@ export function refusal(
 	const got = Buffer.from(signature);
 	return want.length === got.length && timingSafeEqual(want, got)
 		? null
-		: 'The signature doesn’t match SLACK_SIGNING_SECRET';
+		: 'The signature doesn’t match the Slack signing secret';
 }
 
 /** The Project Magic person a Slack account is linked to, in a workspace a team still connects. */

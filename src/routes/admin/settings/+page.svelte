@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ServiceSettings from '#lib/components/ServiceSettings.svelte';
 	let { data, form } = $props();
 	const WHAT: Record<string, string> = {
 		open: 'Anyone with a GitHub account can sign in and create a tenant.',
@@ -70,6 +71,8 @@
 	</label>
 	<button class="button primary">Save</button>
 </form>
+
+<ServiceSettings settings={data.settings} {form} />
 
 <style>
 	.buttons {

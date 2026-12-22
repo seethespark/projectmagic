@@ -316,7 +316,7 @@ export function attention(s: OpsSnapshot): Attention[] {
 				title: `GitHub refuses the App’s token for ${i.account}`,
 				detail: i.tokenError,
 				remedy:
-					'None of this installation’s projects can sync. Check the App’s private key (GITHUB_APP_PRIVATE_KEY) and that the installation still exists; Check again once fixed.',
+					'None of this installation’s projects can sync. Check the App’s private key (Admin → Settings) and that the installation still exists; Check again once fixed.',
 				href: '/admin/installations',
 				fixes: [{ action: 'checkToken', label: 'Check again', params: { installation: i.id } }],
 				alert: true
@@ -380,7 +380,7 @@ export function attention(s: OpsSnapshot): Attention[] {
 				title: `${proj(p)} is missing webhooks`,
 				detail: `The cron found ${p.missedWebhooks} change${p.missedWebhooks === 1 ? '' : 's'} on main this week that no webhook brought.`,
 				remedy:
-					'Check the App’s webhook on GitHub (Settings → Developer settings → the App → Advanced): recent deliveries, the URL, and that GITHUB_WEBHOOK_SECRET matches.',
+					'Check the App’s webhook on GitHub (Settings → Developer settings → the App → Advanced): recent deliveries, the URL, and that the webhook secret in Admin → Settings matches.',
 				href: `/admin/ops/project/${p.id}`,
 				fixes: [],
 				alert: true
@@ -495,9 +495,9 @@ export function attention(s: OpsSnapshot): Attention[] {
 			severity: 'critical',
 			title: `${s.webhooks.badSignatures} webhooks refused for a bad signature today`,
 			detail:
-				'GitHub’s deliveries don’t match GITHUB_WEBHOOK_SECRET, so no push reaches Project Magic.',
+				'GitHub’s deliveries don’t match the webhook secret, so no push reaches Project Magic.',
 			remedy:
-				'Set the same secret on the App’s webhook on GitHub and in the environment, then redeliver one from GitHub.',
+				'Set the same secret on the App’s webhook on GitHub and in Admin → Settings, then redeliver one from GitHub.',
 			href: '/admin/ops/webhooks',
 			fixes: [],
 			alert: true
@@ -522,8 +522,8 @@ export function attention(s: OpsSnapshot): Attention[] {
 const ALERT_JOBS = new Set(['billing', 'purge', 'project list']);
 const JOB_REMEDY: Record<string, string> = {
 	inference:
-		'The model is down or refusing. Check INFERENCE_* in the environment and the provider’s status; statuses fall back to none meanwhile.',
-	ask: 'The model is down or refusing. Check INFERENCE_* and the provider’s status.',
+		'The model is down or refusing. Check the model in Admin → Settings and the provider’s status; statuses fall back to none meanwhile.',
+	ask: 'The model is down or refusing. Check the model in Admin → Settings and the provider’s status.',
 	billing:
 		'Reconciling with the payment provider failed: check its keys and dashboard. Tiers stay as they were meanwhile.',
 	purge:
@@ -535,7 +535,7 @@ const JOB_REMEDY: Record<string, string> = {
 	slack:
 		'Something Slack asked for failed after it was answered: see the error. If the workspace isn’t connected, or the app was removed from it, the team’s admin chooses Connect Slack in the team’s Settings.',
 	'slack signature':
-		'Slack’s buttons and shortcuts are refused. Copy the Signing Secret from the app’s Basic Information page into SLACK_SIGNING_SECRET, and deploy.',
+		'Slack’s buttons and shortcuts are refused. Copy the Signing Secret from the app’s Basic Information page into Admin → Settings.',
 	'pr comment': 'A comment couldn’t be posted on a PR. It is still in the backlog.',
 	'pending save':
 		'Batched edits couldn’t be saved. They are kept, and tried again on the next page load or webhook.',

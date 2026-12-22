@@ -140,7 +140,9 @@ You install the App from Project Magic itself, in step 6: *Tenant → Installati
 
 ### 3. Fill in the environment
 
-`.env.example` lists every variable, and `src/env.ts` checks them when the app starts:
+`.env.example` lists every variable. Only `DATABASE_URL`, `TOKEN_ENCRYPTION_KEY` and `CRON_SECRET` stay in the
+environment: the rest are first values, copied into the database (encrypted) the first time the app loads its settings.
+After that they are changed under *Admin → Settings* and the variables can be removed (`spec.md` §11.3).
 
 | Variable | What |
 | -------- | ---- |

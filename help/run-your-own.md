@@ -8,6 +8,9 @@ For the platform admin of a copy of Project Magic. These pages are under **Admin
 - [Slack](set-up-slack.md), if you want it
 - [Email](set-up-email.md), if you want it
 
+Keys, secrets and which features are on are under **[Settings](/admin/settings)**, in *Service settings*. A change
+reaches every server within three minutes.
+
 ## See whether it is healthy
 
 **[Operations](/admin/ops)** lists what needs attention, what it means and how to fix it. A person who reports an error

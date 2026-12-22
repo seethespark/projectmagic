@@ -23,15 +23,10 @@ export const POST: RequestHandler = async ({ request }) => {
 	const delivery = request.headers.get('x-github-delivery') ?? '';
 	const secret = text('github.webhook_secret');
 	if (!secret || !verifySignature(secret, body, request.headers.get('x-hub-signature-256'))) {
-		await failedAtMost(
-			'webhook signature',
-			{},
-			'The signature doesn’t match GITHUB_WEBHOOK_SECRET',
-			{
-				event,
-				delivery
-			}
-		);
+		await failedAtMost('webhook signature', {}, 'The signature doesn’t match the webhook secret', {
+			event,
+			delivery
+		});
 		return json({ error: 'bad signature' }, { status: 401 });
 	}
 

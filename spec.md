@@ -1795,7 +1795,7 @@ the detail as a quote. A direct message from the app then links to the item, or 
 - **App permissions**: contents read and write, pull requests read and write, metadata read,
   for PM9's delivery measures (§16) deployments read and actions read, and, so a claim can tell an
   organisation's admins (§17.3, BUG21), organization members read. Nothing else.
-- Webhooks are verified against `GITHUB_WEBHOOK_SECRET`.
+- Webhooks are verified against the `github.webhook_secret` setting.
 - Rendered markdown is sanitised (`rehype-sanitize`'s default schema, plus `class` `language-*` on
   `code`). The documents come from repositories you own, but a branch can contain anything an agent
   wrote.
@@ -1827,34 +1827,43 @@ the detail as a quote. A direct message from the app then links to the item, or 
 After creating it: note the App ID and client ID, generate a client secret and a private key,
 and install it on the chosen repositories (*Only select repositories*).
 
-**Environment** (`.env.example` lists it; checked when the app starts by `src/env.ts`):
+**Settings** (PM94; docs/data-design-2.md §1). How a copy is set up is in the `setting` table, not the environment.
+Each setting is declared in `src/lib/core/settings.ts` with a kind (`text`, `secret`, `number`, `choice`, `address`,
+`object`) and a default. Its value is JSON, encrypted with AES-256-GCM under `TOKEN_ENCRYPTION_KEY`, secret or not. A
+row is never deleted: clearing sets the value to null. The shadow log holds every change and no value
+(`value_changed_at` changes with each, so that two changes by one person are both logged).
 
-| Variable | What |
-| -------- | ---- |
+- **Read** from a snapshot, loaded with the first request on an instance and after three minutes. A failed refresh
+  keeps the last good one and is recorded. Until the table exists, a setting is what the environment says.
+- **First values.** A row is made with its value copied from the setting's old variable (or, for `signup`, `alerts`
+  and `default_tier`, from `platform_setting`), only when `VERCEL_ENV` is `production` or unset, and never into a row
+  that exists. A new installation can also use `make setting NAME=…`, which reads standard input.
+- **On or off.** `slack.on`, `email.on`, `inference.on` and `billing.on` start as the variables made them, and can be
+  turned on only once what they need is set.
+- **Admin → Settings** changes them (platform admins). A secret is never sent back to the page. What sign-in and
+  signature checks need (the GitHub App's values and the session secret) can be replaced but not cleared, and a
+  missing one refuses: no cookie or webhook is checked against nothing. Each change is audited by name, never value.
+
+| Variable | What stays in the environment |
+| -------- | ----------------------------- |
 | `DATABASE_URL` | required; Neon Postgres, pooled |
-| `GITHUB_APP_ID` | required; the App's id |
-| `GITHUB_APP_PRIVATE_KEY` | the `.pem`'s contents, `\n` escapes allowed; on Vercel |
-| `GITHUB_APP_PRIVATE_KEY_PATH` | or a path to the `.pem`; for local development. One of the two is needed |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | required; the App's user OAuth credentials |
-| `GITHUB_WEBHOOK_SECRET` | required; the webhook's secret (`openssl rand -hex 32`) |
-| `SESSION_SECRET` | required; signs the session cookie (`openssl rand -hex 32`) |
-| `TOKEN_ENCRYPTION_KEY` | required; 32 bytes, base64 (`openssl rand -base64 32`), else startup fails |
-| `BOOTSTRAP_ADMIN_GITHUB_LOGIN` | the first platform admin's GitHub login (§11.1) |
-| `GITHUB_APP_SLUG` | the App's URL name, for the *Connect GitHub* link (§17.3) |
-| `INFERENCE_PROVIDER` | `ollama`, `openai` or `anthropic` (else startup fails); unset turns AI off (§13) |
-| `INFERENCE_MODEL` | the model; defaults `llama3.1`, `gpt-4o-mini`, `claude-haiku-5-5` |
-| `INFERENCE_BASE_URL` | Ollama's address (`http://host:11434`); other providers default to their API |
-| `INFERENCE_API_KEY` | OpenAI's or Anthropic's key, or an Ollama cloud key (then the base URL defaults to `https://ollama.com`) |
-| `INFERENCE_DAILY_TOKEN_LIMIT` | a whole number, default 50 000: the declared default of the `ai_tokens_daily` quota (§17.6) |
-| `BILLING_PROVIDER` | unset, billing is off; `stub` (the only value allowed) takes no money |
-| `BILLING_STUB` | set, the stub is allowed on a production deploy too |
+| `TOKEN_ENCRYPTION_KEY` | required; 32 bytes, base64 (`openssl rand -base64 32`): the settings key, which also seals stored tokens |
 | `VERCEL_ENV` | set by Vercel: `production`, `preview` or `development` |
-| `POSTMARK_SERVER_TOKEN` | the Postmark server that sends email (PM44); unset, email is off |
-| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | the Slack app (PM43); either unset, it is off |
-| `SLACK_SIGNING_SECRET` | checks a button press came from Slack (PM43); unset, there are no buttons |
-| `EMAIL_FROM` | the sender; default `Project Magic <notifications@projectmagic.work>` |
-| `CRON_SECRET` | set by Vercel; the daily cron route checks it |
-| `TEST_DATABASE_URL` | tests only: a Postgres 18 server the database tests may wipe, as a role that can create databases; each test file makes its own `pm_test_<name>` database (§12) |
+| `CRON_SECRET` | set by Vercel, which sends it from here and nowhere else (a departure from `standards.md`) |
+| `TEST_DATABASE_URL` | tests only: a Postgres 18 server the database tests may wipe, as a role that can create databases |
+
+The settings, and the variable each came from: `github.app_id`, `github.app_slug`, `github.client_id`,
+`github.client_secret`, `github.private_key` (or `GITHUB_APP_PRIVATE_KEY_PATH`), `github.webhook_secret` (`GITHUB_…`);
+`session.secret` (`SESSION_SECRET`); `admin.bootstrap_login` (`BOOTSTRAP_ADMIN_GITHUB_LOGIN`); `slack.client_id`,
+`slack.client_secret`, `slack.signing_secret` (`SLACK_…`); `email.postmark_token` (`POSTMARK_SERVER_TOKEN`),
+`email.from`; `inference.provider`, `.model`, `.base_url`, `.api_key`, `.daily_token_limit` (`INFERENCE_…`);
+`billing.provider` (`BILLING_PROVIDER`; `BILLING_STUB` decides the first value of `billing.on`).
+
+**Threats (STRIDE).** Spoofing: a cleared signing secret can't verify anything, as above. Tampering: only the
+`platform.settings` permission changes a setting, behind the cross-site check. Repudiation: the log and audit name who.
+Information disclosure: values are encrypted at rest, secrets never reach a page, and neither the log nor the audit
+holds a value. Denial of service: a failed load keeps the last good settings. Elevation of privilege:
+`admin.bootstrap_login` makes an admin only while there is none.
 
 - **What a page may load and run** (BUG15): every page sends a Content-Security-Policy (`kit.csp` in
   `vite.config.ts`). Scripts come from this site, and the inline ones SvelteKit writes carry the

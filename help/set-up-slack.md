@@ -15,17 +15,11 @@ For someone running their own copy of Project Magic. If you only want to use Sla
 
 The request URL must be the address that answers, and not one that redirects to it.
 
-## Copy its values into the environment
+## Enter its values
 
-All three are on the app's **Basic Information** page. Take them from the same app.
-
-| Variable | Slack calls it |
-| --- | --- |
-| `SLACK_CLIENT_ID` | Client ID |
-| `SLACK_CLIENT_SECRET` | Client Secret |
-| `SLACK_SIGNING_SECRET` | Signing Secret |
-
-Deploy again. Without the first two, Slack is off. Without the third, there are no buttons or shortcuts.
+All three are on the app's **Basic Information** page. Take them from the same app, and enter them under
+**[Settings](/admin/settings)**, in *Slack*: the client ID, the client secret and the signing secret. Then turn *Slack
+app* on. Without the signing secret, there are no buttons or shortcuts.
 
 ## Let other workspaces add it
 

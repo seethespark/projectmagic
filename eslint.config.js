@@ -65,7 +65,8 @@ export default defineConfig(
 		files: [
 			'src/routes/tenant/members/+page.svelte',
 			'src/routes/admin/audit/changes/+page.svelte',
-			'src/routes/help/**/*.svelte'
+			'src/routes/help/**/*.svelte',
+			'src/lib/components/ServiceSettings.svelte'
 		],
 		plugins: { projectmagic },
 		rules: { 'projectmagic/no-raw-text': 'error' }
