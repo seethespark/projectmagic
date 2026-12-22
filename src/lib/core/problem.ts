@@ -7,6 +7,15 @@ type Messages = typeof import('#lib/paraglide/messages.js');
 
 /** Every registered code. Add to the end of a group; never remove one that has shipped. */
 export const CODES = [
+	// The Insights API and its agents (PM96)
+	'insights.unauthorised',
+	'insights.not_found',
+	'insights.bad_days',
+	'insights.too_many',
+	'insights.not_ready',
+	'agent.name_form',
+	'agent.name_taken',
+	'agent.gone',
 	// Teams and their members
 	'team.last_admin',
 	'team.only_admin_of',

@@ -1,6 +1,7 @@
 // Tenants as the database holds them (specs/tenants.md §4, §5): who belongs to which, which one a
 // request is made in, and the audit log. Every request has a current tenant, and every project
 // lookup takes it.
+import { countEvent } from './events.ts';
 import { defaultTierId } from './plan-queries.ts';
 import './settings.ts';
 import type { Ctx, Membership, Project, TenantContext, TenantRole } from '#lib/core/access.ts';
@@ -104,7 +105,7 @@ export async function createTenant(
 ): Promise<CreateResult> {
 	const tier = await defaultTierId(db());
 	try {
-		return await change(async (tx) => {
+		const made = await change(async (tx) => {
 			const [t] = await tx<{ id: string }[]>`
 				insert into tenant (slug, name, status, created_by_account_id, tier_id)
 				values (${slug}, ${name.trim()}, ${status}, ${userId},
@@ -131,6 +132,8 @@ export async function createTenant(
 				}
 			} as const;
 		});
+		if (made.ok) await countEvent('team.created', 'self');
+		return made;
 	} catch (e) {
 		if ((e as { code?: string }).code === '23505')
 			return { ok: false, reason: sayCode('team.address_taken') };

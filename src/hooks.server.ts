@@ -3,6 +3,7 @@
 // each route is in #lib/server/routes.
 import { can } from '#lib/core/access.ts';
 import { projectByRepo, tenantsWithRepo } from '#lib/server/projects.ts';
+import { noteDeploy } from '#lib/server/insights.ts';
 import { refuse } from '#lib/server/refused.ts';
 import { ROUTES } from '#lib/server/routes.ts';
 import { loadSettings, text } from '#lib/server/settings.ts';
@@ -42,6 +43,7 @@ const app: Handle = async ({ event, resolve }) => {
 	event.locals.states = new Map();
 
 	const id = event.route.id;
+	waitUntil(noteDeploy());
 	// Before anything reads a setting (PM94). With none to go on, nothing is answered: a sign-in would
 	// look lost and a webhook badly signed, which GitHub doesn't send again. The health check still
 	// says what is wrong.

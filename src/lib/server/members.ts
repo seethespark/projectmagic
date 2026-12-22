@@ -1,6 +1,7 @@
 // A tenant's people (specs/tenants.md §3.3, §6.4): members and their roles, leaving and removing,
 // invitations, and joining by GitHub access. A tenant always keeps an active admin; the service
 // checks first so it can say why, and the database refuses every other path (001_schema.sql).
+import { countEvent } from './events.ts';
 import { askErasure } from './erasure.ts';
 import { createHash } from 'node:crypto';
 import type { ProjectRole, TenantRole } from '#lib/core/access.ts';
@@ -306,7 +307,9 @@ export async function acceptInvitation(
 	invitationId: string,
 	held = false
 ): Promise<{ ok: true; tenantId: string } | { ok: false; problem: Problem }> {
-	return change((tx) => acceptIn(tx as never, user, invitationId, held));
+	const r = await change((tx) => acceptIn(tx as never, user, invitationId, held));
+	if (r.ok) await countEvent('team.joined', 'invitation');
+	return r;
 }
 
 /** The same, inside a transaction that may also be making the person (PM70). */
@@ -424,6 +427,7 @@ export async function joinByGithub(
 		await db()`insert into audit_entry (tenant_id, actor_account_id, action, target, data_json)
 			values (${t.id}, ${userId}, 'member.joined', ${`user:${userId}`}, ${db().json({ via: 'github', role: 'member' })})`;
 		joined.push(String(t.id));
+		await countEvent('team.joined', 'github');
 	}
 	return { joined, full };
 }

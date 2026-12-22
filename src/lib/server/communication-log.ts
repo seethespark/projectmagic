@@ -3,6 +3,7 @@
 import { KEPT_DAYS, KINDS, type Kind, type Outcome } from '#lib/core/communication.ts';
 import { errorText, redact } from '#lib/core/ops.ts';
 import { db } from './db.ts';
+import { countEvent } from './events.ts';
 import { failed } from './ops.ts';
 
 export interface Message {
@@ -63,6 +64,7 @@ export async function logged<T>(m: Message, send: () => Promise<T>): Promise<T> 
 	try {
 		const result = await send();
 		if (id) await close(id, 'sent', null);
+		await countEvent('message.sent', m.kind);
 		return result;
 	} catch (e) {
 		if (id)

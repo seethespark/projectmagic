@@ -10,7 +10,7 @@ What Project Magic shares with other projects (`standards.md` §4). Each entry n
 | Edits as commits to a `projectmagic` branch, squash-merged at once | The same repositories, whose CI and reviews skip that branch | `spec.md` §10 |
 | Cross-repository references (`<repo>:<id>` in `Epic:`, `Waiting:` and `Backlog:`) | Repositories in the same team | `specs/conventions.md` |
 | The agent section of `AGENTS.md` and `CLAUDE.md`, written when a repository is set up | Every repository set up by Project Magic | `src/lib/core/scaffold.ts` (`agentSection`) |
-| The Insights API, `/insights/v1/` | Agents reading production | `standards.md` §6; not yet built (PM96) |
+| The Insights API, `/insights/v1/` | Agents reading production | `standards.md` §6; `spec.md` §12.3 |
 | The reference for *Tenants*, *Feedback and support* and *Errors, jobs and alerts* | Other See The Spark products | `seethespark/standards` `features.md`; `spec.md` §17, §19 and §22 |
 
 ## Depends on

@@ -667,6 +667,8 @@ they come back). Each touched tenant's project limit is then applied (§17.6).
 
 A sync is a few GraphQL calls and a few parses, so it fits comfortably in a function invocation.
 
+**Success signal (PM97).** Syncs ending `ok` in `jobs`.
+
 **Threats (STRIDE, PM95).**
 - *Spoofing:* a webhook is accepted only with GitHub's HMAC signature over the body, compared in constant
   time (`webhook.ts`). The cron needs `CRON_SECRET` as a bearer token, also compared in constant time (BUG18).
@@ -851,6 +853,8 @@ invitation still open is left, as the person may yet accept it; the same step ta
 invitation that closed without being accepted (`clear_lapsed_invitations`). Migration 002 asks for the erasure of
 accounts deleted before it. Edit attempts and memberships stay, pointing to *Deleted person*. A failure is recorded
 and tried again the next day.
+
+**Success signal (PM97).** The daily run, which erases and tidies, ending `ok` in `jobs`.
 
 **Threats (STRIDE).**
 - *Spoofing:* the actor comes from the session or Slack's signature, never from a form. A change with none says so.
@@ -1135,6 +1139,8 @@ to an item", and items that shipped ("<id> shipped", in bold, with the PR). Each
 project and the item, linking to both. With nothing: "Nothing in the last 14 days."
 
 **Ask** (`/ask`) — §13.
+
+**Success signal (PM97).** `item.changed`: the pages are being worked from, not only read.
 
 **Threats (STRIDE, PM95).**
 - *Spoofing:* every page needs a session, except the home page, the demo and sign-in, and the hook checks
@@ -1539,6 +1545,8 @@ on `/settings`, `POST /settings/batch`, stored in `account.batch_edits`, default
 - **People leaving.** When a member leaves or is removed, their pending edits pass to another author
   of the project's batch, or, if there is none, are discarded with a note in the edit log (§17.5).
 
+**Success signal (PM97).** `item.changed`, counted when an edit is queued or saved; `item.accepted` for an acceptance.
+
 **Threats (STRIDE, PM95).**
 - *Spoofing:* an edit is made as the signed-in person, with their own GitHub token, or by the App with their
   name for someone with no GitHub account (§11.2a). A form post from another site is refused by the hook
@@ -1598,6 +1606,8 @@ on `/settings`, `POST /settings/batch`, stored in `account.batch_edits`, default
   and any non-2xx on a paged REST read or a GraphQL call, throws; other REST calls return their 4xx
   status for the caller to act on. Every GitHub request sends
   `accept: application/vnd.github+json` and `x-github-api-version: 2022-11-28`.
+
+**Success signal (PM97).** `sign_in.completed` and `team.created`.
 
 **Threats (STRIDE, PM95).**
 - *Spoofing:* sign-in is GitHub OAuth with a one-time `state`, or a link emailed to the person (single use,
@@ -1660,6 +1670,8 @@ from the person's GitHub permission on the repository by default, or set by admi
   (§17.9). A tenant and the service each keep an active admin, enforced by the database (§8).
 - **Redirect targets** from forms (`back`, `next`) are only ever local paths: starting with one `/`
   not followed by `/` or `\`, with no whitespace or control characters, resolving to this origin.
+
+**Success signal (PM97).** `team.joined`: people arrive with a role.
 
 **Threats (STRIDE, PM95).** Every route declares what it needs in `routes.ts`, and a route missing from the
 table is a 500, never open. A test fails until it is added. Permissions are decided only by `can()`, a pure
@@ -1745,6 +1757,8 @@ press's `response_url`, which must be on `hooks.slack.com`, seen only by the per
   GitHub App for someone with no GitHub account, under §11.2a's limits. An expired sign-in is answered
   with a link to sign in again.
 
+**Success signal (PM97).** `slack.used` with `accept` or `send_back`.
+
 **Threats (STRIDE).**
 - *Spoofing:* a forged press fails the signature. A person is who Slack's sign-in said, never a name or an
   address, and a Slack account links to one person.
@@ -1780,6 +1794,8 @@ next free one (`suggestId`). The item is `todo`, with `Raised:` today and `For: 
 it (`specs/conventions.md`). Its body says who raised it (`@login`, or the name of someone with no GitHub
 account) and links the message when there is one, only if the link is on `*.slack.com`. Below that comes
 the detail as a quote. A direct message from the app then links to the item, or says why it wasn't made.
+
+**Success signal (PM97).** `slack.used` with `raise`.
 
 **Threats (STRIDE).** As §11.2b for the request, the person and their rights. In addition:
 - *Tampering:* the title is one line with markdown, control characters and `#` taken out. The detail is
@@ -1863,6 +1879,8 @@ The settings, and the variable each came from: `github.app_id`, `github.app_slug
 `slack.client_secret`, `slack.signing_secret` (`SLACK_…`); `email.postmark_token` (`POSTMARK_SERVER_TOKEN`),
 `email.from`; `inference.provider`, `.model`, `.base_url`, `.api_key`, `.daily_token_limit` (`INFERENCE_…`);
 `billing.provider` (`BILLING_PROVIDER`; `BILLING_STUB` decides the first value of `billing.on`).
+
+**Success signal (PM97).** `installation.connected`.
 
 **Threats (STRIDE).** Spoofing: a cleared signing secret can't verify anything, as above. Tampering: only the
 `platform.settings` permission changes a setting, behind the cross-site check. Repudiation: the log and audit name who.
@@ -2008,6 +2026,8 @@ closes, or its owner removes or changes the address or unlinks Slack; erasing an
 whose words name the person; a deleted team's rows go with its purge; the daily tidy removes rows past their keeping.
 **Admin → Support** (platform admins) lists the latest 200, with who each went to masked.
 
+**Success signal (PM97).** `message.sent`, by kind.
+
 **Threats (STRIDE).**
 - *Spoofing:* rows are written only by the senders, never from a request's own fields.
 - *Tampering:* no route changes or removes a row.
@@ -2016,6 +2036,49 @@ whose words name the person; a deleted team's rows go with its purge; the daily 
   error is redacted before it is kept; only a platform admin sees the list, and addresses reach the page masked.
 - *Denial of service:* one row for each message, which the senders' own limits bound; rows expire.
 - *Elevation of privilege:* the list is `platform.support`; the record grants nothing.
+
+### 12.3 The Insights API and the features' counts (PM96, PM97)
+
+`GET /insights/v1/{feedback,errors,events,jobs,deploys}` is how an agent reads production (`standards.md` §6;
+`docs/data-design-2.md` §3 and §4). `?days=` asks for 1 to 400 days, 30 when not said. Nothing is written by
+a caller, and nothing that says who or whose is given.
+
+**Agents.** A platform admin makes a service account in **Admin → Agents** (`server/service-accounts.ts`): a
+name of lower-case letters, numbers and hyphens, holding `insights.read` and nothing else. Its token (`pmi_…`)
+is shown once, kept as a SHA-256 hash, sent as `Authorization: Bearer`, and lasts 90 days. A new one leaves the
+old working for one day; removing the agent stops both. Each call is written to `insights_request` before it is
+answered, and one that can't be written isn't answered. An agent may make 60 calls an hour.
+
+| Endpoint | Gives | Held back |
+| --- | --- | --- |
+| `feedback` | scores by week, route and build; up to 500 comments with their week and score | score groups of fewer than 5 people; in comments, addresses, links, `@` handles, numbers and every name the service knows; no page, day or person with a comment |
+| `errors` | fingerprint, source, route, count, first and last seen, latest build | the message and stack |
+| `events` | daily counts of each declared event, and the list of them | counts under 5 are `<5` |
+| `jobs` | job and cron runs by kind, outcome and day | team, project and error text |
+| `deploys` | each build, when it was made and first answered | |
+
+A route is one from the app's own table (`server/routes.ts`), or `other`, so no repository or item is in one.
+A build is noted by the first request it answers, tried again a minute later if the write fails, and a
+comment's or a score's build is the one first seen before it. A preview shares production's database (§11.3),
+so it notes no build and counts nothing.
+
+**Counts.** `countEvent(event, outcome)` adds one to `feature_event_day`, which holds no person, team or
+project. The events and their outcomes are declared in `core/events.ts`, and each feature section here names
+the one that shows it working. A count that fails never fails what it counts. All three tables are kept 400
+days. Vercel's own platform errors are not fed in yet: reading them needs a Vercel token held by the app.
+Before migration `005` the endpoints answer 503, nothing is counted, and the rest of the service is unchanged.
+
+**Success signal (PM97).** Calls answered in `insights_request`.
+
+**Threats (STRIDE).**
+- *Spoofing:* only a current token of an undeleted agent is answered; it is 256 random bits, compared by hash.
+- *Tampering:* every endpoint only reads.
+- *Repudiation:* each answered call is recorded first, and making, renewing and removing an agent is audited.
+- *Information disclosure:* the table above. A comment can still name something the service was never told of,
+  which is why it goes with no page or day, and only to an agent a platform admin made.
+- *Denial of service:* 60 calls an hour for each agent, and each list is capped.
+- *Elevation of privilege:* a token opens these five reads and nothing else: it is no session, and no other
+  route reads it.
 
 ## 13. Built since v0.1, and later
 
@@ -2146,6 +2209,8 @@ Each one is also an item in this repository's `backlog.md`.
 - **Later**: an Edit button in the expanded List row (PM19); the item form explaining itself, with
   Type and Job renamed Area (PM22); other Git hosts (PM30); hiding a project from the UI
   (§21).
+
+**Success signal (PM97).** `question.asked`.
 
 **Threats (STRIDE, PM95), for inference and Ask.**
 - *Spoofing:* only signed-in people can Ask, and only about projects `can()` lets them view.
@@ -2340,6 +2405,8 @@ The `event` table holds `(project_id, kind, key, at, sha, data)` for deploys (`k
 id; `data` environment and state), merged PRs (number; title, createdAt, firstCommitAt, head, url,
 bug, backlog), CI runs (run id; conclusion, started) and status changes (§7.3), keyed so that a
 re-sync writes the same rows (upsert, 200 at a time).
+
+**Success signal (PM97).** `item.accepted`, which the figures are made from.
 
 **Threats (STRIDE, PM95).** Delivery figures (§16) are read-only and derived from git history.
 They are shown only to those who may view the project, and they name only GitHub logins already in the
@@ -2731,6 +2798,8 @@ memberships kept as `manual`; today's per-project inference usage folded into th
 database gets no tenant: its first platform admin lands on *Welcome* and creates one. A self-hosted
 copy keeps `signup: closed`, billing off, and its tenant on a tier with no limits.
 
+**Success signal (PM97).** A new build in `deploys`.
+
 **Threats (STRIDE, PM95).**
 - *Spoofing:* every tenant page asks `can()` with the current tenant's membership. A support session (§17.8)
   is read-only, expires within the hour, and is in the team's audit.
@@ -2779,6 +2848,8 @@ everything that comes in." Nobody is notified: platform admins read it on *Admin
 first (the last 200), with when, who (their name, else login), their tenant, the score, the comment
 and the page, and the average score over every scored submission with its count.
 
+**Success signal (PM97).** `feedback.sent`.
+
 **Threats (STRIDE, PM95).** Only signed-in people can send feedback, at most 10 an hour. The comment is
 stored as text and shown escaped. It goes only to platform admins. It keeps the page's path, never its
 query, so no token in a URL is kept.
@@ -2800,6 +2871,8 @@ of the menus. `HELP_PAGES` (`src/lib/core/help.ts`) gives their order and group:
   `{{origin}}` is the address being read, and `{{slack-manifest}}` is `docs/slack-app.yaml` with that address in place of
   the hosted service's.
 - Help changes in the same pull request as the feature it describes (`AGENTS.md`).
+
+**Success signal (PM97).** None: nothing about reading a help page is kept.
 
 **Threats (STRIDE).** *Spoofing, repudiation:* nobody signs in and nothing is changed. *Tampering:* the text is the
 repository's own, reviewed like code, and still goes through rehype-sanitize; the address filled in is the request's
@@ -3004,6 +3077,8 @@ shows what is open and since when. Email is not built (PM44 would bring a sender
 `VERCEL_GIT_COMMIT_SHA` (short, or `dev`) and the build time (`__BUILT_AT__`, from `vite.config.ts`)
 go on every error, job and cron record and on the *Now* panel. The migrations the build ships are
 listed at build time (`import.meta.glob`), as the files aren't deployed.
+
+**Success signal (PM97).** A new build in `deploys`.
 
 **Threats (STRIDE, PM95).**
 - *Spoofing:* `/api/client-error` takes reports from anyone, signed in or not.

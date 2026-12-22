@@ -150,3 +150,20 @@ test('the platform admin sees what was sent, and not to whom', async ({ page }) 
 	await expect(row).toContainText('Sent');
 	await expect(page.locator('table')).not.toContainText('dee@example.com');
 });
+
+test('the platform admin makes an agent, which reads counts and no names', async ({ page }) => {
+	await signIn(page, 'ada-demo');
+	await page.goto('/admin/agents', { waitUntil: 'networkidle' });
+	await page.getByLabel('Name').fill('weekly-triage');
+	await page.getByRole('button', { name: 'Add agent' }).click();
+	const token = await page.getByRole('status').locator('code').innerText();
+	const get = (path: string, bearer = token) =>
+		page.request.get(`/insights/v1/${path}`, { headers: { authorization: `Bearer ${bearer}` } });
+	expect((await get('events', 'pmi_wrong')).status()).toBe(401);
+	const events = await get('events');
+	expect(events.status()).toBe(200);
+	const said = await events.text();
+	expect(said).toContain('sign_in.completed');
+	expect(said).not.toContain('ada-demo');
+	expect((await get('deploys')).status()).toBe(200);
+});
