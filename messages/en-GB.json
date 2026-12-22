@@ -1852,5 +1852,186 @@
 	"ui_ops_not_recorded": "not recorded",
 	"ui_ops_failed": "failed: {error}",
 	"ui_ops_saved": "saved",
-	"ui_ops_webhooks_intro": "GitHub's deliveries of the last 14 days, newest first. A delivery that failed is forgotten, so GitHub's Redeliver can run it again: its error is under {work}, with any refused for a bad signature under {signature}."
+	"ui_ops_webhooks_intro": "GitHub's deliveries of the last 14 days, newest first. A delivery that failed is forgotten, so GitHub's Redeliver can run it again: its error is under {work}, with any refused for a bad signature under {signature}.",
+	"ui_landing_project_magic_your_backlog_in": "Project Magic: your backlog, in the repository with your code",
+	"ui_landing_one_version_of_the_truth": "One version of the truth, for software products",
+	"ui_landing_your_backlog_belongs_in_the": "Your backlog belongs in the repository, with the code it describes. Agents and people read the same files and change them in the same commits, so there is no ticket in another system to fall behind.",
+	"ui_landing_see_a_demo_project": "See a demo project",
+	"ui_landing_a_project_on_the_overview": "A project on the overview: how many items have each status, three waiting on you with their pull request and test results, and the branches in flight.",
+	"ui_landing_a_separate_tracker_is_a": "A separate tracker is a second copy of the truth",
+	"ui_landing_someone_has_to_keep_it": "Someone has to keep it in step with the code. That was bearable when a ticket took a week. An agent can finish several changes in an hour, and the tracker is soon describing a product that no longer exists.",
+	"ui_landing_in_the_repository_there_is": "In the repository there is nothing to keep in step. The backlog changes in the commit that changes the code.",
+	"ui_landing_number_invoices_in_sequence": "Number invoices in sequence",
+	"ui_landing_one_commit_the_work_the": "One commit: the work, the decision behind it, and where the item has got to.",
+	"ui_landing_in_a_tracker": "In a tracker",
+	"ui_landing_in_the_repository": "In the repository",
+	"ui_landing_doesnt_an_mcp_link_to": "Doesn’t an MCP link to the tracker solve this?",
+	"ui_landing_it_lets_an_agent_reach": "It lets an agent reach the second copy, while the connection holds. Connections drop and sign-ins expire, and then the agent carries on without the backlog, or finishes the work and never updates the ticket. A file in the checkout is always there.",
+	"ui_landing_even_when_it_works_a": "Even when it works, a ticket has one status for everyone, while five agents are on five branches. Updating it is a separate step that isn’t reviewed, merged or reverted with the code.",
+	"ui_landing_i_found_that_legacy_backlog": "I found that legacy backlog management tools just couldn’t keep up with the pace of change from the AI agents working. I started managing task ordering and design detail inside the repo more and more.",
+	"ui_landing_project_magic_is_how_you": "Project Magic is how you read it all",
+	"ui_landing_five_agents_on_five_branches": "Five agents on five branches means five versions of the backlog, each ahead of main in its own way. Add a few repositories and nobody can hold it in their head.",
+	"ui_landing_project_magic_reads_them_all": "Project Magic reads them all and gives you one picture: what is being built, what has stalled, and what needs a decision from you.",
+	"ui_landing_whatever_you_change_here_such": "Whatever you change here, such as a priority, an answer or an acceptance, is committed to the repository as you. The agents find it where they already look.",
+	"ui_landing_nothing_is_locked_in_stop": "Nothing is locked in. Stop using Project Magic, and your backlog is still in your repository.",
+	"ui_landing_read_the_demos_backlog_file": "Read the demo’s backlog file",
+	"ui_landing_getting_started": "Getting started",
+	"ui_landing_sign_in_name_your_team": "Sign in, name your team, and choose the repositories to follow. Colleagues who can see them on GitHub can join when they sign in.",
+	"ui_landing_your_agents_are_told_how": "Your agents are told how",
+	"ui_landing_agents_md": "AGENTS.md",
+	"ui_landing_claude_md": "CLAUDE.md",
+	"ui_landing_let_the_agents_work": "Let the agents work",
+	"ui_landing_project_magic_follows_each_push": "Project Magic follows each push. Accept what is built or send it back, and answer what is blocked.",
+	"ui_landing_what_it_reads_writes_and": "What it reads, writes and keeps",
+	"ui_landing_reads": "Reads",
+	"ui_landing_only_the_repositories_you_choose": "Only the repositories you choose: the backlog, the plan and the docs, branches, pull requests, deployments and test runs.",
+	"ui_landing_writes": "Writes",
+	"ui_landing_the_edits_you_make_as": "The edits you make, as you, with your own GitHub permissions. They go through a pull request that is merged straight away. Where your main branch needs a review first, they wait there until someone merges it, or an admin can let Project Magic approve them. Connecting a repository also adds the starter files above, once; what you already have isn’t changed, apart from a section added to your agents’ instructions.",
+	"ui_landing_keeps": "Keeps",
+	"ui_landing_a_copy_of_those_files": "A copy of those files, which can be rebuilt from GitHub at any time, your GitHub login and name, and your GitHub sign-in, encrypted.",
+	"ui_landing_ai": "AI",
+	"ui_landing_asking_a_question_and_suggesting": "Asking a question, and suggesting a status for an item without one, send item text to a model provider. A project can turn suggestions off, and each person can hide them and choose not to ask.",
+	"ui_landing_pricing": "Pricing",
+	"ui_landing_tell_us": "tell us",
+	"ui_landing_or_run_your_own_copy": "Or run your own copy",
+	"ui_landing_project_magic_is_open_source": "Project Magic is open source. You need a GitHub App, a Postgres database and somewhere to host a SvelteKit app. Setting it up takes under an hour.",
+	"ui_landing_read_the_setup_guide": "Read the setup guide",
+	"ui_landing_see_the_source_on_github": "see the source on GitHub",
+	"ui_over_overview_project_magic": "Overview · Project Magic",
+	"ui_over_what_is_planned_in_flight": "What is planned, in flight and done, across every project.",
+	"ui_over_waiting_for_approval": "Waiting for approval",
+	"ui_over_this_team_is_waiting_for": "This team is waiting for a Project Magic administrator to approve it. Once it is approved, you can connect GitHub here.",
+	"ui_over_no_projects_for_you_yet": "No projects for you yet",
+	"ui_over_this_team_has_projects_but": "This team has projects, but you haven’t been given access to any of them. Ask one of its admins.",
+	"ui_over_adding_your_repositories": "Adding your repositories",
+	"ui_over_next_connect_github": "Next: connect GitHub",
+	"ui_over_project_magic_reads_your_projects": "Project Magic reads your projects from GitHub. Install the Project Magic App on your own account or on an organisation you own, and choose the repositories it can see. GitHub then brings you back here.",
+	"ui_over_connect_an_existing_installation": "Connect an existing installation",
+	"ui_over_no_projects_yet": "No projects yet",
+	"ui_over_this_team_has_not_connected": "This team has not connected GitHub yet. Only a team admin can do that, so ask one of them.",
+	"ui_over_inferred": "(inferred)",
+	"ui_over_no_pr": "no PR",
+	"ui_over_no_branches_with_work_on": "No branches with work on them.",
+	"ui_over_next": "Next",
+	"ui_landing_moment_starts": "An agent starts work",
+	"ui_landing_moment_starts_tracker": "It calls another system to find out what to do, and hopes the connection is up.",
+	"ui_landing_moment_starts_repo": "The backlog is in its checkout, beside the code it is about to change.",
+	"ui_landing_moment_decides": "It makes a decision",
+	"ui_landing_moment_decides_tracker": "The reason stays in a chat, unless someone copies it to the ticket.",
+	"ui_landing_moment_decides_repo": "The reason is written in the item, in the commit that acts on it.",
+	"ui_landing_moment_reviews": "You review the work",
+	"ui_landing_moment_reviews_tracker": "The code is in one place, and what it was meant to do is in another.",
+	"ui_landing_moment_reviews_repo": "One pull request shows both, and you approve both.",
+	"ui_landing_moment_merges": "It merges",
+	"ui_landing_moment_merges_tracker": "Someone remembers to move the ticket.",
+	"ui_landing_moment_merges_repo": "The backlog merges with it.",
+	"ui_landing_moment_breaks": "A release breaks",
+	"ui_landing_moment_breaks_tracker": "The ticket shows today’s text, whatever it said at the time.",
+	"ui_landing_moment_breaks_repo": "Check out the tag, and you have the code and the backlog as they stood.",
+	"ui_landing_start": "Start with GitHub",
+	"ui_landing_start_note": "Sign in with GitHub, name your team, connect your repositories.",
+	"ui_landing_request": "Request access with GitHub",
+	"ui_landing_request_note": "Project Magic is in early access: sign in with GitHub and name your team, and we switch it on.",
+	"ui_landing_sign_in": "Sign in with GitHub",
+	"ui_landing_sign_in_note": "For people with a team on Project Magic, or an invitation to one.",
+	"ui_landing_description": "Keep the backlog in the repository, so agents and people change it in the same commits as the code. Project Magic reads every branch across your repositories and shows what is being built, what has stalled and what needs you.",
+	"ui_landing_adds": "Project Magic adds a {backlog} if there isn’t one, and instructions for agents in {agents} and {claude}. It does this in one pull request, which it merges itself.",
+	"ui_landing_free_tier": "The Free tier allows 3 members and 3 projects. We intend to charge for larger hosted teams. If you need more now, {contact}.",
+	"ui_landing_guide_or_source": "{guide} or {source}.",
+	"ui_over_projects": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} project",
+				"countPlural=other": "{count} projects"
+			}
+		}
+	],
+	"ui_over_in_flight": "{count} in flight",
+	"ui_over_waiting_on_you": "{count} waiting on you",
+	"ui_over_appear_after_sync": "GitHub is connected. Its repositories appear here once their first sync has finished, which usually takes a minute. If none appear, check which repositories the App can see on {installations}.",
+	"ui_over_already_installed": "Already installed it? {connect}.",
+	"ui_over_reading": [
+		{
+			"declarations": ["input count", "input names", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Reading {names} for the first time. It will appear here, usually within a minute.",
+				"countPlural=other": "Reading {names} for the first time. They will appear here, usually within a minute."
+			}
+		}
+	],
+	"ui_over_last_commit": "last commit {when} on {branch}",
+	"ui_over_pending": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} pending edit",
+				"countPlural=other": "{count} pending edits"
+			}
+		}
+	],
+	"ui_over_notices": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} notice",
+				"countPlural=other": "{count} notices"
+			}
+		}
+	],
+	"ui_over_sync_failed": "Last sync failed: {error}",
+	"ui_over_set_up_no_items": "It’s set up, with no items yet.",
+	"ui_over_done_14": "{count} in 14 days",
+	"ui_over_deploys": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} deploy this week",
+				"countPlural=other": "{count} deploys this week"
+			}
+		}
+	],
+	"ui_over_lead_time": "lead time {time}",
+	"ui_over_bugs": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} production bug in 4 weeks",
+				"countPlural=other": "{count} production bugs in 4 weeks"
+			}
+		}
+	],
+	"ui_over_waiting_count": "Waiting on you · {count}",
+	"ui_over_ready_to_accept": "Ready to accept",
+	"ui_over_accept_together": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Accept {count} item together",
+				"countPlural=other": "Accept {count} items together"
+			}
+		}
+	],
+	"ui_over_flight_count": "In flight · {count}",
+	"ui_over_plan_tasks": "plan {tasks}",
+	"ui_over_behind": "{count} behind",
+	"ui_over_draft_pr": "PR #{number} (draft)",
+	"ui_over_also_installed": "Also installed, without a backlog: {names}.",
+	"ui_over_unread": [
+		{
+			"declarations": ["input count", "input names", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Couldn’t be read yet: {names}. Open it to see why.",
+				"countPlural=other": "Couldn’t be read yet: {names}. Open one to see why."
+			}
+		}
+	]
 }

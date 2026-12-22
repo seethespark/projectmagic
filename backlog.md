@@ -123,7 +123,7 @@ included, and a test refuses a sentence in its place. It finishes `feat/pm92-pha
 
 
 ### PM93 Every component's words from the catalogue, and a pseudo-locale pass
-**Status:** in progress · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent · **Branch:** `chore/pm93-ops-words`
+**Status:** in progress · **Size:** L · **Type:** chore · **Epic:** EP4 · **For:** agent · **Branch:** `chore/pm93-landing-words`
 
 After PM92. About 90 components still hold their own words. So do the Slack forms and daily message
 (`core/slack.ts`), the admin's attention list (`core/ops.ts`), why an item isn't accepted (`core/accept.ts`) and
