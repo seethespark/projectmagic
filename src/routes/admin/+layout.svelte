@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { page } from '$app/state';
 	import Tabs from '#lib/components/Tabs.svelte';
 
@@ -9,21 +10,21 @@
 </script>
 
 <div class="admin">
-	<h1>Admin</h1>
+	<h1>{m.ui_shell_admin()}</h1>
 	<Tabs
-		label="Admin"
+		label={m.ui_shell_admin()}
 		items={[
-			{ href: '/admin', label: 'Overview' },
-			{ href: '/admin/ops', label: 'Operations' },
-			{ href: '/admin/tenants', label: 'Tenants' },
-			{ href: '/admin/tiers', label: 'Tiers & prices' },
-			{ href: '/admin/users', label: 'Users' },
-			{ href: '/admin/installations', label: 'Installations' },
-			{ href: '/admin/settings', label: 'Settings' },
-			{ href: '/admin/support', label: 'Support' },
-			{ href: '/admin/feedback', label: 'Feedback' },
-			{ href: '/admin/agents', label: 'Agents' },
-			{ href: '/admin/audit', label: 'Audit' }
+			{ href: '/admin', label: m.ui_shell_overview() },
+			{ href: '/admin/ops', label: m.ui_admin_operations() },
+			{ href: '/admin/tenants', label: m.ui_admin_tenants() },
+			{ href: '/admin/tiers', label: m.ui_admin_tab_tiers() },
+			{ href: '/admin/users', label: m.ui_admin_tab_users() },
+			{ href: '/admin/installations', label: m.ui_admin_tab_installations() },
+			{ href: '/admin/settings', label: m.ui_shell_settings() },
+			{ href: '/admin/support', label: m.ui_admin_tab_support() },
+			{ href: '/admin/feedback', label: m.ui_fb_feedback() },
+			{ href: '/admin/agents', label: m.ui_admin_tab_agents() },
+			{ href: '/admin/audit', label: m.ui_admin_tab_audit() }
 		]}
 	/>
 	{#if done}<p class="flash" role="status">{done}</p>{/if}

@@ -5,22 +5,26 @@
 	let { data } = $props();
 </script>
 
-<svelte:head><title>Audit · Admin · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_admin_audit_admin_project_magic()}</title></svelte:head>
 
 <p class="muted">
-	Every admin action in every tenant and on the platform, newest first. <a
-		href="/admin/audit/changes">{m.audit_changes_link()}</a
-	>
+	{m.ui_admin_audit_intro()} <a href="/admin/audit/changes">{m.audit_changes_link()}</a>
 </p>
 
 {#if data.rows.length}
 	<table class="data">
-		<thead><tr><th>When</th><th>Who</th><th>Tenant</th><th>Action</th><th>Target</th></tr></thead>
+		<thead
+			><tr
+				><th>{m.ui_team_when()}</th><th>{m.ui_team_who()}</th><th>{m.ui_admin_tenant()}</th><th
+					>{m.ui_team_action()}</th
+				><th>{m.ui_team_target()}</th></tr
+			></thead
+		>
 		<tbody>
 			{#each data.rows as a (a.id)}
 				<tr>
 					<td class="muted" title={a.at}>{ago(a.at, Date.now())}</td>
-					<td>{a.actor ?? 'the service'}</td>
+					<td>{a.actor ?? m.ui_admin_the_service()}</td>
 					<td>{a.tenant ?? ''}</td>
 					<td><code>{a.action}</code></td>
 					<td class="muted">{a.target ?? ''}</td>
@@ -29,5 +33,5 @@
 		</tbody>
 	</table>
 {:else}
-	<p class="muted">Nothing yet.</p>
+	<p class="muted">{m.ui_team_nothing_yet()}</p>
 {/if}
