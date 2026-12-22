@@ -217,7 +217,7 @@ looks for the heading in each file alone. An agent then reads the rules twice, a
 `CLAUDE.md` that imports `AGENTS.md` should be left alone, as `AGENTS.md` has the section or is about to get it.
 
 ### BUG23 Every pull request's CI fails, as it runs no Postgres 18
-**Status:** in progress · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-22 · **Epic:** EP4 · **For:** agent.claude.opus · **Branch:** `fix/bug23-ci-database`
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-22 · **Epic:** EP4 · **For:** person · **Branch:** `fix/bug23-ci-database` · **Change:** routine
 
 Since PM91 the schema needs Postgres 18 (`uuidv7()`), but `ci.yml` still ran the unit tests on 17, so every database
 test failed. The Playwright job has no database at all, and `/` and `/signin` read the sign-up mode from it, so they
