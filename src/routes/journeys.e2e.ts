@@ -127,7 +127,8 @@ test('the platform admin sees the new team’s counts, and not its projects', as
 
 test('the platform admin changes a service setting, and no secret comes back', async ({ page }) => {
 	await signIn(page, 'ada-demo');
-	await page.goto('/admin/settings');
+	// Typed before the page is live, a value is cleared as Svelte takes the form over.
+	await page.goto('/admin/settings', { waitUntil: 'networkidle' });
 	const form = (name: string) => page.locator(`form:has(input[value="${name}"])`);
 	await form('email.from').locator('input[name="value"]').fill('Demo <demo@example.com>');
 	await form('email.from').getByRole('button', { name: 'Save' }).click();
