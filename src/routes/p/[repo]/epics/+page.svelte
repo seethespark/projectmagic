@@ -1,21 +1,42 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
+	import Words from '#lib/components/Words.svelte';
 	import { page } from '$app/state';
 	import StatusPill from '#lib/components/StatusPill.svelte';
 	import { STATUS_ORDER } from '#lib/format.ts';
 
 	let { data } = $props();
 	const repo = $derived(page.params.repo!);
+	const elsewhereKey = $derived(`Epic: ${repo}:EP3`);
 	const done = (c: Partial<Record<string, number>>) => c.done ?? 0;
 	// A new item for an epic, in this repository or another (PM36): there it names `<repo>:EP3`.
 	const addHref = (to: { repo: string; here: boolean }, epic: string) =>
 		`/p/${to.repo}/new?epic=${encodeURIComponent(to.here ? epic : `${repo}:${epic}`)}`;
+	// Names from the files and GitHub: the same in every language.
+	const EPIC_EP3 = 'Epic: EP3';
+	const ITEM_HEADING = '### EP1 Title';
+	const SECTION_HEADING = '## EP1 Title';
+	const BACKLOG_FILE = 'backlog.md';
+	const EPICS_FILE = 'epics.md';
+	const TARGET_LINE = '**Target:**';
+	const EPIC_EP1 = 'Epic: EP1';
 </script>
 
-<svelte:head><title>Epics · {page.data.project.name}</title></svelte:head>
+{#snippet localEpic()}<code>{EPIC_EP3}</code>{/snippet}
+{#snippet remoteEpic()}<code>{elsewhereKey}</code>{/snippet}
+{#snippet itemHeading()}<code>{ITEM_HEADING}</code>{/snippet}
+{#snippet sectionHeading()}<code>{SECTION_HEADING}</code>{/snippet}
+{#snippet backlogName()}<code>{BACKLOG_FILE}</code>{/snippet}
+{#snippet epicsName()}<code>{EPICS_FILE}</code>{/snippet}
+{#snippet targetName()}<code>{TARGET_LINE}</code>{/snippet}
+{#snippet joinName()}<code>{EPIC_EP1}</code>{/snippet}
+
+<svelte:head
+	><title>{m.project_epics_title({ project: page.data.project.name })}</title></svelte:head
+>
 
 <p class="muted small">
-	An epic groups items that name it with <code>Epic: EP3</code>, and items in other repositories
-	that name it with <code>Epic: {repo}:EP3</code>. Counts include items that have shipped.
+	<Words message={m.project_epics_intro} parts={{ local: localEpic, remote: remoteEpic }} />
 </p>
 
 {#each data.epics as e, ix (ix)}
@@ -25,17 +46,17 @@
 				>{/if}
 			{e.title ?? ''}
 			{#if e.status}<StatusPill status={e.status} small />{/if}
-			{#if !e.declared}<span class="muted small">not declared</span>{/if}
+			{#if !e.declared}<span class="muted small">{m.ui_project_not_declared()}</span>{/if}
 		</h2>
-		{#if e.repos > 1}<p class="muted small">Across {e.repos} repositories.</p>{/if}
-		{#if e.target}<p class="muted small">Target: {e.target}</p>{/if}
+		{#if e.repos > 1}<p class="muted small">{m.project_across({ count: e.repos })}</p>{/if}
+		{#if e.target}<p class="muted small">{m.project_epic_target({ target: e.target })}</p>{/if}
 		{#if e.descriptionHtml}<div class="desc">{@html e.descriptionHtml}</div>{/if}
 		{#if e.total}
 			<div
 				class="bar"
 				role="img"
-				aria-label="{done(e.counts)} of {e.total} done"
-				title="{done(e.counts)} of {e.total} done"
+				aria-label={m.project_of_done({ done: done(e.counts), total: e.total })}
+				title={m.project_of_done({ done: done(e.counts), total: e.total })}
 			>
 				{#each STATUS_ORDER as st (st)}
 					{#if e.counts[st]}<span class="seg {st.replace(' ', '-')}" style="flex: {e.counts[st]}"
@@ -43,13 +64,13 @@
 				{/each}
 			</div>
 			<p class="muted small">
-				{done(e.counts)} of {e.total} done ·
+				{m.project_of_done({ done: done(e.counts), total: e.total })} ·
 				{#each STATUS_ORDER.filter((st) => e.counts[st] && st !== 'done') as st, i (st)}{i
 						? ', '
 						: ''}{e.counts[st]}
 					{st}{/each}
-				· <a href="/p/{repo}?epic={e.id}&done=1">List</a> ·
-				<a href="/p/{repo}/board?epic={e.id}">Board</a>
+				· <a href="/p/{repo}?epic={e.id}&done=1">{m.ui_project_list()}</a> ·
+				<a href="/p/{repo}/board?epic={e.id}">{m.ui_project_board()}</a>
 			</p>
 			<ul>
 				{#each e.items as i, n (n)}
@@ -63,26 +84,26 @@
 					<li>
 						<StatusPill status="done" small />
 						<a href="/p/{repo}/done#{d.id}"><code>{d.id}</code></a>
-						{d.title} <span class="muted small">shipped</span>
+						{d.title} <span class="muted small">{m.ui_project_shipped()}</span>
 					</li>
 				{/each}
-				{#each e.elsewhere as m, ix (ix)}
+				{#each e.elsewhere as other, ix (ix)}
 					<li>
-						<StatusPill status={m.status} small />
-						<a href={m.href}><code>{m.repo}:{m.id}</code></a>
-						{#if m.title}{m.title}{:else}<span class="muted small"
-								>in a repository you can’t open</span
+						<StatusPill status={other.status} small />
+						<a href={other.href}><code>{other.repo}:{other.id}</code></a>
+						{#if other.title}{other.title}{:else}<span class="muted small"
+								>{m.ui_project_in_a_repository_you_cant()}</span
 							>{/if}
-						{#if m.shipped}<span class="muted small">shipped</span>{/if}
+						{#if other.shipped}<span class="muted small">{m.ui_project_shipped()}</span>{/if}
 					</li>
 				{/each}
 			</ul>
 		{:else}
-			<p class="muted">No items name this epic yet.</p>
+			<p class="muted">{m.ui_project_no_items_name_this_epic()}</p>
 		{/if}
 		{#if e.declared && data.addTo.length}
 			<p class="muted small add">
-				Add an item to {e.id} in
+				{m.project_add_to({ id: e.id })}
 				{#each data.addTo as to, i (to.repo)}{i ? ', ' : ''}<a href={addHref(to, e.id)}>{to.name}</a
 					>{/each}.
 			</p>
@@ -90,16 +111,23 @@
 	</section>
 {:else}
 	<p class="muted">
-		No epics yet. Declare one as a <code>### EP1 Title</code> item or a <code>## EP1 Title</code>
-		section in <code>backlog.md</code>, or in <code>epics.md</code> with a description and a
-		<code>**Target:**</code>
-		line, and join it with <code>Epic: EP1</code>.
+		<Words
+			message={m.project_no_epics}
+			parts={{
+				item: itemHeading,
+				section: sectionHeading,
+				backlog: backlogName,
+				epics: epicsName,
+				target: targetName,
+				join: joinName
+			}}
+		/>
 	</p>
 {/each}
 
 {#if data.elsewhereEpics.length}
 	<section>
-		<h2>In other repositories’ epics</h2>
+		<h2>{m.ui_project_in_other_repositories_epics()}</h2>
 		<ul>
 			{#each data.elsewhereEpics as x, ix (ix)}
 				<li>

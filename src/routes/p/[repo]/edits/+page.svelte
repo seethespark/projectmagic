@@ -1,53 +1,61 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
+	import Words from '#lib/components/Words.svelte';
 	import { ago } from '#lib/format.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const p = $derived(data.project);
 	const a = $derived(data.approve);
+	// Names from the files and GitHub: the same in every language.
+	const SETTINGS_FILE = '.projectmagic.yml';
 </script>
 
-<svelte:head><title>Edits that need a review · {p.name} · Project Magic</title></svelte:head>
+{#snippet fileName()}<code>{SETTINGS_FILE}</code>{/snippet}
+{#snippet agentsLead()}<strong>{m.ui_project_with_this_on_nobody_else()}</strong>{/snippet}
+{#snippet mergeName()}<b>{m.ui_project_merge()}</b>{/snippet}
+
+<svelte:head><title>{m.project_review_title({ project: p.name })}</title></svelte:head>
 
 <section class="text">
-	<h2>Edits that need a review</h2>
+	<h2>{m.ui_team_edits_that_need_a_review()}</h2>
 	{#if form?.done}<p class="flash" role="status">{form.done}</p>{/if}
 	{#if form?.reason}<p class="flash error" role="alert">{form.reason}</p>{/if}
 
 	<p>
-		Edits made here reach {p.main} through a pull request. If {p.main} needs a review first, they wait
-		until someone approves it on GitHub. Project Magic can approve them instead, so they land at once.
+		{m.project_review_how({ main: p.main })}
 	</p>
-	<p>It approves a pull request only when:</p>
+	<p>{m.ui_project_it_approves_a_pull_request()}</p>
 	<ul>
-		<li>every commit on it is an edit someone made here, and they may edit this project</li>
+		<li>{m.ui_project_every_commit_on_it_is()}</li>
 		<li>
-			it changes only the backlog, bugs, epics and plan files. Documents, agents’ instructions,
-			workflows and <code>.projectmagic.yml</code> still wait for a person
+			<Words message={m.project_review_only_files} parts={{ file: fileName }} />
 		</li>
 	</ul>
 	<p>
-		Required checks must still pass, and a code owner’s review may still be needed. If GitHub
-		refuses the merge anyway, the approval is withdrawn.
+		{m.ui_project_required_checks_must_still_pass()}
 	</p>
 	<p>
-		<strong>With this on, nobody else reviews a change to the backlog</strong>, and agents act on
-		what it says. Only an admin of the repository on GitHub can turn it on.
+		<Words message={m.project_review_agents} parts={{ lead: agentsLead }} />
 	</p>
 
 	<p role="status">
-		It is <b>{a.on ? 'on' : 'off'}</b>{#if a.on && a.at}, turned on {ago(a.at)}{a.by
-				? ` by ${a.by}`
-				: ''}{/if}.
+		{!a.on
+			? m.project_review_is_off()
+			: !a.at
+				? m.project_review_is_on()
+				: a.by
+					? m.project_review_on_by({ when: ago(a.at), name: a.by })
+					: m.project_review_on_since({ when: ago(a.at) })}
 	</p>
 	<form method="POST">
 		<input type="hidden" name="on" value={a.on ? '0' : '1'} />
 		<button class="button" class:primary={!a.on}
-			>{a.on ? 'Stop approving these edits' : 'Approve these edits'}</button
+			>{a.on ? m.project_review_stop() : m.project_review_approve()}</button
 		>
 	</form>
 	{#if a.on && p.edits?.state === 'pending'}
-		<p>Press <b>Merge</b> above to send the edits already waiting.</p>
+		<p><Words message={m.project_review_press} parts={{ merge: mergeName }} /></p>
 	{/if}
 </section>
 

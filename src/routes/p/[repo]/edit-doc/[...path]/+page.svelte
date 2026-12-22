@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
+	import Words from '#lib/components/Words.svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 
@@ -13,16 +15,25 @@
 	const opened = data.text;
 	const base = $derived(form?.base ?? opened);
 	let saving = $state(false);
+	// Names from the files and GitHub: the same in every language.
+	const EDITS_BRANCH = 'projectmagic';
 </script>
 
-<svelte:head><title>Edit {data.path} · {page.data.project.name}</title></svelte:head>
+{#snippet pathName()}<code>{data.path}</code>{/snippet}
+{#snippet mainName()}<code>{page.data.project.main}</code>{/snippet}
+{#snippet editsName()}<code>{EDITS_BRANCH}</code>{/snippet}
 
-<h2>Edit <code>{data.path}</code></h2>
+<svelte:head
+	><title>{m.project_edit_title({ name: data.path, project: page.data.project.name })}</title
+	></svelte:head
+>
+
+<h2><Words message={m.project_edit_heading} parts={{ name: pathName }} /></h2>
 {#if form?.message}
 	<p class="message" role="alert">
 		{form.message}
 		{#if form.reauth}<a href="/auth/github?next={encodeURIComponent(page.url.pathname)}"
-				>Sign in again</a
+				>{m.ui_team_sign_in_again()}</a
 			>{/if}
 	</p>
 {/if}
@@ -39,16 +50,19 @@
 	}}
 >
 	<input type="hidden" name="base" value={base} />
-	<textarea name="text" bind:value={text} rows="32" spellcheck="true" aria-label="Document"
-	></textarea>
+	<textarea
+		name="text"
+		bind:value={text}
+		rows="32"
+		spellcheck="true"
+		aria-label={m.ui_project_document()}></textarea>
 	<div class="foot">
 		<p class="muted small">
-			Commits to <code>{page.data.project.main}</code> through the <code>projectmagic</code> branch, as
-			you.
+			<Words message={m.project_commits_as_you} parts={{ main: mainName, branch: editsName }} />
 		</p>
-		<a class="button" href="/p/{repo}/docs/{data.path}">Cancel</a>
+		<a class="button" href="/p/{repo}/docs/{data.path}">{m.ui_project_cancel()}</a>
 		<button class="button primary" disabled={saving} aria-busy={saving}
-			>{saving ? 'Saving…' : 'Save'}</button
+			>{saving ? m.project_saving() : m.project_save()}</button
 		>
 	</div>
 </form>

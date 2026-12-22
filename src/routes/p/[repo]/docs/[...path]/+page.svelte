@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
+	import Words from '#lib/components/Words.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 
@@ -66,13 +68,24 @@
 		return [...groups].sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)));
 	});
 	const name = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+	// Names from the files and GitHub: the same in every language.
+	const DOCS_KEY = 'docs';
 </script>
 
-<svelte:head><title>{data.path ?? 'Docs'} · {page.data.project.name}</title></svelte:head>
+{#snippet docsKey()}<code>{DOCS_KEY}</code>{/snippet}
+
+<svelte:head
+	><title
+		>{m.project_docs_title({
+			name: data.path ?? m.project_docs_tab(),
+			project: page.data.project.name
+		})}</title
+	></svelte:head
+>
 
 <div class="docs">
-	<nav class="tree" aria-label="Documents">
-		<label class="label" for="ref">Branch</label>
+	<nav class="tree" aria-label={m.ui_project_documents()}>
+		<label class="label" for="ref">{m.ui_project_branch()}</label>
 		<select
 			id="ref"
 			value={data.ref}
@@ -94,7 +107,7 @@
 			{/each}
 		{/each}
 		{#if !data.docs.length}<p class="muted small">
-				No documents match this project’s <code>docs</code> setting.
+				<Words message={m.project_no_documents} parts={{ key: docsKey }} />
 			</p>{/if}
 	</nav>
 
@@ -102,14 +115,15 @@
 		<article bind:this={article}>
 			<p class="path mono muted">
 				{data.path}{#if data.ref !== data.branches[0]}
-					on {data.ref}{/if} · <a href={data.githubUrl}>GitHub</a>{#if data.canEdit}
-					· <a href="/p/{repo}/edit-doc/{data.path}">Edit</a>{/if}
+					{m.project_on_branch({ branch: data.ref })}{/if} ·
+				<a href={data.githubUrl}>{m.ui_project_github()}</a>{#if data.canEdit}
+					· <a href="/p/{repo}/edit-doc/{data.path}">{m.ui_project_edit()}</a>{/if}
 			</p>
 			<div class="prose">{@html data.html}</div>
 		</article>
 		{#if data.toc.length}
-			<nav class="toc" aria-label="On this page">
-				<div class="label">On this page</div>
+			<nav class="toc" aria-label={m.ui_project_on_this_page()}>
+				<div class="label">{m.ui_project_on_this_page()}</div>
 				{#each data.toc as t, ix (ix)}<a class="d{t.depth}" href="#{t.id}">{t.text}</a>{/each}
 			</nav>
 		{/if}

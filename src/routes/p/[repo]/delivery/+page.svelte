@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
+	import Words from '#lib/components/Words.svelte';
 	import { page } from '$app/state';
 	import WeekBars from '#lib/components/WeekBars.svelte';
 	import { duration } from '#lib/format.ts';
@@ -7,57 +9,71 @@
 	const repo = $derived(page.params.repo!);
 	const rate = (r: { count: number; of: number; rate: number | null }) =>
 		r.rate === null
-			? `${r.count} of ${r.of} deploys`
-			: `${Math.round(r.rate * 100)}% (${r.count} of ${r.of})`;
+			? m.project_rate_count({ count: r.count, of: r.of })
+			: m.project_rate_percent({ percent: Math.round(r.rate * 100), count: r.count, of: r.of });
 	/** A chart with no bars says nothing (PM79). */
 	const any = (points: { value: number }[]) => points.some((p) => p.value);
+	// Names from the files and GitHub: the same in every language.
+	const RAISED = 'Raised:';
+	const BUG_PRODUCTION = 'Bug: production';
 </script>
 
-<svelte:head><title>Delivery · {page.data.project.name}</title></svelte:head>
+{#snippet deploysName()}<strong>{m.ui_project_deploys_lead_time_and_failures()}</strong>{/snippet}
+{#snippet throughputName()}<strong>{m.ui_project_throughput()}</strong>{/snippet}
+{#snippet ciName()}<strong>{m.ui_project_mains_ci()}</strong>{/snippet}
+{#snippet branchName()}<code>{page.data.project.main}</code>{/snippet}
+{#snippet raisedName()}<code>{RAISED}</code>{/snippet}
+{#snippet bugName()}<code>{BUG_PRODUCTION}</code>{/snippet}
+{#snippet days(n: number | null)}<strong
+		>{n === null ? '—' : m.project_days_value({ days: Math.round(n * 10) / 10 })}</strong
+	>{/snippet}
+{#snippet leadValue()}{@render days(data.leadDays)}{/snippet}
+{#snippet cycleValue()}{@render days(data.cycleDays)}{/snippet}
+
+<svelte:head
+	><title>{m.project_delivery_title({ project: page.data.project.name })}</title></svelte:head
+>
 
 <p class="muted small">
-	How this project moves, against its own past. Counts are shown as counts until there are enough
-	for a rate, and there are no targets. Deploys of a Project Magic edit change nothing that runs, so
-	they are left out.
+	{m.ui_project_how_this_project_moves_against()}
 </p>
 
 {#if data.nothing}
 	<section class="panel">
-		<h2>Nothing to measure yet</h2>
-		<p>These figures fill in by themselves as work reaches production:</p>
+		<h2>{m.ui_project_nothing_to_measure_yet()}</h2>
+		<p>{m.ui_project_these_figures_fill_in_by()}</p>
 		<ul>
-			<li>
-				<strong>Deploys, lead time and failures</strong> once GitHub records production deployments. Vercel
-				and many other hosts record them, and so does a GitHub Actions job with a production environment.
-			</li>
-			<li><strong>Throughput</strong> once items ship.</li>
-			<li>
-				<strong>Main’s CI</strong> once GitHub Actions runs on
-				<code>{page.data.project.main}</code>.
-			</li>
+			<li><Words message={m.project_after_deploys} parts={{ deploys: deploysName }} /></li>
+			<li><Words message={m.project_after_throughput} parts={{ throughput: throughputName }} /></li>
+			<li><Words message={m.project_after_ci} parts={{ ci: ciName, branch: branchName }} /></li>
 		</ul>
-		<p class="muted small">They are read each time the project syncs.</p>
+		<p class="muted small">{m.ui_project_they_are_read_each_time()}</p>
 	</section>
 {:else}
 	<section id="deploys">
-		<h2>Deploys</h2>
+		<h2>{m.ui_project_deploys_2()}</h2>
 		<p>
-			<strong>{data.deploysThisWeek}</strong> this week ·
-			<a href={data.githubDeployments}>{data.realDeploys} production deploys</a>
-			in 120 days{#if data.editDeploysLeftOut}
-				<span class="muted"> ({data.editDeploysLeftOut} of edits left out)</span>{/if}
+			<strong>{data.deploysThisWeek}</strong>
+			{m.project_deploys_week()}
+			<a href={data.githubDeployments}
+				>{m.project_production_deploys({ count: data.realDeploys })}</a
+			>
+			{m.project_in_120_days()}{#if data.editDeploysLeftOut}
+				<span class="muted">
+					{m.project_edits_left_out({ count: data.editDeploysLeftOut })}</span
+				>{/if}
 		</p>
 		{#if any(data.deploysPerWeek)}<WeekBars
 				points={data.deploysPerWeek}
-				label="Production deploys"
+				label={m.ui_project_production_deploys()}
 			/>{/if}
 	</section>
 
 	<section id="lead">
-		<h2>Lead time for changes</h2>
+		<h2>{m.ui_project_lead_time_for_changes()}</h2>
 		<p>
-			<strong>{duration(data.leadTimeHours)}</strong> median, merged PRs in 4 weeks, from the first commit
-			to the production deploy
+			<strong>{duration(data.leadTimeHours)}</strong>
+			{m.project_lead_median()}
 		</p>
 		{#if data.leadTimes.length}
 			<ul class="evidence">
@@ -76,17 +92,18 @@
 	</section>
 
 	<section id="failure">
-		<h2>Change failure</h2>
+		<h2>{m.ui_project_change_failure()}</h2>
 		<p>
-			<strong>{rate(data.failure)}</strong> production bug fixes over production deploys, 4 weeks
+			<strong>{rate(data.failure)}</strong>
+			{m.project_failure_over()}
 		</p>
 	</section>
 
 	<section id="restore">
-		<h2>Time to restore</h2>
+		<h2>{m.ui_project_time_to_restore()}</h2>
 		<p>
-			<strong>{duration(data.medianRestoreHours)}</strong> median, from <code>Raised:</code> (or the fix's
-			first commit) to the production deploy
+			<strong>{duration(data.medianRestoreHours)}</strong>
+			<Words message={m.project_restore_median} parts={{ raised: raisedName }} />
 		</p>
 		{#if data.restores.length}
 			<ul class="evidence">
@@ -99,12 +116,19 @@
 						>
 						{r.title}
 						<span class="muted"
-							>{r.hours === null ? 'not deployed yet' : duration(r.hours)} · from {r.from}</span
+							>{r.hours === null ? m.project_not_deployed() : duration(r.hours)}
+							{m.project_from({ branch: r.from })}</span
 						>
 						{#each r.behind as a (a.itemId)}
 							<div class="muted small">
-								<a href="/p/{repo}/i/{encodeURIComponent(a.itemId)}"><code>{a.itemId}</code></a> was
-								accepted {a.by ? `by @${a.by} under` : 'by'} the rule “{a.rule}”
+								{#snippet itemLink()}<a href="/p/{repo}/i/{encodeURIComponent(a.itemId)}"
+										><code>{a.itemId}</code></a
+									>{/snippet}
+								<Words
+									message={a.by ? m.project_accepted_under_rule : m.project_accepted_by_rule}
+									parts={{ item: itemLink }}
+									values={{ who: `@${a.by ?? ''}`, rule: a.rule }}
+								/>
 							</div>
 						{/each}
 					</li>
@@ -112,34 +136,30 @@
 			</ul>
 		{:else}
 			<p class="muted small">
-				No pull request says <code>Bug: production</code> yet.
+				<Words message={m.project_no_bug_prs} parts={{ marker: bugName }} />
 			</p>
 		{/if}
 	</section>
 
 	<section id="throughput">
-		<h2>Throughput</h2>
-		<p class="muted small">Items shipped a week, weighted by size (S = 1, M = 3, L = 8).</p>
+		<h2>{m.ui_project_throughput()}</h2>
+		<p class="muted small">{m.ui_project_items_shipped_a_week_weighted()}</p>
 		{#if any(data.throughput)}<WeekBars
 				points={data.throughput}
-				label="Size-weighted items shipped"
+				label={m.ui_project_size_weighted_items_shipped()}
 			/>{/if}
 		<p>
-			Item lead time <strong
-				>{data.leadDays === null ? '—' : `${Math.round(data.leadDays * 10) / 10} days`}</strong
-			>, cycle time
-			<strong
-				>{data.cycleDays === null ? '—' : `${Math.round(data.cycleDays * 10) / 10} days`}</strong
-			>
-			<span class="muted"> (median of {data.itemsTimed} items shipped in 4 weeks)</span>
+			<Words message={m.project_cycle} parts={{ lead: leadValue, cycle: cycleValue }} />
+			<span class="muted"> {m.project_median_shipped({ count: data.itemsTimed })}</span>
 		</p>
 	</section>
 
 	<section id="queue">
-		<h2>The founder queue</h2>
+		<h2>{m.ui_project_the_founder_queue()}</h2>
 		{#if data.founder.length}
 			<p>
-				<strong>{data.founder.length}</strong> built or blocked, waiting on a person, oldest first
+				<strong>{data.founder.length}</strong>
+				{m.project_waiting_person()}
 			</p>
 			<ul class="evidence">
 				{#each data.founder as f (f.id)}
@@ -148,42 +168,44 @@
 						{@html f.titleHtml}
 						<span class="muted"
 							>{f.status} · {f.days === null
-								? 'age unknown'
-								: `${f.days} day${f.days === 1 ? '' : 's'}`}</span
+								? m.project_age_unknown()
+								: m.project_age_days({ days: f.days })}</span
 						>
 						{#if f.waitingHtml}<div class="muted small">{@html f.waitingHtml}</div>{/if}
 					</li>
 				{/each}
 			</ul>
 		{:else}
-			<p class="muted">Nothing is waiting on a person.</p>
+			<p class="muted">{m.ui_project_nothing_is_waiting_on_a()}</p>
 		{/if}
 	</section>
 
 	<section id="health">
-		<h2>Main's CI</h2>
+		<h2>{m.ui_project_mains_ci_2()}</h2>
 		{#if data.health.runs || data.health.unstarted}
 			<p>
-				<a href={data.githubActions}>{data.health.runs} runs</a> in 4 weeks,
+				<a href={data.githubActions}>{m.project_ci_runs({ count: data.health.runs })}</a>
+				{m.project_in_4_weeks()}
 				{#if data.health.failRate !== null}<strong>{Math.round(data.health.failRate * 100)}%</strong
 					>
-					failed
+					{m.project_failed()}
 				{:else}
-					<strong>{data.health.failed}</strong> failed
+					<strong>{data.health.failed}</strong> {m.project_failed()}
 				{/if}
-				{#if data.health.redNow !== null}· <strong>red for {duration(data.health.redNow)}</strong>
-				{:else if data.health.longestRed !== null}· longest red stretch {duration(
-						data.health.longestRed
-					)}{/if}
+				{#if data.health.redNow !== null}· <strong
+						>{m.project_red_for({ time: duration(data.health.redNow) })}</strong
+					>
+				{:else if data.health.longestRed !== null}· {m.project_longest_red({
+						time: duration(data.health.longestRed)
+					})}{/if}
 			</p>
 			{#if data.health.unstarted}
 				<p class="muted small">
-					{data.health.unstarted} run{data.health.unstarted === 1 ? '' : 's'} never started (no job ran
-					a step, as when Actions billing fails). They are not counted as failures.
+					{m.project_unstarted({ count: data.health.unstarted })}
 				</p>
 			{/if}
 		{:else}
-			<p class="muted">No CI runs on main are stored.</p>
+			<p class="muted">{m.ui_project_no_ci_runs_on_main()}</p>
 		{/if}
 	</section>
 {/if}
