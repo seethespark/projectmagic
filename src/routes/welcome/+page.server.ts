@@ -1,11 +1,12 @@
 import { formatId, parseId } from '#lib/core/ids.ts';
-import { nameProblem, slugify, slugProblem } from '#lib/core/tenants.ts';
+import { chooseSlug, nameProblem, slugBase } from '#lib/core/tenants.ts';
 import { emailProblem } from '#lib/core/email.ts';
+import { db } from '#lib/server/db.ts';
 import { emailDeclined, emailPrompt, setEmail } from '#lib/server/email.ts';
 import { getSignup } from '#lib/server/platform.ts';
 import { acceptInvitation, invitationsFor } from '#lib/server/members.ts';
 import { errorBody, say, sayCode } from '#lib/text.ts';
-import { createTenant } from '#lib/server/tenants.ts';
+import { createTenant, type CreateResult } from '#lib/server/tenants.ts';
 import type { SessionUser } from '#lib/server/users.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
@@ -52,16 +53,30 @@ export const actions: Actions = {
 			});
 		const form = await request.formData();
 		const name = String(form.get('name') ?? '');
-		const slug = String(form.get('slug') ?? '').trim() || slugify(name);
 		// Optional (PM82); there is no field when they have been asked already.
 		const asked = form.has('email');
 		const email = String(form.get('email') ?? '').trim();
 		const bad = email ? emailProblem(email) : null;
-		const problem = nameProblem(name) ?? slugProblem(slug) ?? bad;
-		if (problem) return fail(400, { reason: say(problem), name, slug, email });
+		const problem = nameProblem(name) ?? bad;
+		if (problem) return fail(400, { reason: say(problem), name, email });
 		const status = signup === 'approval' && !admin ? 'pending' : 'active';
-		const made = await createTenant(locals.user!.id, name, slug, status);
-		if (!made.ok) return fail(400, { reason: made.reason, name, slug, email });
+		// The address is made from the name, so a valid name always works (PM81): a fallback when the
+		// name gives too little or a reserved word, a suffix when the address is taken, and a retry
+		// on the unique violation so two people creating at once both succeed. One query fetches
+		// every address the name could lead to.
+		const base = slugBase(name);
+		const rows = await db()<
+			{ slug: string }[]
+		>`select slug from tenant where deleted_at is null and slug like ${`${base}%`}`;
+		const taken = new Set(rows.map((r) => r.slug));
+		let slug = chooseSlug(name, (s) => taken.has(s));
+		let made: CreateResult = await createTenant(locals.user!.id, name, slug, status);
+		for (let i = 0; i < 5 && !made.ok && made.addressTaken; i++) {
+			taken.add(slug);
+			slug = chooseSlug(name, (s) => taken.has(s));
+			made = await createTenant(locals.user!.id, name, slug, status);
+		}
+		if (!made.ok) return fail(400, { reason: made.reason, name, email });
 		// The team is made whatever becomes of the email: the next page says if it needs attention.
 		if (email) await setEmail(locals.user!, email, url.origin);
 		else if (asked) await emailDeclined(locals.user!.id);

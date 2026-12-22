@@ -8,16 +8,38 @@ export type SignupMode = (typeof SIGNUP_MODES)[number];
 export const parseSignup = (v: unknown): SignupMode =>
 	(SIGNUP_MODES as readonly unknown[]).includes(v) ? (v as SignupMode) : 'closed';
 
-/** A slug suggested from a name: lower case, `a-z0-9-`, at most 40 characters. */
+/** A slug suggested from a name: lower case, `a-z0-9-`, at most 40 characters. Apostrophes are
+ * dropped first, so "Ana's Bakery" is `anas-bakery`, not `ana-s-bakery` (PM81). */
 export function slugify(name: string): string {
 	return name
 		.normalize('NFKD')
 		.replace(/[̀-ͯ]/g, '')
+		.replace(/['’]/g, '')
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, '-')
 		.replace(/^-+|-+$/g, '')
 		.slice(0, 40)
 		.replace(/-+$/, '');
+}
+
+/** The address a name starts from (PM81): its own slug, or `team` when that is too short or a
+ * reserved word. */
+export function slugBase(name: string): string {
+	const base = slugify(name);
+	return base.length >= 3 && !RESERVED.has(base) ? base : 'team';
+}
+
+/** A slug that works for any valid name (PM81): the name's own slug, or `team` when that is too
+ * short or a reserved word, then `-2`, `-3`, …, always within 40 characters, skipping any `taken`. */
+export function chooseSlug(name: string, taken: (slug: string) => boolean): string {
+	const first = slugBase(name);
+	if (!taken(first)) return first;
+	for (let n = 2; n < 1000; n++) {
+		const suffix = `-${n}`;
+		const candidate = `${first.slice(0, 40 - suffix.length).replace(/-+$/, '')}${suffix}`;
+		if (!taken(candidate)) return candidate;
+	}
+	return first;
 }
 
 const SLUG = /^[a-z0-9-]{3,40}$/;

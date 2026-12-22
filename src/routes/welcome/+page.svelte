@@ -2,7 +2,6 @@
 	import Words from '#lib/components/Words.svelte';
 	import { m, say } from '#lib/text.ts';
 	import { untrack } from 'svelte';
-	import { slugify } from '#lib/core/tenants.ts';
 
 	let { data, form } = $props();
 	// What was typed, kept when the form comes back with a problem.
@@ -11,11 +10,6 @@
 		return { name: f?.name ?? '', email: f?.email ?? '' };
 	});
 	let name = $state(typed.name);
-	let slug = $state('');
-	let touched = $state(false);
-	$effect(() => {
-		if (!touched) slug = slugify(name);
-	});
 </script>
 
 <svelte:head><title>{m.ui_welcome_welcome_project_magic()}</title></svelte:head>
@@ -70,19 +64,6 @@
 			<label>
 				<span>{m.ui_welcome_name()}</span>
 				<input type="text" name="name" bind:value={name} maxlength="80" required />
-			</label>
-			<label>
-				<span>{m.ui_welcome_address()}</span>
-				<input
-					type="text"
-					name="slug"
-					bind:value={slug}
-					oninput={() => (touched = true)}
-					maxlength="40"
-					pattern="[a-z0-9\-]+"
-					aria-describedby="slug-help"
-				/>
-				<small id="slug-help" class="muted">{m.ui_welcome_lower_case_letters_numbers_and()}</small>
 			</label>
 			{#if data.askEmail}
 				<label>

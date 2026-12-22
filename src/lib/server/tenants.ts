@@ -93,7 +93,13 @@ export async function audit(
 		values (${tenantId}, ${actorUserId}, ${action}, ${target}, ${data === null ? null : db().json(data as never)})`;
 }
 
-export type CreateResult = { ok: true; tenant: TenantInfo } | { ok: false; reason: string };
+export type CreateResult =
+	| { ok: true; tenant: TenantInfo }
+	| {
+			ok: false;
+			reason: string; /** The address was taken (a unique violation), so another may work. */
+			addressTaken?: boolean;
+	  };
 
 /** Creates a tenant with `userId` as its first admin (§3.2 step 1). `status` is `pending` when
  * sign-up waits for approval. The slug is unique and, while the tenant exists, never reused. */
@@ -136,7 +142,7 @@ export async function createTenant(
 		return made;
 	} catch (e) {
 		if ((e as { code?: string }).code === '23505')
-			return { ok: false, reason: sayCode('team.address_taken') };
+			return { ok: false, reason: sayCode('team.address_taken'), addressTaken: true };
 		throw e;
 	}
 }

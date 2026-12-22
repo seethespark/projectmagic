@@ -4,6 +4,7 @@
 	import { firstRead } from '#lib/first-read.ts';
 	import { lookAgain } from '#lib/background-refresh.svelte.ts';
 	import { ago, duration, plural, STATUS_ORDER } from '#lib/format.ts';
+	import { m } from '#lib/text.ts';
 
 	import type { Snippet } from 'svelte';
 	import type { Summary } from '#lib/server/summary.ts';
@@ -165,7 +166,9 @@
 						>{plural(c.delivery.bugs, 'production bug')} in 4 weeks</a
 					>
 					·
-					<a href="{c.base}/delivery#queue">{c.delivery.queue} in the queue</a>
+					<a href="{c.base}/delivery#queue"
+						>{m.ui_overview_waiting_on_a_person({ count: c.delivery.queue })}</a
+					>
 				</p>
 			{/if}
 

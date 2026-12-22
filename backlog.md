@@ -433,7 +433,7 @@ address at sign-up. The privacy policy names Postmark. Until `POSTMARK_SERVER_TO
 shows. It needs migration 019 (`make migrate`).
 
 ### PM81 Plain words on the pages a new person meets
-**Status:** todo · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** agent.mistral
+**Status:** built · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm81-plain-words` · **Waiting:** Nick's check · **Change:** customer
 
 Found by PM78. Change words only, except for the address:
 
@@ -444,6 +444,9 @@ Found by PM78. Change words only, except for the address:
 - `slugify` in `src/lib/core/tenants.ts` turns "Ana's Bakery" into `ana-s-bakery`: drop apostrophes first,
   both ' and ’.
 - **Epics**, when empty, explains `### EP1 Title` before what an epic is for.
+
+**Built:** all five, with `spec.md` and `help/connect-a-repository.md` updated in the same pull request.
+`npm run check`, `npm run lint` and `npx vitest --run` pass.
 
 ### PM22 Make the item form explain itself, and add Type
 **Status:** done · **Size:** S · **Type:** feature · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm22-form-hints-type` · **Change:** routine
