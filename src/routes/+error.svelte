@@ -6,43 +6,46 @@
 	import { CONTACT } from '#lib/site.ts';
 	import { m } from '#lib/text.ts';
 	import FeedbackButton from '#lib/components/FeedbackButton.svelte';
+	import Words from '#lib/components/Words.svelte';
 
 	let feedback = $state<ReturnType<typeof FeedbackButton> | null>(null);
 	const status = $derived(page.status);
 	const ref = $derived(page.error?.ref ?? null);
 	const title = $derived(
 		status === 404
-			? 'Not found'
+			? m.ui_error_not_found()
 			: status === 403
-				? 'Not allowed'
+				? m.ui_error_not_allowed()
 				: status === 401
-					? 'Sign in first'
-					: 'Something went wrong'
+					? m.ui_error_sign_in_first()
+					: m.ui_error_something_went_wrong()
 	);
 </script>
 
-<svelte:head><title>{title} · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_error_page_title({ title })}</title></svelte:head>
 
 <div class="error-page">
 	<p class="code muted">{status}</p>
 	<h1>{title}</h1>
 	<p>
 		{#if status === 404}
-			There’s nothing here, or it isn’t yours to see.
+			{m.ui_error_theres_nothing_here_or_it()}
 		{:else if status >= 500}
-			{page.error?.message ?? 'Something went wrong on our side.'} It has been recorded, and trying again
-			in a moment often works.
+			{m.ui_error_recorded({ message: page.error?.message ?? m.ui_error_our_side() })}
 		{:else}
 			{page.error?.message}
 		{/if}
 	</p>
 	{#if ref}
-		<p class="ref">Reference <code>{ref}</code></p>
+		{#snippet reference()}<code>{ref}</code>{/snippet}
+		<p class="ref"><Words message={m.ui_error_reference} parts={{ reference }} /></p>
 	{/if}
 	<div class="actions">
-		<a class="button primary" href="/">Go to the overview</a>
+		<a class="button primary" href="/">{m.ui_error_go_to_the_overview()}</a>
 		{#if status >= 500}
-			<button type="button" class="button" onclick={() => location.reload()}>Try again</button>
+			<button type="button" class="button" onclick={() => location.reload()}
+				>{m.ui_error_try_again()}</button
+			>
 			{#if page.data.user}
 				<button
 					type="button"

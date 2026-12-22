@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	// The For filter on the List and the Board (PM16). The value is a path, or `mine` for the
 	// signed-in person; assigneeMatches decides what each shows.
 	let {
@@ -16,10 +17,10 @@
 </script>
 
 <label
-	>For
+	>{m.ui_filter_for()}
 	<select {value} onchange={(e) => onchange(e.currentTarget.value)}>
-		<option value="">anyone</option>
-		{#if signedIn}<option value="mine">mine</option>{/if}
+		<option value="">{m.ui_filter_anyone()}</option>
+		{#if signedIn}<option value="mine">{m.ui_filter_mine()}</option>{/if}
 		{#each assignees as a (a)}<option value={a}>{label(a)}</option>{/each}
 	</select>
 </label>

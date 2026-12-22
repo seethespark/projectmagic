@@ -19,12 +19,14 @@
 <div class="page" class:wide>
 	{#if !page.data.user}
 		<header>
-			<a class="brand" href="/"><span class="mark">M</span><span>Project Magic</span></a>
+			<a class="brand" href="/"
+				><span class="mark">{m.ui_signin_m()}</span><span>{m.ui_signin_project_magic()}</span></a
+			>
 			<nav>
-				<a href="/demo">Demo</a>
+				<a href="/demo">{m.ui_public_demo()}</a>
 				<a href="/help">{m.help()}</a>
-				<a href="/#self-host">Self-host</a>
-				<a class="button" href="/signin">Sign in</a>
+				<a href="/#self-host">{m.ui_public_self_host()}</a>
+				<a class="button" href="/signin">{m.ui_signin_sign_in()}</a>
 			</nav>
 		</header>
 	{/if}
@@ -32,10 +34,13 @@
 	{@render children()}
 
 	<footer class="muted">
-		<span>Project Magic <a href="https://www.seethespark.com">by See The Spark</a></span>
+		<span
+			>{m.ui_public_project_magic()}
+			<a href="https://www.seethespark.com">{m.ui_public_by_see_the_spark()}</a></span
+		>
 		<nav>
-			<a href="/about">About</a>
-			<a href="/privacy">Privacy</a>
+			<a href="/about">{m.ui_public_about()}</a>
+			<a href="/privacy">{m.ui_public_privacy()}</a>
 			<a href="/help">{m.help()}</a>
 			<a href="mailto:{CONTACT}">{CONTACT}</a>
 		</nav>

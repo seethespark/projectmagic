@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import type { Snippet } from 'svelte';
 
 	// On a wide screen the filters sit in the row as they always did; on a phone they fold behind
@@ -14,7 +15,7 @@
 	aria-controls="filter-fields"
 	onclick={() => (open = !open)}
 >
-	Filters{active ? ` (${active})` : ''}
+	{active ? m.ui_filter_filters_count({ count: active }) : m.ui_filter_filters()}
 	<span aria-hidden="true">{open ? '▴' : '▾'}</span>
 </button>
 <div id="filter-fields" class="fields" class:open>{@render children()}</div>
