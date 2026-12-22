@@ -36,7 +36,7 @@ one when it clears.
 
 **Admin → Support** lists the latest emails and Slack messages: what each was, when, which team it was
 for, and whether it was sent. Who it went to is masked. If someone says their sign-in link or invitation
-never came, look here: *Refused* means the mail service would not send to that address, *Not set up* that
+never came, look here: *Refused* means the mail service or Slack said no (an address that bounced, or an app no longer in the workspace), *Not set up* that
 email is off in **Admin → Settings**, and *Sent* that it left Project Magic, so their spam folder is next.
 
 Sign-in links and the words of a repository are never kept. A record is removed after 400 days, or 90 for

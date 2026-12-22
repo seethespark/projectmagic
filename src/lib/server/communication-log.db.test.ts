@@ -129,13 +129,20 @@ describe.skipIf(!sql)('communication log', () => {
 		expect((await rows())[0]).toMatchObject({ recipient: null, subject: null });
 	});
 
-	it('forgets a Slack user when the person unlinks, and knows whose a reply was', async () => {
+	it('forgets a Slack user when the person unlinks', async () => {
 		await sql!`insert into slack_link (account_id, slack_team_id, slack_user_id) values (${account}, 'T1', 'U1')`;
-		await L.logged({ kind: 'slack_reply', channel: 'slack', recipient: 'U1' }, send);
-		const [r] = await sql!<{ account_id: string }[]>`select account_id from communication_log`;
-		expect(r.account_id).toBe(account);
+		await L.logged(
+			{ kind: 'slack_reply', channel: 'slack', recipient: 'U1', accountId: account },
+			send
+		);
 		await sql!`update slack_link set deleted_at = now()`;
 		expect((await rows())[0].recipient).toBeNull();
+	});
+
+	it('keeps no address or Slack user for someone with no account', async () => {
+		// Nothing could ever clear it: they can't remove or unlink what they don't have.
+		await L.logged({ kind: 'slack_reply', channel: 'slack', recipient: 'U1' }, send);
+		expect((await rows())[0]).toMatchObject({ recipient: null, outcome: 'sent' });
 	});
 
 	it('is cleared when its person is erased, with any row whose words name them', async () => {

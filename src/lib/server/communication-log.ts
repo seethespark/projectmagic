@@ -33,15 +33,13 @@ const noTable = (e: unknown) => (e as { code?: string }).code === '42P01';
 async function open(m: Message): Promise<string | null> {
 	const { category, body } = KINDS[m.kind];
 	try {
-		const slackUser = m.channel === 'slack' ? (m.recipient ?? null) : null;
+		// Who it went to is kept only with something that will clear it: their account or their invitation.
+		const recipient = m.accountId || m.invitationId ? (m.recipient ?? null) : null;
 		const [r] = await db()<{ id: string }[]>`
 			insert into communication_log
 				(kind, category, channel, account_id, tenant_id, invitation_id, recipient, subject, body)
-			values (${m.kind}, ${category}, ${m.channel},
-				coalesce(${m.accountId ?? null}::uuid, (select account_id from slack_link
-					where slack_user_id = ${slackUser} and deleted_at is null limit 1)),
-				${m.tenantId ?? null}, ${m.invitationId ?? null}, ${m.recipient ?? null}, ${m.subject ?? null},
-				${body ? (m.body ?? null) : null})
+			values (${m.kind}, ${category}, ${m.channel}, ${m.accountId ?? null}, ${m.tenantId ?? null},
+				${m.invitationId ?? null}, ${recipient}, ${m.subject ?? null}, ${body ? (m.body ?? null) : null})
 			returning communication_log_id as id`;
 		return r.id;
 	} catch (e) {

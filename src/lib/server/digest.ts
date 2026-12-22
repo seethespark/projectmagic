@@ -1,7 +1,7 @@
 // The daily digest (PM39): what waits on a person across a tenant's projects, posted to the Slack
 // incoming webhook a tenant admin set. Sent by the daily cron after the sync, at most once a day,
 // and never when nothing waits.
-import { logged } from './communication-log.ts';
+import { logged, NotSent } from './communication-log.ts';
 import { sayCode } from '#lib/text.ts';
 import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { founderQueue } from '#lib/core/delivery.ts';
@@ -135,13 +135,16 @@ async function deliver(webhook: string, message: { text: string }): Promise<void
 		body: JSON.stringify(message),
 		signal: AbortSignal.timeout(10_000)
 	});
-	if (!res.ok)
-		throw new Error(
-			sayCode('slack.webhook_refused', {
-				status: res.status,
-				said: (await res.text()).slice(0, 200)
-			})
-		);
+	if (!res.ok) {
+		const said = sayCode('slack.webhook_refused', {
+			status: res.status,
+			said: (await res.text()).slice(0, 200)
+		});
+		// A 4xx is Slack saying no; anything else, or being told to slow down, is a failure.
+		if (res.status >= 400 && res.status < 500 && res.status !== 429)
+			throw new NotSent('refused', said);
+		throw new Error(said);
+	}
 }
 
 /** Sends one tenant's digest now (the settings page's *Send now*). False when nothing waits. */

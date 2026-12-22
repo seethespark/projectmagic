@@ -2,7 +2,7 @@
 // their own Slack account by signing in with Slack, never by a matching name or address; and each
 // morning the app sends each of them a direct message of what waits on them, across the teams that
 // added it to that workspace. Off unless `slack.on`, with the app's ID and secret.
-import { logged } from './communication-log.ts';
+import { logged, NotSent } from './communication-log.ts';
 import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
 import { isOn, sessionSecret, text } from './settings.ts';
 import { formatId, parseId } from '#lib/core/ids.ts';
@@ -31,12 +31,13 @@ export const slackOn = () =>
 	isOn('slack.on') && !!(text('slack.client_id') && text('slack.client_secret'));
 
 /** Slack's refusal: its `error` code, such as `invalid_auth` or `channel_not_found`. */
-export class SlackRefused extends Error {
+export class SlackRefused extends NotSent {
 	constructor(
 		readonly method: string,
 		readonly code: string
 	) {
-		super(`Slack refused ${method}: ${code}`);
+		// Being told to slow down is a failure to send, not a no.
+		super(code === 'ratelimited' ? 'failed' : 'refused', `Slack refused ${method}: ${code}`);
 	}
 	/** The bot token no longer works: the app was removed from the workspace, or the token revoked. */
 	get gone(): boolean {

@@ -238,7 +238,8 @@ export async function reply(responseUrl: string, text: string): Promise<void> {
 			body: JSON.stringify({ response_type: 'ephemeral', replace_original: false, text }),
 			signal: AbortSignal.timeout(10_000)
 		});
-		if (!res.ok) throw new NotSent('refused', `Slack said ${res.status}`);
+		if (!res.ok)
+			throw new NotSent(res.status < 500 ? 'refused' : 'failed', `Slack said ${res.status}`);
 	}).catch((e) => {
 		// The record says so; there is nobody left to tell.
 		if (!(e instanceof NotSent)) throw e;
