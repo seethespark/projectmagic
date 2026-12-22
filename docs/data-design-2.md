@@ -81,8 +81,9 @@ isn't one of PM90's logs, which live in their own schema.
     ones nobody accepted, so someone who never had an account is covered.
   - when a person removes or changes their address, or unlinks Slack, in the same transaction.
 - **A deleted team's rows are removed** by its 30-day purge. The privacy policy gains a line for this log in PM99.
-- **Erasure** (PM90's `erase_account`) clears `recipient`, `subject` and `error` on the account's rows and any sent to its
-  addresses.
+- **Erasure** (PM90's `erase_account`) clears `recipient`, `subject`, `body` and `error` on the account's rows and any sent
+  to its addresses. An alert goes to a shared channel and belongs to no account, yet can quote an error that names
+  someone, so any row whose words name the person is cleared too, with the check `error_occurrence` already gets.
 - **Shown** on *Admin → Support*: kind, channel, team, when, outcome. The recipient is masked (`d…@example.com`).
 
 ## 3. Service accounts and tokens (PM96)
