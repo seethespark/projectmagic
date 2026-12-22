@@ -215,3 +215,11 @@ Found on 2026-12-22: main's tests fail. When this repository was set up again (#
 `@AGENTS.md`, which has the *Project Magic* section, and set-up added the section to `CLAUDE.md` as well, because it
 looks for the heading in each file alone. An agent then reads the rules twice, and the two copies can drift. A
 `CLAUDE.md` that imports `AGENTS.md` should be left alone, as `AGENTS.md` has the section or is about to get it.
+
+### BUG24 Raise an item's shortcuts can't appear in Slack
+**Status:** built · **Waiting:** Nick's check in Slack · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-22 · **Epic:** EP3 · **For:** person · **Branch:** `feat/pm84-slack-manifest` · **Change:** customer
+
+Found while writing PM84's manifest. *Connect Slack* asks for the bot scopes `chat:write` and `im:write`, but Slack
+offers an app's shortcuts (PM69) only in a workspace that granted it `commands`. And the message shortcut's name,
+*Raise an item from this message*, is longer than the 24 characters Slack allows. Ask for `commands`, and call it
+*Raise this as an item*. A workspace connected before this uses *Connect again* once.

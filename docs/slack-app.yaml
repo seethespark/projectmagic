@@ -1,0 +1,53 @@
+# Project Magic's Slack app (PM84), as a Slack app manifest: everything the app needs except its keys.
+#
+# To make the app: api.slack.com/apps → Create New App → From a manifest, choose a workspace, and paste
+# this file. For your own copy of Project Magic, first change both projectmagic.work addresses to yours.
+# To change an app that exists: its page → App Manifest, paste, Save. The steps after that are in the
+# README, "Slack". `slack-manifest.test.ts` checks this file against the code.
+display_information:
+  name: Project Magic
+  description: What your coding agents have built, and what waits on you
+  long_description: >-
+    Project Magic shows what your coding agents are building across your GitHub repositories. Each
+    morning it sends you a direct message with what waits on you, and you can accept a built item or
+    send it back without leaving Slack. You can also raise a backlog item or a bug from any message.
+  background_color: '#1f2937'
+features:
+  app_home:
+    # The daily message arrives here. The app reads nothing people type to it.
+    home_tab_enabled: false
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: true
+  bot_user:
+    display_name: Project Magic
+    always_online: true
+  shortcuts:
+    - name: Raise an item
+      type: global
+      callback_id: raise
+      description: Add an item or a bug to one of your projects
+    - name: Raise this as an item
+      type: message
+      callback_id: raise_message
+      description: Start an item or a bug from this message
+oauth_config:
+  redirect_urls:
+    - https://projectmagic.work/slack/installed
+    - https://projectmagic.work/slack/linked
+    - https://www.projectmagic.work/slack/installed
+    - https://www.projectmagic.work/slack/linked
+  scopes:
+    bot:
+      - chat:write
+      - commands
+      - im:write
+    # Sign in with Slack, which is how a person links their account.
+    user:
+      - openid
+settings:
+  interactivity:
+    is_enabled: true
+    request_url: https://projectmagic.work/api/slack/interact
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
