@@ -232,7 +232,7 @@ offers an app's shortcuts (PM69) only in a workspace that granted it `commands`.
 *Raise this as an item*. A workspace connected before this uses *Connect again* once.
 
 ### BUG25 Nobody can sign in by email, or accept an invitation from its link
-**Status:** in progress · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 · **Epic:** EP3 · **For:** agent.claude.opus · **Branch:** `fix/bug25-email-links-origin`
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** production · **Raised:** 2026-12-22 · **Epic:** EP3 · **For:** person · **Branch:** `fix/bug25-email-links-origin` · **Change:** customer
 
 Found by PM100's browser tests; it has been so since PM70. Pressing *Sign in* on an emailed link, or *Join* on an
 invitation's page, answers "Cross-site POST form submissions are forbidden". Both pages ask the browser for

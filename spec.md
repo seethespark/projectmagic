@@ -1667,6 +1667,8 @@ Off until a tenant admin turns on *Members → People without a GitHub account*
 - **Signing in** is by a link from `/signin`, sent to the address if it is somebody's: the answer is the
   same either way, and the sending happens after it. The link (`/signin/email/[token]`) works once, for
   15 minutes; one a minute and five an hour are sent. Opening it changes nothing until its button is pressed.
+  That page and an invitation's ask for the referrer policy `same-origin`, which keeps the token in their address
+  from other sites. Never `no-referrer`: a browser then sends the page's own form with `Origin: null` (BUG25).
 - They can't create a tenant or connect GitHub, and aren't offered for @mentions.
 
 ### 11.2b Accept and Send back from Slack (PM43)
