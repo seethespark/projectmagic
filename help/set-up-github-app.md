@@ -33,18 +33,25 @@ Under *Repository permissions*:
 
 Under *Subscribe to events*, tick **Push**, **Pull request**, **Create** and **Delete**.
 
-## Copy its values into the environment
+## Enter its values
 
-| Variable | Where it comes from |
+| Setting | Where it comes from |
 | --- | --- |
-| `GITHUB_APP_ID` | *App ID*, on the App's page |
-| `GITHUB_CLIENT_ID` | *Client ID*, on the same page |
-| `GITHUB_CLIENT_SECRET` | **Generate a new client secret** |
-| `GITHUB_APP_PRIVATE_KEY` | **Generate a private key**, then the contents of the `.pem` file |
-| `GITHUB_APP_SLUG` | The end of the App's address, `github.com/apps/…` |
-| `GITHUB_WEBHOOK_SECRET` | The webhook secret you made above |
+| `github.app_id` | *App ID*, on the App's page |
+| `github.client_id` | *Client ID*, on the same page |
+| `github.client_secret` | **Generate a new client secret** |
+| `github.private_key` | **Generate a private key**, then the contents of the `.pem` file |
+| `github.app_slug` | The end of the App's address, `github.com/apps/…` |
+| `github.webhook_secret` | The webhook secret you made above |
 
-Deploy again so that they are read.
+On a new copy nobody can sign in yet, so enter each from the folder the app is installed in. It asks for the value:
+
+```sh
+make setting NAME=github.client_id
+```
+
+Set `session.secret` the same way, to the output of `openssl rand -hex 32`, and `admin.bootstrap_login` to your GitHub
+login. Once you have signed in, change any of them under **[Settings](/admin/settings)**.
 
 ## Check it
 

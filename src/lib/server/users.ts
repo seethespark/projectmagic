@@ -1,7 +1,8 @@
 // Who may sign in (specs/tenants.md §3.1): anyone with a GitHub account while sign-up is open or
 // waits for approval, and otherwise only people who already have an account row. The first
 // platform admin comes from BOOTSTRAP_ADMIN_GITHUB_LOGIN, on first sign-in, while none exists.
-import { BOOTSTRAP_ADMIN_GITHUB_LOGIN, TOKEN_ENCRYPTION_KEY } from '$app/env/private';
+import { TOKEN_ENCRYPTION_KEY } from '$app/env/private';
+import { text } from './settings.ts';
 import type { Membership, User } from '#lib/core/access.ts';
 import { encrypt } from './crypto.ts';
 import { change, write } from './actor.ts';
@@ -113,7 +114,7 @@ export async function signIn(
 			where github_id = ${gh.id} and deleted_at is null
 			returning account_id, github_id, github_login, name, platform_role, disabled_at`;
 		if (!row) {
-			const bootstrap = BOOTSTRAP_ADMIN_GITHUB_LOGIN?.toLowerCase() === gh.login.toLowerCase();
+			const bootstrap = text('admin.bootstrap_login')?.toLowerCase() === gh.login.toLowerCase();
 			// Serialise concurrent first sign-ins, so only one bootstrap admin is made.
 			await tx`lock table account in share row exclusive mode`;
 			const [{ admins }] = await tx<{ admins: number }[]>`

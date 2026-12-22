@@ -1,18 +1,11 @@
 // What the Operations tab, the tenant page, the alerts and /api/health read (PM51, PM55, PM56):
 // metadata about Project Magic's own health, never a tenant's content. Ids that reach the browser
 // (a project's, a tenant's) are written with formatId.
-import {
-	BILLING_PROVIDER,
-	CRON_SECRET,
-	GITHUB_APP_ID,
-	GITHUB_APP_PRIVATE_KEY,
-	GITHUB_APP_PRIVATE_KEY_PATH,
-	GITHUB_WEBHOOK_SECRET,
-	INFERENCE_PROVIDER,
-	SLACK_CLIENT_ID,
-	SLACK_CLIENT_SECRET,
-	SLACK_SIGNING_SECRET
-} from '$app/env/private';
+import { CRON_SECRET } from '$app/env/private';
+import { text } from './settings.ts';
+import { slackOn } from './slack.ts';
+import { configured as inferenceModel } from './inference.ts';
+import { billingOn } from './billing.ts';
 import { formatId, isUuid } from '#lib/core/ids.ts';
 import { migrationDrift, type CronStep, type OpsSnapshot } from '#lib/core/ops.ts';
 import { db } from './db.ts';
@@ -354,13 +347,13 @@ export async function now(): Promise<Now> {
 			shipped: SHIPPED.length
 		},
 		configured: {
-			'GitHub App': !!GITHUB_APP_ID && !!(GITHUB_APP_PRIVATE_KEY || GITHUB_APP_PRIVATE_KEY_PATH),
-			'Webhook secret': !!GITHUB_WEBHOOK_SECRET,
+			'GitHub App': !!text('github.app_id') && !!text('github.private_key'),
+			'Webhook secret': !!text('github.webhook_secret'),
 			'Cron secret': !!CRON_SECRET,
-			Model: !!INFERENCE_PROVIDER,
-			Billing: !!BILLING_PROVIDER,
-			'Slack app': !!(SLACK_CLIENT_ID && SLACK_CLIENT_SECRET),
-			'Slack signing secret': !!SLACK_SIGNING_SECRET
+			Model: !!inferenceModel(),
+			Billing: billingOn(),
+			'Slack app': slackOn(),
+			'Slack signing secret': !!text('slack.signing_secret')
 		},
 		cron: { lastStartedAt: cron?.startedAt ?? null, ok: cron?.ok ?? null }
 	};

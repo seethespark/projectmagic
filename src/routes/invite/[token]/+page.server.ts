@@ -1,4 +1,4 @@
-import { SESSION_SECRET } from '$app/env/private';
+import { sessionSecret } from '#lib/server/settings.ts';
 import { acceptByEmail, knownByEmail } from '#lib/server/email-people.ts';
 import { problem } from '#lib/core/problem.ts';
 import { acceptInvitation, invitationByToken } from '#lib/server/members.ts';
@@ -45,7 +45,7 @@ export const actions: Actions = {
 			const name = String((await request.formData()).get('name') ?? '');
 			const r = await acceptByEmail(params.token, name);
 			if (!r.ok) return fail(400, { problem: r.problem, name });
-			setSession(cookies, r.userId, SESSION_SECRET);
+			setSession(cookies, r.userId, sessionSecret());
 		}
 		redirect(303, '/');
 	}

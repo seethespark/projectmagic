@@ -21,7 +21,7 @@ const RECORDS = [
 	'sign_in_link',
 	'setup_state'
 ];
-/** Left to PM94. */
+/** `platform_setting` is read no more once `setting` is there; a later migration drops it (PM94). */
 const UNDESIGNED = ['platform_setting', 'schema_migration'];
 
 describe.skipIf(!sql)('the schema (standards.md §3, Data)', () => {

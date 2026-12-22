@@ -66,6 +66,7 @@ export default defineConfig(
 			'src/routes/tenant/members/+page.svelte',
 			'src/routes/admin/audit/changes/+page.svelte',
 			'src/routes/help/**/*.svelte',
+			'src/lib/components/ServiceSettings.svelte',
 			'src/lib/components/Words.svelte',
 			'src/lib/components/EmailPrompt.svelte',
 			'src/routes/billing/stub/\\[checkout\\]/+page.svelte',

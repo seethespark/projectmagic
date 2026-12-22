@@ -1,5 +1,5 @@
 // A sign-in link from an email (PM70). Opening it only shows the page: the button signs in.
-import { SESSION_SECRET } from '$app/env/private';
+import { sessionSecret } from '#lib/server/settings.ts';
 import { readSignIn, useSignIn } from '#lib/server/email-people.ts';
 import { localPath } from '#lib/server/edit-actions.ts';
 import { setSession } from '#lib/server/session.ts';
@@ -14,7 +14,7 @@ export const actions: Actions = {
 	default: async ({ params, cookies }) => {
 		const r = await useSignIn(params.token);
 		if (!r) return fail(410, { gone: true });
-		setSession(cookies, r.userId, SESSION_SECRET);
+		setSession(cookies, r.userId, sessionSecret());
 		redirect(303, (r.next && localPath(r.next)) ?? '/');
 	}
 };

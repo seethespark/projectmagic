@@ -9,14 +9,16 @@ GitHub account. It is sent through [Postmark](https://postmarkapp.com).
 2. Under **Sender Signatures**, add your domain, and add the DNS records it shows you.
 3. On the server's **API Tokens** page, copy the server token.
 
-## Copy its values into the environment
+## Enter its values
 
-| Variable | Value |
+Under **[Settings](/admin/settings)**, in *Email*:
+
+| Setting | Value |
 | --- | --- |
-| `POSTMARK_SERVER_TOKEN` | The server token |
-| `EMAIL_FROM` | A sender on the domain you verified, such as `Project Magic <pm@example.com>` |
+| Postmark server token | The server token |
+| Email sender | A sender on the domain you verified, such as `Project Magic <pm@example.com>` |
 
-Deploy again.
+Then turn *Email* on.
 
 ## Check it
 

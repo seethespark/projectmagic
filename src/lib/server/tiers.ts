@@ -2,12 +2,13 @@
 // §9.3). Tiers are data, never named in code. Changing a tier's limits applies to its tenants at once;
 // going down takes nothing away (§7.2): only adding more is refused, and projects over the limit stop
 // syncing. Every change is written to the audit log with the before and after.
+import { putSetting } from './settings.ts';
 import { formatId } from '#lib/core/ids.ts';
 import { QUOTAS, type Quota } from '#lib/core/plans.ts';
 import { change } from './actor.ts';
 import { db } from './db.ts';
 import { forgetAiCache } from './plans.ts';
-import { applyProjectLimit, loadPlanData, type PlanData } from './plan-queries.ts';
+import { applyProjectLimit, defaultTierId, loadPlanData, type PlanData } from './plan-queries.ts';
 import { sayCode } from '#lib/text.ts';
 
 type Sql = ReturnType<typeof db>;
@@ -125,10 +126,7 @@ export async function updateTier(
 ): Promise<Done> {
 	const n = name.trim();
 	if (!n || n.length > 40) return { ok: false, reason: sayCode('tier.name_length', { most: 40 }) };
-	const [def] = await db()<
-		{ value_json: unknown }[]
-	>`select value_json from platform_setting where key = 'default_tier'`;
-	if (!enabled && def?.value_json === id)
+	if (!enabled && (await defaultTierId(db())) === id)
 		return {
 			ok: false,
 			reason: sayCode('tier.default_stays')
@@ -247,16 +245,13 @@ export async function setDefaultTier(actor: string, tierId: string): Promise<Don
 		{ enabled: boolean }[]
 	>`select enabled from tier where tier_id = ${tierId} and deleted_at is null`;
 	if (!t?.enabled) return { ok: false, reason: sayCode('tier.choose_enabled') };
-	await change(async (tx) => {
-		const [before] = await tx<
-			{ value_json: unknown }[]
-		>`select value_json from platform_setting where key = 'default_tier'`;
-		await tx`insert into platform_setting (key, value_json, updated_by_account_id) values ('default_tier', ${tx.json(tierId)}, ${actor})
+	const before = await defaultTierId(db());
+	if (!(await putSetting('default_tier', tierId, actor)))
+		await db()`insert into platform_setting (key, value_json, updated_by_account_id) values ('default_tier', ${db().json(tierId)}, ${actor})
 			on conflict (key) do update set value_json = excluded.value_json, updated_by_account_id = excluded.updated_by_account_id`;
-		await audit(tx as never, actor, 'platform.default_tier', 'platform_setting:default_tier', {
-			before: before?.value_json ?? null,
-			after: tierId
-		});
+	await audit(db() as never, actor, 'platform.default_tier', 'setting:default_tier', {
+		before,
+		after: tierId
 	});
 	return { ok: true };
 }

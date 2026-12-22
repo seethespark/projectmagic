@@ -1,4 +1,4 @@
-.PHONY: install hooks screenshots dev test test-unit test-e2e check lint format build migrate seed erase sync generate standards
+.PHONY: install hooks screenshots dev test test-unit test-e2e check lint format build migrate setting seed erase sync generate standards
 
 install: node_modules hooks
 node_modules: package.json package-lock.json
@@ -40,6 +40,10 @@ screenshots: install
 # Applies migrations/*.sql to DATABASE_URL (from the environment or .env).
 migrate: install
 	node scripts/migrate.ts
+
+# Sets one service setting, from standard input, on DATABASE_URL (spec.md §11.3).
+setting: install
+	node scripts/setting.ts $(NAME)
 
 # Fills a local database with a demo team, its people and two projects (src/lib/server/seed.ts).
 # Refuses any database that isn't on this machine.

@@ -3,7 +3,7 @@
 // else is fetched by the sync. A delivery for a project whose tenant isn't active is recorded and
 // acknowledged, and starts no sync (specs/tenants.md §5). Each delivery records what came of it
 // (PM52), and one refused for its signature is counted, as that is usually a mismatched secret.
-import { GITHUB_WEBHOOK_SECRET } from '$app/env/private';
+import { text } from '#lib/server/settings.ts';
 import { write } from '#lib/server/actor.ts';
 import { db } from '#lib/server/db.ts';
 import { edits } from '#lib/server/edits.ts';
@@ -21,16 +21,12 @@ export const POST: RequestHandler = async ({ request }) => {
 	const body = await request.text();
 	const event = request.headers.get('x-github-event') ?? '';
 	const delivery = request.headers.get('x-github-delivery') ?? '';
-	if (!verifySignature(GITHUB_WEBHOOK_SECRET, body, request.headers.get('x-hub-signature-256'))) {
-		await failedAtMost(
-			'webhook signature',
-			{},
-			'The signature doesn’t match GITHUB_WEBHOOK_SECRET',
-			{
-				event,
-				delivery
-			}
-		);
+	const secret = text('github.webhook_secret');
+	if (!secret || !verifySignature(secret, body, request.headers.get('x-hub-signature-256'))) {
+		await failedAtMost('webhook signature', {}, 'The signature doesn’t match the webhook secret', {
+			event,
+			delivery
+		});
 		return json({ error: 'bad signature' }, { status: 401 });
 	}
 

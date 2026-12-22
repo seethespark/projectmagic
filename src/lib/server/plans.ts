@@ -1,13 +1,17 @@
 // A tenant's plan inside the app (specs/tenants.md §7): the pure resolution of plan-queries.ts with
 // this deployment's own limits as the declared defaults.
-import { INFERENCE_DAILY_TOKEN_LIMIT } from '$app/env/private';
+import { number } from './settings.ts';
 import { hasRoom, usageLevel, type Quota, type UsageLevel } from '#lib/core/plans.ts';
 import { db } from './db.ts';
 import { tenantPlan, tenantUsage, type TenantPlan, type Usage } from './plan-queries.ts';
 
 /** Where no tier or override sets a quota, the deployment's own limit applies. Today that is the
  * daily AI token limit from the environment, so a self-hosted copy behaves as before. */
-export const declared = { ai_tokens_daily: INFERENCE_DAILY_TOKEN_LIMIT ?? 50_000 };
+export const declared = {
+	get ai_tokens_daily() {
+		return number('inference.daily_token_limit');
+	}
+};
 
 export const planOf = (tenantId: string): Promise<TenantPlan> =>
 	tenantPlan(db(), tenantId, declared);

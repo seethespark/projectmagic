@@ -182,7 +182,7 @@ describe.skipIf(!sql)('Accept and Send back from Slack', () => {
 		expect(await seen()).toHaveLength(0);
 		for (let n = 0; n < 3; n++) await press({}, { ...sign('x'), 'x-slack-signature': 'v0=00' });
 		expect(await seen()).toEqual([
-			{ error: expect.stringContaining('doesn’t match SLACK_SIGNING_SECRET') }
+			{ error: expect.stringContaining('doesn’t match the Slack signing secret') }
 		]);
 	});
 

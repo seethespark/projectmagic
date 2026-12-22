@@ -1,6 +1,8 @@
 // Tenants as the database holds them (specs/tenants.md §4, §5): who belongs to which, which one a
 // request is made in, and the audit log. Every request has a current tenant, and every project
 // lookup takes it.
+import { defaultTierId } from './plan-queries.ts';
+import './settings.ts';
 import type { Ctx, Membership, Project, TenantContext, TenantRole } from '#lib/core/access.ts';
 import { change, write } from './actor.ts';
 import { db } from './db.ts';
@@ -100,12 +102,13 @@ export async function createTenant(
 	slug: string,
 	status: 'active' | 'pending'
 ): Promise<CreateResult> {
+	const tier = await defaultTierId(db());
 	try {
 		return await change(async (tx) => {
 			const [t] = await tx<{ id: string }[]>`
 				insert into tenant (slug, name, status, created_by_account_id, tier_id)
 				values (${slug}, ${name.trim()}, ${status}, ${userId},
-					(select (value_json #>> '{}')::uuid from platform_setting where key = 'default_tier'))
+					${tier})
 				returning tenant_id as id`;
 			await tx`insert into tenant_setting (tenant_id) values (${t.id})`;
 			await tx`insert into tenant_membership (tenant_id, account_id, role, source) values (${t.id}, ${userId}, 'admin', 'signup')`;

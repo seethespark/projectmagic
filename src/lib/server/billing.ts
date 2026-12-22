@@ -1,9 +1,9 @@
 // Billing (specs/tenants.md §7.3), ported from plinth: a checkout is an attempt; a subscription is a
 // relationship; the provider is the authority on its state. Only the stub provider exists, and it
 // takes no money. Reconcile is the one way state comes in, and it moves the tenant's tier.
-import { BILLING_PROVIDER, BILLING_STUB, VERCEL_ENV } from '$app/env/private';
+import { isOn, text } from './settings.ts';
 import { formatId } from '#lib/core/ids.ts';
-import { stubAvailable, tierFromSubscriptions, type SubscriptionStatus } from '#lib/core/plans.ts';
+import { tierFromSubscriptions, type SubscriptionStatus } from '#lib/core/plans.ts';
 import { errorText } from '#lib/core/ops.ts';
 import { write } from './actor.ts';
 import { db } from './db.ts';
@@ -102,10 +102,12 @@ export async function stubAbandon(ref: string): Promise<void> {
 }
 
 /** The configured provider, or null where billing is off. */
+/** Billing is switched on and has a provider that exists. */
+export const billingOn = () => isOn('billing.on') && text('billing.provider') === 'stub';
+
 export function provider(): BillingProvider | null {
-	return stubAvailable({ provider: BILLING_PROVIDER, stub: BILLING_STUB, vercelEnv: VERCEL_ENV })
-		? stubProvider
-		: null;
+	// Turning it on is the say-so that the stub, which takes no money, may run here (once BILLING_STUB).
+	return billingOn() ? stubProvider : null;
 }
 
 export type Started = { ok: true; url: string } | { ok: false; reason: string };

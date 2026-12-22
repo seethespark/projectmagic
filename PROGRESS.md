@@ -129,3 +129,9 @@ Sizes are rough: S is about half a day of agent work, M is a day or two.
   `CRON_SECRET` stays in the environment, as Vercel sends the cron's secret from there and nowhere else
   (`standards.md` §3), and the Insights API gives counts under 5 for `errors` and `jobs` (§6), because a fault seen
   once matters and neither names a person, team or project.
+- 2026-12-22 (PM94, built by Claude Sonnet at Nick's word; an Opus review is wanted): `setting` has a
+  `value_changed_at` column the approved design didn't, as the shadow log writes no row for an update that changes
+  only excluded columns, so a second change by the same admin would have left none. The GitHub App's values and the
+  session secret can be replaced and not cleared, which the design didn't say: clearing one would lock everyone out.
+  `CRON_SECRET` stays in the environment (approved departure). `platform_setting` is still there, read no more once
+  `setting` exists, for a later migration to drop.
