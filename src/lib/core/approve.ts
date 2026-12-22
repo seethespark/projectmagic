@@ -1,6 +1,6 @@
 // May the App approve this pull request in place of a person (PM71, spec §10.2a)? These rules are all
 // that stands in for the review GitHub asked for, so anything unexpected is a no.
-import { problem, type Code, type Params, type Problem } from './problem.ts';
+import { problem, type Code, type ParamsOf, type Problem } from './problem.ts';
 import { EDIT_BRANCH } from './branchref.ts';
 import type { Config } from './config.ts';
 
@@ -33,9 +33,9 @@ export function mayApprove(
 	commits: { sha: string }[],
 	known: { paths: string[]; ours: string[] }
 ): Decision {
-	const no = (code: Code, params?: Params): Decision => ({
+	const no = <C extends Code>(code: C, ...params: ParamsOf<C>): Decision => ({
 		ok: false,
-		why: problem(code, params)
+		why: problem(code, ...params)
 	});
 	if (pr.state !== 'open') return no('approve.not_open');
 	if (pr.draft) return no('approve.draft');

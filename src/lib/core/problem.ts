@@ -3,6 +3,8 @@
 // `error_` and the code with its dots as underscores, rendered at the edge in the reader's locale
 // (`#lib/text.ts`). A code is never renamed or reused: retire it, and add another.
 
+type Messages = typeof import('#lib/paraglide/messages.js');
+
 /** Every registered code. Add to the end of a group; never remove one that has shipped. */
 export const CODES = [
 	// Teams and their members
@@ -245,8 +247,17 @@ export type Problem = { code: Code; params?: Params };
 /** A code's form: lower-case words joined by underscores, in dotted groups, as `plinth`'s `code`. */
 export const CODE_FORM = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 
-export const problem = (code: Code, params?: Params): Problem =>
-	params ? { code, params } : { code };
+type Underscored<S extends string> = S extends `${infer A}.${infer B}`
+	? `${A}_${Underscored<B>}`
+	: S;
+type Inputs<C extends Code> = Parameters<Messages[`error_${Underscored<C>}`]>[0];
+/** What a code's message needs, from the message itself: left out, or misspelt, it doesn't compile. */
+export type ParamsOf<C extends Code> = keyof Inputs<C> extends never
+	? []
+	: [params: { [K in keyof Inputs<C>]: string | number }];
+
+export const problem = <C extends Code>(code: C, ...[params]: ParamsOf<C>): Problem =>
+	params ? { code, params: params as Params } : { code };
 
 /** The catalogue's id for a code's message. */
 export const messageId = (code: string) => `error_${code.replaceAll('.', '_')}`;

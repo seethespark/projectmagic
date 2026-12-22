@@ -447,6 +447,13 @@ describe('redact (BUG20)', () => {
 		expect(Date.now() - t0).toBeLessThan(500);
 	});
 
+	it('doesn’t slow down on a long run of joined words', () => {
+		const t0 = performance.now();
+		redact('a-'.repeat(8_000));
+		redact('a_'.repeat(8_000));
+		expect(performance.now() - t0).toBeLessThan(50);
+	});
+
 	it('keeps what says where it went wrong', () => {
 		const plain = "Cannot read properties of undefined (reading 'id') at /p/[repo] on PR 12";
 		expect(redact(plain)).toBe(plain);

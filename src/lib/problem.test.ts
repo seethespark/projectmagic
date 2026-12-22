@@ -2,8 +2,8 @@
 // code, or a message whose parameters aren't all filled.
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CODE_FORM, CODES, messageId, problem } from '#lib/core/problem.ts';
-import { say } from '#lib/text.ts';
+import { CODE_FORM, CODES, messageId } from '#lib/core/problem.ts';
+import { say, sayCode } from '#lib/text.ts';
 
 const catalogue: Record<string, string> = JSON.parse(readFileSync('messages/en-GB.json', 'utf8'));
 const paramsOf = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
@@ -47,10 +47,18 @@ describe('error codes and their messages', () => {
 	it('fill in every parameter a message names', () => {
 		for (const code of CODES) {
 			const names = paramsOf(catalogue[messageId(code)]);
-			const text = say(problem(code, Object.fromEntries(names.map((n) => [n, `<${n}>`]))));
+			const text = say({ code, params: Object.fromEntries(names.map((n) => [n, `<${n}>`])) });
 			for (const n of names) expect(text, code).toContain(`<${n}>`);
 			expect(text, code).not.toMatch(/\{\w+\}|undefined/);
 		}
+	});
+
+	it('don’t compile without what the message needs', () => {
+		// @ts-expect-error A code whose message names a parameter needs it (#189’s review).
+		expect(sayCode('form.type_to_confirm')).toContain('undefined');
+		// @ts-expect-error And by its own name.
+		expect(sayCode('form.type_to_confirm', { slug: 'acme' })).toContain('undefined');
+		expect(sayCode('form.type_to_confirm', { text: 'acme' })).toBe('Type acme exactly to confirm.');
 	});
 
 	it('says something for a code it doesn’t know', () => {
