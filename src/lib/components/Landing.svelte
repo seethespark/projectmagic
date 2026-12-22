@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Words from './Words.svelte';
+	import { m } from '#lib/text.ts';
 	import type { SignupMode } from '#lib/core/tenants.ts';
 	import { CONTACT, REPO } from '#lib/site.ts';
 	import PublicPage from './PublicPage.svelte';
@@ -33,97 +35,84 @@
 	];
 	const MOMENTS = [
 		{
-			when: 'An agent starts work',
-			tracker: 'It calls another system to find out what to do, and hopes the connection is up.',
-			repo: 'The backlog is in its checkout, beside the code it is about to change.'
+			when: m.ui_landing_moment_starts,
+			tracker: m.ui_landing_moment_starts_tracker,
+			repo: m.ui_landing_moment_starts_repo
 		},
 		{
-			when: 'It makes a decision',
-			tracker: 'The reason stays in a chat, unless someone copies it to the ticket.',
-			repo: 'The reason is written in the item, in the commit that acts on it.'
+			when: m.ui_landing_moment_decides,
+			tracker: m.ui_landing_moment_decides_tracker,
+			repo: m.ui_landing_moment_decides_repo
 		},
 		{
-			when: 'You review the work',
-			tracker: 'The code is in one place, and what it was meant to do is in another.',
-			repo: 'One pull request shows both, and you approve both.'
+			when: m.ui_landing_moment_reviews,
+			tracker: m.ui_landing_moment_reviews_tracker,
+			repo: m.ui_landing_moment_reviews_repo
 		},
 		{
-			when: 'It merges',
-			tracker: 'Someone remembers to move the ticket.',
-			repo: 'The backlog merges with it.'
+			when: m.ui_landing_moment_merges,
+			tracker: m.ui_landing_moment_merges_tracker,
+			repo: m.ui_landing_moment_merges_repo
 		},
 		{
-			when: 'A release breaks',
-			tracker: 'The ticket shows today’s text, whatever it said at the time.',
-			repo: 'Check out the tag, and you have the code and the backlog as they stood.'
+			when: m.ui_landing_moment_breaks,
+			tracker: m.ui_landing_moment_breaks_tracker,
+			repo: m.ui_landing_moment_breaks_repo
 		}
 	];
 	const cta = $derived(
 		signup === 'open'
 			? {
-					label: 'Start with GitHub',
-					note: 'Sign in with GitHub, name your team, connect your repositories.'
+					label: m.ui_landing_start(),
+					note: m.ui_landing_start_note()
 				}
 			: signup === 'approval'
 				? {
-						label: 'Request access with GitHub',
-						note: 'Project Magic is in early access: sign in with GitHub and name your team, and we switch it on.'
+						label: m.ui_landing_request(),
+						note: m.ui_landing_request_note()
 					}
 				: {
-						label: 'Sign in with GitHub',
-						note: 'For people with a team on Project Magic, or an invitation to one.'
+						label: m.ui_landing_sign_in(),
+						note: m.ui_landing_sign_in_note()
 					}
 	);
 </script>
 
 <svelte:head>
-	<title>Project Magic: your backlog, in the repository with your code</title>
-	<meta
-		name="description"
-		content="Keep the backlog in the repository, so agents and people change it in the same commits as the code. Project Magic reads every branch across your repositories and shows what is being built, what has stalled and what needs you."
-	/>
+	<title>{m.ui_landing_project_magic_your_backlog_in()}</title>
+	<meta name="description" content={m.ui_landing_description()} />
 </svelte:head>
 
 <PublicPage>
 	<section class="hero">
 		<div>
-			<h1>One version of the truth, for software products</h1>
+			<h1>{m.ui_landing_one_version_of_the_truth()}</h1>
 			<p class="lede">
-				Your backlog belongs in the repository, with the code it describes. Agents and people read
-				the same files and change them in the same commits, so there is no ticket in another system
-				to fall behind.
+				{m.ui_landing_your_backlog_belongs_in_the()}
 			</p>
 			<p class="ctas">
 				<a class="button primary" href="/signin">{cta.label}</a>
-				<a class="button" href="/demo">See a demo project</a>
+				<a class="button" href="/demo">{m.ui_landing_see_a_demo_project()}</a>
 			</p>
 			<p class="note muted">{cta.note}</p>
 		</div>
-		<Shot
-			name="overview"
-			href="/demo"
-			eager
-			alt="A project on the overview: how many items have each status, three waiting on you with their pull request and test results, and the branches in flight."
-		/>
+		<Shot name="overview" href="/demo" eager alt={m.ui_landing_a_project_on_the_overview()} />
 	</section>
 
 	<section class="why" id="why">
-		<h2>A separate tracker is a second copy of the truth</h2>
+		<h2>{m.ui_landing_a_separate_tracker_is_a()}</h2>
 		<div class="pair">
 			<div>
 				<p>
-					Someone has to keep it in step with the code. That was bearable when a ticket took a week.
-					An agent can finish several changes in an hour, and the tracker is soon describing a
-					product that no longer exists.
+					{m.ui_landing_someone_has_to_keep_it()}
 				</p>
 				<p>
-					In the repository there is nothing to keep in step. The backlog changes in the commit that
-					changes the code.
+					{m.ui_landing_in_the_repository_there_is()}
 				</p>
 			</div>
 			<figure class="commit">
 				<div class="diff">
-					<p class="message">Number invoices in sequence</p>
+					<p class="message">{m.ui_landing_number_invoices_in_sequence()}</p>
 					{#each COMMIT as f (f.file)}
 						<p class="file">{f.file}</p>
 						<pre><code
@@ -134,148 +123,130 @@
 					{/each}
 				</div>
 				<figcaption>
-					One commit: the work, the decision behind it, and where the item has got to.
+					{m.ui_landing_one_commit_the_work_the()}
 				</figcaption>
 			</figure>
 		</div>
 		<table>
 			<thead>
-				<tr><td></td><th scope="col">In a tracker</th><th scope="col">In the repository</th></tr>
+				<tr
+					><td></td><th scope="col">{m.ui_landing_in_a_tracker()}</th><th scope="col"
+						>{m.ui_landing_in_the_repository()}</th
+					></tr
+				>
 			</thead>
 			<tbody>
-				{#each MOMENTS as m (m.when)}
+				{#each MOMENTS as row, i (i)}
 					<tr>
-						<th scope="row">{m.when}</th>
-						<td data-label="In a tracker">{m.tracker}</td>
-						<td data-label="In the repository">{m.repo}</td>
+						<th scope="row">{row.when()}</th>
+						<td data-label={m.ui_landing_in_a_tracker()}>{row.tracker()}</td>
+						<td data-label={m.ui_landing_in_the_repository()}>{row.repo()}</td>
 					</tr>
 				{/each}
 			</tbody>
 		</table>
 		<div class="mcp">
-			<h3>Doesn’t an MCP link to the tracker solve this?</h3>
+			<h3>{m.ui_landing_doesnt_an_mcp_link_to()}</h3>
 			<p>
-				It lets an agent reach the second copy, while the connection holds. Connections drop and
-				sign-ins expire, and then the agent carries on without the backlog, or finishes the work and
-				never updates the ticket. A file in the checkout is always there.
+				{m.ui_landing_it_lets_an_agent_reach()}
 			</p>
 			<p>
-				Even when it works, a ticket has one status for everyone, while five agents are on five
-				branches. Updating it is a separate step that isn’t reviewed, merged or reverted with the
-				code.
+				{m.ui_landing_even_when_it_works_a()}
 			</p>
 		</div>
 		<figure class="quote">
 			<blockquote>
 				<p>
-					I found that legacy backlog management tools just couldn’t keep up with the pace of change
-					from the AI agents working. I started managing task ordering and design detail inside the
-					repo more and more.
+					{m.ui_landing_i_found_that_legacy_backlog()}
 				</p>
 			</blockquote>
-			<figcaption>Nick Whiteley, founder</figcaption>
+			<figcaption>{m.ui_about_nick_whiteley_founder()}</figcaption>
 		</figure>
 	</section>
 
 	<section class="reads" id="how">
-		<h2>Project Magic is how you read it all</h2>
+		<h2>{m.ui_landing_project_magic_is_how_you()}</h2>
 		<div>
 			<p>
-				Five agents on five branches means five versions of the backlog, each ahead of main in its
-				own way. Add a few repositories and nobody can hold it in their head.
+				{m.ui_landing_five_agents_on_five_branches()}
 			</p>
 			<p>
-				Project Magic reads them all and gives you one picture: what is being built, what has
-				stalled, and what needs a decision from you.
+				{m.ui_landing_project_magic_reads_them_all()}
 			</p>
 			<p>
-				Whatever you change here, such as a priority, an answer or an acceptance, is committed to
-				the repository as you. The agents find it where they already look.
+				{m.ui_landing_whatever_you_change_here_such()}
 			</p>
 			<p>
-				Nothing is locked in. Stop using Project Magic, and your backlog is still in your
-				repository.
+				{m.ui_landing_nothing_is_locked_in_stop()}
 			</p>
-			<p><a href="/demo/github/blob/main/backlog.md">Read the demo’s backlog file</a></p>
+			<p>
+				<a href="/demo/github/blob/main/backlog.md">{m.ui_landing_read_the_demos_backlog_file()}</a>
+			</p>
 		</div>
 	</section>
 
 	<section class="steps" id="start">
-		<h2>Getting started</h2>
+		<h2>{m.ui_landing_getting_started()}</h2>
 		<ol>
 			<li>
-				<h3>Connect GitHub</h3>
+				<h3>{m.ui_team_connect_github()}</h3>
 				<p>
-					Sign in, name your team, and choose the repositories to follow. Colleagues who can see
-					them on GitHub can join when they sign in.
+					{m.ui_landing_sign_in_name_your_team()}
 				</p>
 			</li>
 			<li>
-				<h3>Your agents are told how</h3>
-				<p>
-					Project Magic adds a <code>backlog.md</code> if there isn’t one, and instructions for
-					agents in <code>AGENTS.md</code> and <code>CLAUDE.md</code>. It does this in one pull
-					request, which it merges itself.
-				</p>
+				<h3>{m.ui_landing_your_agents_are_told_how()}</h3>
+				{#snippet backlog()}<code>{m.ui_about_backlog_md()}</code>{/snippet}
+				{#snippet agents()}<code>{m.ui_landing_agents_md()}</code>{/snippet}
+				{#snippet claude()}<code>{m.ui_landing_claude_md()}</code>{/snippet}
+				<p><Words message={m.ui_landing_adds} parts={{ backlog, agents, claude }} /></p>
 			</li>
 			<li>
-				<h3>Let the agents work</h3>
+				<h3>{m.ui_landing_let_the_agents_work()}</h3>
 				<p>
-					Project Magic follows each push. Accept what is built or send it back, and answer what is
-					blocked.
+					{m.ui_landing_project_magic_follows_each_push()}
 				</p>
 			</li>
 		</ol>
 	</section>
 
 	<section class="trust" id="trust">
-		<h2>What it reads, writes and keeps</h2>
+		<h2>{m.ui_landing_what_it_reads_writes_and()}</h2>
 		<dl>
-			<dt>Reads</dt>
+			<dt>{m.ui_landing_reads()}</dt>
 			<dd>
-				Only the repositories you choose: the backlog, the plan and the docs, branches, pull
-				requests, deployments and test runs.
+				{m.ui_landing_only_the_repositories_you_choose()}
 			</dd>
-			<dt>Writes</dt>
+			<dt>{m.ui_landing_writes()}</dt>
 			<dd>
-				The edits you make, as you, with your own GitHub permissions. They go through a pull request
-				that is merged straight away. Where your main branch needs a review first, they wait there
-				until someone merges it, or an admin can let Project Magic approve them. Connecting a
-				repository also adds the starter files above, once; what you already have isn’t changed,
-				apart from a section added to your agents’ instructions.
+				{m.ui_landing_the_edits_you_make_as()}
 			</dd>
-			<dt>Keeps</dt>
+			<dt>{m.ui_landing_keeps()}</dt>
 			<dd>
-				A copy of those files, which can be rebuilt from GitHub at any time, your GitHub login and
-				name, and your GitHub sign-in, encrypted.
+				{m.ui_landing_a_copy_of_those_files()}
 			</dd>
-			<dt>AI</dt>
+			<dt>{m.ui_landing_ai()}</dt>
 			<dd>
-				Asking a question, and suggesting a status for an item without one, send item text to a
-				model provider. A project can turn suggestions off, and each person can hide them and choose
-				not to ask.
+				{m.ui_landing_asking_a_question_and_suggesting()}
 			</dd>
 		</dl>
 	</section>
 
 	<section class="last">
 		<div>
-			<h2>Pricing</h2>
-			<p>
-				The Free tier allows 3 members and 3 projects. We intend to charge for larger hosted teams.
-				If you need more now, <a href="mailto:{CONTACT}">tell us</a>.
-			</p>
+			<h2>{m.ui_landing_pricing()}</h2>
+			{#snippet contact()}<a href="mailto:{CONTACT}">{m.ui_landing_tell_us()}</a>{/snippet}
+			<p><Words message={m.ui_landing_free_tier} parts={{ contact }} /></p>
 		</div>
 		<div id="self-host">
-			<h2>Or run your own copy</h2>
+			<h2>{m.ui_landing_or_run_your_own_copy()}</h2>
 			<p>
-				Project Magic is open source. You need a GitHub App, a Postgres database and somewhere to
-				host a SvelteKit app. Setting it up takes under an hour.
+				{m.ui_landing_project_magic_is_open_source()}
 			</p>
-			<p>
-				<a href="{REPO}#setting-up">Read the setup guide</a> or
-				<a href={REPO}>see the source on GitHub</a>.
-			</p>
+			{#snippet guide()}<a href="{REPO}#setting-up">{m.ui_landing_read_the_setup_guide()}</a
+				>{/snippet}
+			{#snippet source()}<a href={REPO}>{m.ui_landing_see_the_source_on_github()}</a>{/snippet}
+			<p><Words message={m.ui_landing_guide_or_source} parts={{ guide, source }} /></p>
 		</div>
 	</section>
 </PublicPage>

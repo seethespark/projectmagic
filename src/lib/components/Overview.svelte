@@ -1,9 +1,10 @@
 <script lang="ts">
+	import Words from './Words.svelte';
 	import Evidence from '#lib/components/Evidence.svelte';
 	import StatusPill from '#lib/components/StatusPill.svelte';
 	import { firstRead } from '#lib/first-read.ts';
 	import { lookAgain } from '#lib/background-refresh.svelte.ts';
-	import { ago, duration, plural, STATUS_ORDER } from '#lib/format.ts';
+	import { ago, duration, STATUS_ORDER } from '#lib/format.ts';
 	import { m } from '#lib/text.ts';
 
 	import type { Snippet } from 'svelte';
@@ -45,16 +46,16 @@
 	const inFlight = $derived(tracked.reduce((n, c) => n + c.inFlight.length, 0));
 </script>
 
-<svelte:head><title>Overview · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_over_overview_project_magic()}</title></svelte:head>
 
 <div class="head">
 	<div>
-		<h1>Overview</h1>
-		<p class="muted">What is planned, in flight and done, across every project.</p>
+		<h1>{m.ui_shell_overview()}</h1>
+		<p class="muted">{m.ui_over_what_is_planned_in_flight()}</p>
 	</div>
 	<p class="totals">
-		{plural(tracked.length, 'project')} · {inFlight} in flight ·
-		<strong>{waiting} waiting on you</strong>
+		{m.ui_over_projects({ count: tracked.length })} · {m.ui_over_in_flight({ count: inFlight })} ·
+		<strong>{m.ui_over_waiting_on_you({ count: waiting })}</strong>
 	</p>
 </div>
 
@@ -63,41 +64,36 @@
 {#if data.start}
 	<section class="panel start">
 		{#if data.start.pending}
-			<h2>Waiting for approval</h2>
+			<h2>{m.ui_over_waiting_for_approval()}</h2>
 			<p>
-				This team is waiting for a Project Magic administrator to approve it. Once it is approved,
-				you can connect GitHub here.
+				{m.ui_over_this_team_is_waiting_for()}
 			</p>
 		{:else if data.start.noAccess}
-			<h2>No projects for you yet</h2>
+			<h2>{m.ui_over_no_projects_for_you_yet()}</h2>
 			<p>
-				This team has projects, but you haven’t been given access to any of them. Ask one of its
-				admins.
+				{m.ui_over_this_team_has_projects_but()}
 			</p>
 		{:else if data.start.connected}
-			<h2>Adding your repositories</h2>
-			<p>
-				GitHub is connected. Its repositories appear here once their first sync has finished, which
-				usually takes a minute. If none appear, check which repositories the App can see on
-				<a href="/tenant/installations">Installations</a>.
-			</p>
+			<h2>{m.ui_over_adding_your_repositories()}</h2>
+			{#snippet installations()}<a href="/tenant/installations">{m.ui_admin_tab_installations()}</a
+				>{/snippet}
+			<p><Words message={m.ui_over_appear_after_sync} parts={{ installations }} /></p>
 		{:else if data.start.admin}
-			<h2>Next: connect GitHub</h2>
+			<h2>{m.ui_over_next_connect_github()}</h2>
 			<p>
-				Project Magic reads your projects from GitHub. Install the Project Magic App on your own
-				account or on an organisation you own, and choose the repositories it can see. GitHub then
-				brings you back here.
+				{m.ui_over_project_magic_reads_your_projects()}
 			</p>
 			<form method="POST" action="/tenant/installations/connect">
-				<button class="button primary">Install on a GitHub account</button>
+				<button class="button primary">{m.ui_team_install_on_a_github_account()}</button>
 			</form>
-			<p class="muted small">
-				Already installed it? <a href="/tenant/installations">Connect an existing installation</a>.
-			</p>
+			{#snippet connect()}<a href="/tenant/installations"
+					>{m.ui_over_connect_an_existing_installation()}</a
+				>{/snippet}
+			<p class="muted small"><Words message={m.ui_over_already_installed} parts={{ connect }} /></p>
 		{:else}
-			<h2>No projects yet</h2>
+			<h2>{m.ui_over_no_projects_yet()}</h2>
 			<p>
-				This team has not connected GitHub yet. Only a team admin can do that, so ask one of them.
+				{m.ui_over_this_team_has_not_connected()}
 			</p>
 		{/if}
 	</section>
@@ -109,8 +105,12 @@
 
 {#if reading.length}
 	<p class="reading" role="status">
-		Reading {@render names(reading)} for the first time. {reading.length === 1 ? 'It' : 'They'} will appear
-		here, usually within a minute.
+		{#snippet repos()}{@render names(reading)}{/snippet}
+		<Words
+			message={m.ui_over_reading}
+			parts={{ names: repos }}
+			values={{ count: reading.length }}
+		/>
 	</p>
 {/if}
 
@@ -122,26 +122,31 @@
 					<h2><a href={c.base}>{c.name}</a></h2>
 					{#if c.lastCommit}
 						<p class="muted small">
-							last commit {ago(c.lastCommit.at, data.now)} on <code>{c.lastCommit.branch}</code>
+							{#snippet branch()}<code>{c.lastCommit?.branch}</code>{/snippet}
+							<Words
+								message={m.ui_over_last_commit}
+								parts={{ branch }}
+								values={{ when: ago(c.lastCommit.at, data.now) }}
+							/>
 						</p>
 					{/if}
 				</div>
 				<div class="badges">
-					{#if c.pending}<span class="badge"
-							>{c.pending} pending edit{c.pending === 1 ? '' : 's'}</span
-						>{/if}
+					{#if c.pending}<span class="badge">{m.ui_over_pending({ count: c.pending })}</span>{/if}
 					{#if c.notices}<a class="badge warn" href="{c.base}#health"
-							>{plural(c.notices, 'notice')}</a
+							>{m.ui_over_notices({ count: c.notices })}</a
 						>{/if}
 				</div>
 			</div>
 
-			{#if c.lastError}<p class="error" role="alert">Last sync failed: {c.lastError}</p>{/if}
+			{#if c.lastError}<p class="error" role="alert">
+					{m.ui_over_sync_failed({ error: c.lastError })}
+				</p>{/if}
 
 			{#if c.fresh}
 				<p class="fresh">
-					It’s set up, with no items yet.
-					{#if c.canEdit}<a href={c.base}>Add the first item</a>{/if}
+					{m.ui_over_set_up_no_items()}
+					{#if c.canEdit}<a href={c.base}>{m.ui_first_add_the_first()}</a>{/if}
 				</p>
 			{:else}
 				<div class="counts">
@@ -150,21 +155,21 @@
 							><StatusPill status={s} /> {c.counts[s]}</a
 						>
 					{/each}
-					<span><StatusPill status="done" /> {c.done14} in 14 days</span>
+					<span><StatusPill status="done" /> {m.ui_over_done_14({ count: c.done14 })}</span>
 				</div>
 			{/if}
 
 			{#if c.delivery?.has && !(c.fresh && quiet(c.delivery))}
 				<p class="delivery small">
 					<a href="{c.base}/delivery#deploys"
-						>{plural(c.delivery.deploysThisWeek, 'deploy')} this week</a
+						>{m.ui_over_deploys({ count: c.delivery.deploysThisWeek })}</a
 					>
 					·
-					<a href="{c.base}/delivery#lead">lead time {duration(c.delivery.leadTimeHours)}</a>
-					·
-					<a href="{c.base}/delivery#restore"
-						>{plural(c.delivery.bugs, 'production bug')} in 4 weeks</a
+					<a href="{c.base}/delivery#lead"
+						>{m.ui_over_lead_time({ time: duration(c.delivery.leadTimeHours) })}</a
 					>
+					·
+					<a href="{c.base}/delivery#restore">{m.ui_over_bugs({ count: c.delivery.bugs })}</a>
 					·
 					<a href="{c.base}/delivery#queue"
 						>{m.ui_overview_waiting_on_a_person({ count: c.delivery.queue })}</a
@@ -176,10 +181,12 @@
 				<div class="block">
 					<div class="waiting-head">
 						<div class="label">
-							{c.waiting.length ? `Waiting on you · ${c.waitingCount}` : 'Ready to accept'}
+							{c.waiting.length
+								? m.ui_over_waiting_count({ count: c.waitingCount })
+								: m.ui_over_ready_to_accept()}
 						</div>
 						{#if c.canAccept && c.acceptable}<a class="small" href="{c.base}/accept"
-								>Accept {plural(c.acceptable, 'item')} together</a
+								>{m.ui_over_accept_together({ count: c.acceptable })}</a
 							>{/if}
 					</div>
 					{#if c.waiting.length}<ul class="waiting">
@@ -191,13 +198,15 @@
 										<form class="accept" method="POST" action="{c.base}/i/{w.id}/edit?/status">
 											<input type="hidden" name="status" value="done" />
 											<input type="hidden" name="back" value="/" />
-											<button class="button small" title="Mark {w.id} done">Accept</button>
+											<button class="button small" title={m.ui_item_mark_done({ id: w.id })}
+												>{m.ui_item_accept()}</button
+											>
 											<a
 												class="button small"
 												href="{c.base}/i/{w.id}#comment"
 												title={w.status === 'built'
-													? `Say what is wrong, and ${w.id} goes back to todo`
-													: `Say what is wrong, for the agent working on ${w.id}`}>Send back</a
+													? m.ui_item_send_back_built({ id: w.id })
+													: m.ui_item_send_back_other({ id: w.id })}>{m.ui_item_send_back()}</a
 											>
 										</form>
 									{/if}
@@ -213,7 +222,7 @@
 
 			{#if c.inFlight.length || !c.fresh}
 				<div class="block">
-					<div class="label">In flight · {c.inFlight.length}</div>
+					<div class="label">{m.ui_over_flight_count({ count: c.inFlight.length })}</div>
 					{#if c.inFlight.length}
 						<ul class="flight">
 							{#each c.inFlight as b (b.name)}
@@ -230,25 +239,28 @@
 											<span
 												>→ <a class="inferred" href="{c.base}/i/{b.inferred.id}"
 													><code>{b.inferred.id}</code> {b.inferred.title}</a
-												> <span class="muted">(inferred)</span></span
+												> <span class="muted">{m.ui_over_inferred()}</span></span
 											>
 										{:else if b.tasks.length}
-											<span>→ plan {b.tasks.join(', ')}</span>
+											<span>→ {m.ui_over_plan_tasks({ tasks: b.tasks.join(', ') })}</span>
 										{:else}
-											<span class="warn-text">not in the backlog</span>
+											<span class="warn-text">{m.ui_project_not_in_the_backlog()}</span>
 										{/if}
 									</div>
 									<div class="muted small">
-										{b.ahead} ahead · {b.behind} behind ·
-										{#if b.pr}<a href={b.pr.url}>PR #{b.pr.number}{b.pr.draft ? ' (draft)' : ''}</a
-											>{:else}no PR{/if}
+										{m.ui_item_ahead({ count: b.ahead })} · {m.ui_over_behind({ count: b.behind })} ·
+										{#if b.pr}<a href={b.pr.url}
+												>{b.pr.draft
+													? m.ui_over_draft_pr({ number: b.pr.number })
+													: m.ui_evidence_pr({ number: b.pr.number })}</a
+											>{:else}{m.ui_over_no_pr()}{/if}
 										· {ago(b.committedAt, data.now)} · “{b.message}”
 									</div>
 								</li>
 							{/each}
 						</ul>
 					{:else}
-						<p class="muted small">No branches with work on them.</p>
+						<p class="muted small">{m.ui_over_no_branches_with_work_on()}</p>
 					{/if}
 				</div>
 			{/if}
@@ -257,32 +269,36 @@
 				<div class="block">
 					<div class="plan-head">
 						<span>{c.plan.group}</span>
-						<span class="muted small">{c.plan.done} of {c.plan.total} done</span>
+						<span class="muted small"
+							>{m.ui_plan_done_of({ done: c.plan.done, total: c.plan.total })}</span
+						>
 					</div>
 					<div class="bar">
 						<span style="width: {(100 * c.plan.done) / Math.max(1, c.plan.total)}%"></span>
 					</div>
 					<p class="small">
-						<span class="label">Next</span>
+						<span class="label">{m.ui_over_next()}</span>
 						<a href="{c.base}/plan#task-{c.plan.next.number}"><code>{c.plan.next.number}</code></a>
 						<span class="next-title">{@html c.plan.next.titleHtml}</span>
 					</p>
 				</div>
 			{/if}
 
-			<p class="foot muted small">synced {ago(c.lastSyncAt, data.now)}</p>
+			<p class="foot muted small">{m.ui_demo_synced({ when: ago(c.lastSyncAt, data.now) })}</p>
 		</section>
 	{/each}
 </div>
 
 {#if others.length}
 	<p class="muted small others">
-		Also installed, without a backlog: {@render names(others)}.
+		{#snippet repos()}{@render names(others)}{/snippet}
+		<Words message={m.ui_over_also_installed} parts={{ names: repos }} />
 	</p>
 {/if}
 {#if unread.length}
 	<p class="muted small others">
-		Couldn’t be read yet: {@render names(unread)}. Open {unread.length === 1 ? 'it' : 'one'} to see why.
+		{#snippet repos()}{@render names(unread)}{/snippet}
+		<Words message={m.ui_over_unread} parts={{ names: repos }} values={{ count: unread.length }} />
 	</p>
 {/if}
 
