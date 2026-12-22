@@ -173,6 +173,9 @@ The file lives in the repository, where it is versioned and the agents can see i
 stores only access settings per project: whether it is hidden, pinned (§17.6), and who its members
 are (§11). Access is about people, not the repository, so it doesn't belong in the repository.
 
+**Backlog.md task folders (PM42, proposed).** Reading them, for a repository with no `backlog.md` items, is
+designed in `specs/backlog-md.md` and not built.
+
 ## 5. The conventions
 
 **This section is the contract between the agents and the tool.** `specs/conventions.md`
