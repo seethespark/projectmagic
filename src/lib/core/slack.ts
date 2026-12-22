@@ -4,6 +4,14 @@
 import { KIND, type DigestItem, type DigestProject } from './evidence.ts';
 import type { Notice } from './email.ts';
 
+/** What the bot may do in a workspace: write to people, in its own direct messages, and offer its
+ * shortcuts, which Slack shows only with `commands` (BUG24). `docs/slack-app.yaml` asks for the same. */
+export const SLACK_BOT_SCOPES = ['chat:write', 'commands', 'im:write'] as const;
+/** What a person's own sign-in gives: who they are in Slack, and nothing else. */
+export const SLACK_USER_SCOPES = ['openid'] as const;
+/** The shortcuts' `callback_id`s (PM69), as the app's manifest names them. */
+export const SHORTCUTS = { raise: 'raise', raiseMessage: 'raise_message' } as const;
+
 /** Items listed for a project before "and N more", as in the email. */
 const MOST = 20;
 /** Slack refuses a section over 3,000 characters; a project's list is cut before that. */

@@ -222,7 +222,7 @@ labels, this project's first with the id `EP3`; an epic with no title; a reposit
 
 
 ### PM84 Slack app manifest
-**Status:** todo · **For:** agent.claude.opus · **Epic:** EP3
+**Status:** built · **Waiting:** Nick's check in Slack · **For:** person · **Epic:** EP3 · **Branch:** `feat/pm84-slack-manifest` · **Size:** S · **Type:** chore · **Change:** customer
 
 PR #163 has instructions for setting up a new Slack app.  THis would be better stored as a repo artefact as a Slack manifest.  Create the manifest which can then be added into Slack. A person can then add the generated keys to settings or env vars.
 

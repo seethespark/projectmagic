@@ -13,6 +13,7 @@ import {
 import { failed } from '#lib/server/ops.ts';
 import { openRaise, raiseFromSlack, tell } from '#lib/server/slack-raise.ts';
 import { raiseProblem } from '#lib/core/raise.ts';
+import { SHORTCUTS } from '#lib/core/slack.ts';
 import type { TypeValue } from '#lib/core/meta.ts';
 import { waitUntil } from '@vercel/functions';
 import { json, text } from '@sveltejs/kit';
@@ -89,8 +90,8 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	// Raise an item (PM69): from the shortcut, or from a message's menu with its text and link.
 	if (
-		(p.type === 'shortcut' && p.callback_id === 'raise') ||
-		(p.type === 'message_action' && p.callback_id === 'raise_message')
+		(p.type === 'shortcut' && p.callback_id === SHORTCUTS.raise) ||
+		(p.type === 'message_action' && p.callback_id === SHORTCUTS.raiseMessage)
 	) {
 		if (!p.trigger_id) return text('');
 		const from =
