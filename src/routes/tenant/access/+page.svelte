@@ -1,54 +1,53 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { goto } from '$app/navigation';
 
 	let { data, form } = $props();
-	const FROM: Record<string, string> = {
-		admin: 'team admin',
-		manual: 'set by an admin',
-		github: 'from GitHub',
-		default: 'the default',
-		none: ''
+	const FROM: Record<string, () => string> = {
+		admin: m.access_from_admin,
+		manual: m.access_from_manual,
+		github: m.access_from_github,
+		default: m.access_from_default
 	};
 </script>
 
-<svelte:head><title>Access · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_team_access_project_magic()}</title></svelte:head>
 
 {#if form?.done}<p class="flash" role="status">{form.done}</p>{/if}
 {#if form?.reason}<p class="flash error" role="alert">{form.reason}</p>{/if}
 
 <form method="POST" action="?/mode" class="panel form">
-	<h2>How project roles are decided</h2>
+	<h2>{m.ui_team_how_project_roles_are_decided()}</h2>
 	<label class="check">
 		<input type="radio" name="access" value="github" checked={data.access === 'github'} />
 		<span>
-			<b>From GitHub.</b> A member's role on a project follows their permission on the repository: admin
-			or maintain is maintainer, push is editor, read or triage is viewer. It is read with their own sign-in
-			and refreshed hourly.
+			<b>{m.ui_team_from_github()}</b>
+			{m.access_from_github_explained()}
 		</span>
 	</label>
 	<label class="check">
 		<input type="radio" name="access" value="managed" checked={data.access === 'managed'} />
 		<span>
-			<b>Managed here.</b> Roles are only what admins set below. For people without GitHub access to the
-			repositories, such as a client following progress.
+			<b>{m.ui_team_managed_here()}</b>
+			{m.access_managed_explained()}
 		</span>
 	</label>
 	<label>
-		<span>With managed access, a project nobody set a role on gives members</span>
+		<span>{m.ui_team_with_managed_access_a_project()}</span>
 		<select name="default">
-			<option value="none" selected={data.defaultRole === 'none'}>no access</option>
-			<option value="viewer" selected={data.defaultRole === 'viewer'}>viewer</option>
-			<option value="editor" selected={data.defaultRole === 'editor'}>editor</option>
+			<option value="none" selected={data.defaultRole === 'none'}>{m.ui_team_no_access()}</option>
+			<option value="viewer" selected={data.defaultRole === 'viewer'}>{m.ui_team_viewer()}</option>
+			<option value="editor" selected={data.defaultRole === 'editor'}>{m.ui_team_editor()}</option>
 		</select>
 	</label>
-	<button class="button primary">Save</button>
+	<button class="button primary">{m.ui_team_save()}</button>
 </form>
 
 <section>
-	<h2>Roles on a project</h2>
+	<h2>{m.ui_team_roles_on_a_project()}</h2>
 	{#if data.project}
 		<label class="pick">
-			<span class="muted">Project</span>
+			<span class="muted">{m.ui_team_project()}</span>
 			<select
 				value={data.project.param}
 				onchange={(e) => goto(`?project=${encodeURIComponent(e.currentTarget.value)}`)}
@@ -57,63 +56,69 @@
 			</select>
 		</label>
 		<p class="muted small">
-			A role set here beats the one from GitHub or the default, up or down. GitHub still refuses a
-			write the person has no right to, except for someone with no GitHub account: the role here is
-			their only limit. As an editor they change the backlog and bugs, not documents or the plan.
+			{m.ui_team_a_role_set_here_beats()}
 		</p>
 		<p class="small">
-			<a href="/p/{data.project.param}/edits">Edits that need a review</a>
-			<span class="muted">where the main branch is protected.</span>
+			<a href="/p/{data.project.param}/edits">{m.ui_team_edits_that_need_a_review()}</a>
+			<span class="muted">{m.ui_team_where_the_main_branch_is()}</span>
 		</p>
 		<table class="data">
-			<thead><tr><th>Person</th><th>Role</th><th></th></tr></thead>
+			<thead><tr><th>{m.ui_team_person()}</th><th>{m.ui_team_role()}</th><th></th></tr></thead>
 			<tbody>
-				{#each data.members as m (m.userId)}
+				{#each data.members as member (member.userId)}
 					<tr>
 						<td
-							><b>{m.login}</b>
-							{#if m.tenantRole === 'admin'}<span class="pill">admin</span>{/if}
-							{#if m.byEmail}<span class="muted small">no GitHub account</span>{/if}</td
+							><b>{member.login}</b>
+							{#if member.tenantRole === 'admin'}<span class="pill">{m.ui_team_admin()}</span>{/if}
+							{#if member.byEmail}<span class="muted small">{m.ui_team_no_github_account()}</span
+								>{/if}</td
 						>
 						<td>
-							{#if m.source === 'admin'}
-								maintainer <span class="muted small">(team admin)</span>
+							{#if member.source === 'admin'}
+								{m.ui_team_maintainer()} <span class="muted small">{m.ui_team_team_admin()}</span>
 							{:else}
 								<form method="POST" action="?/role&project={data.project.param}" class="inline">
 									<input type="hidden" name="project" value={data.project.id} />
-									<input type="hidden" name="user" value={m.userId} />
+									<input type="hidden" name="user" value={member.userId} />
 									<select
 										name="role"
-										aria-label="Role of {m.login}"
+										aria-label={m.access_role_of({ name: member.login })}
 										onchange={(e) => e.currentTarget.form?.requestSubmit()}
 									>
-										<option value="none" selected={m.role === 'none'}>no access</option>
-										<option value="viewer" selected={m.role === 'viewer'}>viewer</option>
-										<option value="editor" selected={m.role === 'editor' && !m.mayAccept}
-											>editor</option
+										<option value="none" selected={member.role === 'none'}
+											>{m.ui_team_no_access()}</option
 										>
-										{#if m.byEmail}
-											<option value="editor+accept" selected={m.role === 'editor' && m.mayAccept}
-												>editor, can accept</option
+										<option value="viewer" selected={member.role === 'viewer'}
+											>{m.ui_team_viewer()}</option
+										>
+										<option value="editor" selected={member.role === 'editor' && !member.mayAccept}
+											>{m.ui_team_editor()}</option
+										>
+										{#if member.byEmail}
+											<option
+												value="editor+accept"
+												selected={member.role === 'editor' && member.mayAccept}
+												>{m.ui_team_editor_can_accept()}</option
 											>
 										{:else}
-											<option value="maintainer" selected={m.role === 'maintainer'}
-												>maintainer</option
+											<option value="maintainer" selected={member.role === 'maintainer'}
+												>{m.ui_team_maintainer()}</option
 											>
 										{/if}
 									</select>
-									<noscript><button class="button">Set</button></noscript>
-									{#if FROM[m.source]}<span class="muted small">{FROM[m.source]}</span>{/if}
+									<noscript><button class="button">{m.ui_team_set()}</button></noscript>
+									{#if FROM[member.source]}<span class="muted small">{FROM[member.source]()}</span
+										>{/if}
 								</form>
 							{/if}
 						</td>
 						<td>
-							{#if m.source === 'manual'}
+							{#if member.source === 'manual'}
 								<form method="POST" action="?/role&project={data.project.param}">
 									<input type="hidden" name="project" value={data.project.id} />
-									<input type="hidden" name="user" value={m.userId} />
+									<input type="hidden" name="user" value={member.userId} />
 									<input type="hidden" name="role" value="inherit" />
-									<button class="button">Clear override</button>
+									<button class="button">{m.ui_team_clear_override()}</button>
 								</form>
 							{/if}
 						</td>
@@ -122,7 +127,7 @@
 			</tbody>
 		</table>
 	{:else}
-		<p class="muted">No projects yet. Connect a GitHub account first.</p>
+		<p class="muted">{m.ui_team_no_projects_yet_connect_a()}</p>
 	{/if}
 </section>
 

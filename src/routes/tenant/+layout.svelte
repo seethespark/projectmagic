@@ -1,22 +1,23 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import Tabs from '#lib/components/Tabs.svelte';
 
 	let { children, data } = $props();
 </script>
 
 <div class="admin">
-	<h1>Team</h1>
+	<h1>{m.ui_team_team()}</h1>
 	<Tabs
-		label="Team"
+		label={m.ui_team_team()}
 		items={[
-			{ href: '/tenant', label: 'Overview' },
-			{ href: '/tenant/members', label: 'Members' },
-			{ href: '/tenant/access', label: 'Access' },
-			{ href: '/tenant/installations', label: 'Installations' },
-			{ href: '/tenant/billing', label: 'Plan & billing' },
-			{ href: '/tenant/settings', label: 'Settings' },
-			{ href: '/tenant/audit', label: 'Audit' },
-			{ href: '/tenant/delete', label: 'Delete team' }
+			{ href: '/tenant', label: m.team_tab_overview() },
+			{ href: '/tenant/members', label: m.team_tab_members() },
+			{ href: '/tenant/access', label: m.team_tab_access() },
+			{ href: '/tenant/installations', label: m.team_tab_installations() },
+			{ href: '/tenant/billing', label: m.team_tab_billing() },
+			{ href: '/tenant/settings', label: m.team_tab_settings() },
+			{ href: '/tenant/audit', label: m.team_tab_audit() },
+			{ href: '/tenant/delete', label: m.team_tab_delete() }
 		]}
 	/>
 	{#each data.planNotices as n (n)}<p class="flash warn" role="status">{n}</p>{/each}

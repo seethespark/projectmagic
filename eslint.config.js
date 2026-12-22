@@ -65,7 +65,27 @@ export default defineConfig(
 		files: [
 			'src/routes/tenant/members/+page.svelte',
 			'src/routes/admin/audit/changes/+page.svelte',
-			'src/routes/help/**/*.svelte'
+			'src/routes/help/**/*.svelte',
+			'src/lib/components/Words.svelte',
+			'src/lib/components/EmailPrompt.svelte',
+			'src/routes/billing/stub/\\[checkout\\]/+page.svelte',
+			'src/routes/email/confirm/\\[token\\]/+page.svelte',
+			'src/routes/email/unsubscribe/\\[token\\]/+page.svelte',
+			'src/routes/invite/\\[token\\]/+page.svelte',
+			'src/routes/settings/+page.svelte',
+			'src/routes/signin/+page.svelte',
+			'src/routes/signin/email/\\[token\\]/+page.svelte',
+			'src/routes/slack/installed/+page.svelte',
+			'src/routes/slack/linked/+page.svelte',
+			'src/routes/tenant/+layout.svelte',
+			'src/routes/tenant/+page.svelte',
+			'src/routes/tenant/access/+page.svelte',
+			'src/routes/tenant/audit/+page.svelte',
+			'src/routes/tenant/billing/+page.svelte',
+			'src/routes/tenant/delete/+page.svelte',
+			'src/routes/tenant/installations/+page.svelte',
+			'src/routes/tenant/settings/+page.svelte',
+			'src/routes/welcome/+page.svelte'
 		],
 		plugins: { projectmagic },
 		rules: { 'projectmagic/no-raw-text': 'error' }
