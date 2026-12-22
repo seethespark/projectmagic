@@ -1,6 +1,7 @@
 // Connecting GitHub accounts to a tenant (specs/tenants.md §3.2): the single-use state that brings
 // a person back from GitHub, and the checks that make a claim safe. The GitHub calls are passed
 // in, so the checks run against a plain database in tests.
+import { countEvent } from './events.ts';
 import { createHash } from 'node:crypto';
 import { randomToken } from './crypto.ts';
 import { change, write } from './actor.ts';
@@ -159,6 +160,7 @@ export async function claimInstallation(
 			ok: false,
 			reason: sayCode('installation.other_team')
 		};
+	await countEvent('installation.connected', 'github');
 	return { ok: true, installationId: String(installationId), accountLogin: inst.account_login };
 }
 

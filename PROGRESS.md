@@ -140,3 +140,8 @@ Sizes are rough: S is about half a day of agent work, M is a day or two.
   it; `communication_log` has `deleted_at`, which `standards.md` asks of every table, though a record is never
   logically deleted; a Slack reply to a button has no recipient, as Slack's reply address doesn't say who it is.
   Email words are in the catalogue and sent in en-GB: no account stores a locale, and there is only the one.
+- 2026-12-22 (PM96, PM97, built by Claude Sonnet at Nick's word; an Opus review is wanted): a feedback score or
+  comment takes its build from the deploys seen, as `feedback` records none; `feedback` gives no user id at all, where
+  the standard allows a pseudonymous one; `deploy.built_at` can be null, and the three new records have no `deleted_at`,
+  as with the other records. Vercel's deploys are noted by the app itself and its platform errors are not fed in
+  (approved, data design §5). "A digest opened" is counted as sent (`message.sent`): nothing in an email is tracked.

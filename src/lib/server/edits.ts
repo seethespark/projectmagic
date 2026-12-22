@@ -1,5 +1,6 @@
 // An edit from the app (spec §10): resolve where the backlog is, make the edit as the user,
 // record it, keep the PR's description current, remember what state the edits are in, and sync.
+import { countEvent } from './events.ts';
 import { EDIT_BRANCH } from '#lib/core/branchref.ts';
 import { SpliceError, type Op } from '#lib/core/splice.ts';
 import { parseConfig, type Config } from '#lib/core/config.ts';
@@ -86,6 +87,15 @@ async function caughtUp(project: ProjectRow, ref: string, oid: string): Promise<
 	return false;
 }
 
+/** Counts a change to an item (PM97): an acceptance as one, whatever else it changed. */
+const count = (op: Op) =>
+	op.op === 'edit' && op.accepted
+		? countEvent('item.accepted', 'person')
+		: countEvent(
+				'item.changed',
+				op.op === 'add' || op.op === 'edit' || op.op === 'comment' ? op.op : 'other'
+			);
+
 export async function edit(
 	user: SessionUser,
 	project: ProjectRow,
@@ -103,8 +113,11 @@ export async function edit(
 		if (why) throw new WriteError(say(why));
 	}
 	// Batch mode (PM25): the project allows it and this person chose it.
-	if (t.batchEdits && batching)
-		return { kind: 'queued', count: await queue(project.id, user.id, op, base, file) };
+	if (t.batchEdits && batching) {
+		const waiting = await queue(project.id, user.id, op, base, file);
+		await count(op);
+		return { kind: 'queued', count: waiting };
+	}
 	const change = backlogChange(op);
 	const { apply } = change;
 	if (!mayAccept)
@@ -115,10 +128,12 @@ export async function edit(
 			if (why) throw new SpliceError(why);
 			return next;
 		};
-	return perform(user, project, t, (gh, t) => applyChange(gh, t, change, base), {
+	const result = await perform(user, project, t, (gh, t) => applyChange(gh, t, change, base), {
 		op: opName(op),
 		item: itemId
 	});
+	if (result.kind === 'merged' || result.kind === 'pending') await count(op);
+	return result;
 }
 
 /**
@@ -571,6 +586,8 @@ export async function accept(
 		out.conflicts += conflicts;
 		if (result.kind === 'merged' || result.kind === 'pending') {
 			out.saved += applied.length;
+			for (let i = 0; i < applied.length; i++)
+				await countEvent('item.accepted', by ? 'person' : 'rule');
 			out.lagging ||= !!result.lagging;
 			out.pending ||= result.kind === 'pending';
 		}

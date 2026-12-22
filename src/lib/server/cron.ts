@@ -3,6 +3,7 @@
 // recorded step by step in cron_run, which the Operations tab and the alerts read. Vercel Cron calls
 // it through /api/cron/sync; a platform admin can run it from the Operations tab.
 import { purgeCommunicationLog } from './communication-log.ts';
+import { purgeInsights } from './insights.ts';
 import { errorText, type CronStep } from '#lib/core/ops.ts';
 import { m } from '#lib/text.ts';
 import { actAs } from './actor.ts';
@@ -105,7 +106,11 @@ async function run(trigger: 'cron' | 'admin'): Promise<CronResult> {
 			where outcome = 'running' and started_at < now() - interval '15 minutes'`;
 		await tidyEmailPeople();
 		return {
-			counts: { ...(await purgeOpsRecords()), communication_log: await purgeCommunicationLog() }
+			counts: {
+				...(await purgeOpsRecords()),
+				communication_log: await purgeCommunicationLog(),
+				insights: await purgeInsights()
+			}
 		};
 	});
 	// The provider is the authority on subscriptions: copy its state, and move tenants to their tier (§7.3).

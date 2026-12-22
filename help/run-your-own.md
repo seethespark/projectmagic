@@ -41,3 +41,15 @@ email is off in **Admin → Settings**, and *Sent* that it left Project Magic, s
 
 Sign-in links and the words of a repository are never kept. A record is removed after 400 days, or 90 for
 an alert.
+
+## Let an agent read how it is doing
+
+The Insights API at `/insights/v1/` answers five questions, as JSON: `feedback`, `errors`, `events`, `jobs`
+and `deploys`. Add `?days=` to look back further than 30 days, up to 400.
+
+In **Admin → Agents**, add an agent by name and copy its token, which is shown once. The agent sends it as
+`Authorization: Bearer …`. A token lasts 90 days; **New token** replaces it, and the old one works for one more
+day. **Remove** stops it at once.
+
+It gives counts and no names: no error messages, comments with names, addresses and numbers taken out, and
+small counts hidden where they could point at someone. Each call is recorded, and an agent may make 60 an hour.

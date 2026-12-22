@@ -2,6 +2,7 @@
 // Whoever opens such a link is taken to be the person, so it goes only to the address, never to the
 // admin who invited them or into a log. Opening one changes nothing, as mail scanners open links:
 // the page has a button.
+import { countEvent } from './events.ts';
 import { createHash } from 'node:crypto';
 import { waitUntil } from '@vercel/functions';
 import { BY_EMAIL_ROLES, type ProjectRole } from '#lib/core/access.ts';
@@ -138,7 +139,7 @@ export async function acceptByEmail(
 	if (!i?.email) return { ok: false, problem: problem('invitation.gone') };
 	const email = i.email;
 	try {
-		return await change(async (tx) => {
+		const joined = await change(async (tx) => {
 			let [u] = await tx<{ id: string; disabled_at: Date | null }[]>`
 				select account_id as id, disabled_at from account
 				where lower(login_email) = ${email.toLowerCase()} and deleted_at is null`;
@@ -164,6 +165,8 @@ export async function acceptByEmail(
 			if (!r.ok) throw new Refused(r.problem);
 			return { ok: true, userId } as const;
 		});
+		await countEvent('team.joined', 'email');
+		return joined;
 	} catch (e) {
 		if (e instanceof Refused) return { ok: false, problem: e.problem };
 		throw e;
@@ -224,7 +227,9 @@ export async function useSignIn(
 		where l.token_hash = ${hash(token)} and l.used_at is null and l.expires_at > now()
 			and u.account_id = l.account_id and u.disabled_at is null and u.deleted_at is null
 		returning l.account_id, l.next`;
-	return r ? { userId: String(r.account_id), next: r.next } : null;
+	if (!r) return null;
+	await countEvent('sign_in.completed', 'email');
+	return { userId: String(r.account_id), next: r.next };
 }
 
 /** For the cron: spent links go, and so do the addresses of invitations nobody accepted. */

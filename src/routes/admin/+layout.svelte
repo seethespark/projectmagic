@@ -22,6 +22,7 @@
 			{ href: '/admin/settings', label: 'Settings' },
 			{ href: '/admin/support', label: 'Support' },
 			{ href: '/admin/feedback', label: 'Feedback' },
+			{ href: '/admin/agents', label: 'Agents' },
 			{ href: '/admin/audit', label: 'Audit' }
 		]}
 	/>
