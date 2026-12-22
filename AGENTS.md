@@ -46,6 +46,8 @@ databases; each test file makes its own database (`src/lib/server/test-database.
 - **Words come from `messages/en-GB.json`, errors are registered codes** (`spec.md` §12.1): a new error is a
   code in `src/lib/core/problem.ts` with its message, and a component shows `m.<id>()` or `say(problem)`,
   never a literal.
+- **Help ships with the feature.** A change to what people see or do changes its page in `help/` in the same pull
+  request, and a new screen gets its line in `HELP_FOR` (`src/lib/core/help.ts`; `spec.md` §19.1).
 - **When an item is built,** the pull request's last commit sets its meta line to `built`, with
   `**Waiting:** Nick's check`, `**For:** person`, `**Branch:**` and `**Change:**`.
 

@@ -2,6 +2,9 @@
 	// Any error a page meets (PM48). A recorded one carries a reference, which the person can quote,
 	// and which the Feedback dialog takes with it so a report finds the record.
 	import { page } from '$app/state';
+	import { helpFor } from '#lib/core/help.ts';
+	import { CONTACT } from '#lib/site.ts';
+	import { m } from '#lib/text.ts';
 	import FeedbackButton from '#lib/components/FeedbackButton.svelte';
 
 	let feedback = $state<ReturnType<typeof FeedbackButton> | null>(null);
@@ -40,15 +43,26 @@
 		<a class="button primary" href="/">Go to the overview</a>
 		{#if status >= 500}
 			<button type="button" class="button" onclick={() => location.reload()}>Try again</button>
-			<button
-				type="button"
-				class="button"
-				onclick={() =>
-					feedback?.open(
-						`Something broke on ${page.url.pathname}${ref ? ` (reference ${ref})` : ''}: `
-					)}>Tell us what you were doing</button
-			>
+			{#if page.data.user}
+				<button
+					type="button"
+					class="button"
+					onclick={() =>
+						feedback?.open(
+							`Something broke on ${page.url.pathname}${ref ? ` (reference ${ref})` : ''}: `
+						)}>{m.problem_write_to_us()}</button
+				>
+			{:else}
+				<!-- Feedback needs a sign-in, so anyone else writes to us, with the reference (PM98). -->
+				<a
+					class="button"
+					href="mailto:{CONTACT}?subject={encodeURIComponent(
+						m.problem_report_subject({ ref: ref ?? '' }).trim()
+					)}">{m.problem_write_to_us()}</a
+				>
+			{/if}
 		{/if}
+		<a class="button" href={helpFor(null, status)}>{m.problem_get_help()}</a>
 	</div>
 </div>
 <FeedbackButton bind:this={feedback} trigger={false} />
