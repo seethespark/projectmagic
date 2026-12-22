@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Words from '#lib/components/Words.svelte';
+	import { m } from '#lib/text.ts';
 	import { page } from '$app/state';
 	import { ago } from '#lib/format.ts';
 
@@ -6,33 +8,36 @@
 	const g = $derived(data.group);
 </script>
 
-<svelte:head><title>Error · Operations · Admin · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_ops_error_operations_admin_project_magic()}</title></svelte:head>
 
 <p class="muted">
-	<a href="/admin/ops#errors">Operations</a> · <a href="/admin/ops/errors">Errors</a>
+	<a href="/admin/ops#errors">{m.ui_admin_operations()}</a> ·
+	<a href="/admin/ops/errors">{m.ui_ops_errors()}</a>
 </p>
 <section class="panel">
 	<h2 class="msg">{g.message}</h2>
 	<p class="muted">
-		<span class="pill">{g.source}</span> on <code>{g.route ?? 'no route'}</code> · {g.occurrences} time{g.occurrences ===
-		1
-			? ''
-			: 's'}, first {ago(g.firstSeen)}, last {ago(g.lastSeen)} · {g.hour} in the last hour, {g.day} in
-		the last day
-		{#if g.resolvedAt}· <span class="pill active">resolved {ago(g.resolvedAt)}</span>{/if}
+		<span class="pill">{g.source}</span>
+		{#snippet route()}<code>{g.route ?? m.ui_ops_no_route()}</code>{/snippet}
+		<Words message={m.ui_ops_on_route} parts={{ route }} />
+		· {m.ui_ops_occurred({ count: g.occurrences, first: ago(g.firstSeen), last: ago(g.lastSeen) })}
+		· {m.ui_ops_recent({ hour: g.hour, day: g.day })}
+		{#if g.resolvedAt}· <span class="pill active"
+				>{m.ui_ops_resolved_when({ when: ago(g.resolvedAt) })}</span
+			>{/if}
 	</p>
 	{#if !g.resolvedAt}
 		<form method="POST" action="/admin/ops?/fix">
 			<input type="hidden" name="action" value="resolve" />
 			<input type="hidden" name="fingerprint" value={g.fingerprint} />
 			<input type="hidden" name="back" value={page.url.pathname} />
-			<button class="button">Resolve</button>
-			<span class="muted small">Once it is fixed. It reopens if it happens again.</span>
+			<button class="button">{m.ui_ops_resolve()}</button>
+			<span class="muted small">{m.ui_ops_once_it_is_fixed_it()}</span>
 		</form>
 	{/if}
 </section>
 
-<h2>Occurrences</h2>
+<h2>{m.ui_ops_occurrences()}</h2>
 {#each data.occurrences as o (o.ref)}
 	<details class="occ" open={o.ref === data.ref || data.occurrences[0] === o}>
 		<summary>
@@ -41,11 +46,11 @@
 				>{ago(o.at)} · {o.method ?? ''}
 				{o.status ?? ''}{o.user ? ` · ${o.user}` : ''}{o.tenant ? ` · ${o.tenant}` : ''}{o.project
 					? ` · ${o.project}`
-					: ''}{o.version ? ` · build ${o.version}` : ''}</span
+					: ''}{o.version ? ` · ${m.ui_ops_build({ version: o.version })}` : ''}</span
 			>
 		</summary>
 		{#if o.message !== g.message}<p class="msg">{o.message}</p>{/if}
-		{#if o.stack}<pre>{o.stack}</pre>{:else}<p class="muted">No stack.</p>{/if}
+		{#if o.stack}<pre>{o.stack}</pre>{:else}<p class="muted">{m.ui_ops_no_stack()}</p>{/if}
 	</details>
 {/each}
 

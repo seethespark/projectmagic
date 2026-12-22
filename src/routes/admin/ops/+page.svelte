@@ -1,6 +1,8 @@
 <script lang="ts">
+	import Words from '#lib/components/Words.svelte';
+	import { m } from '#lib/text.ts';
 	import AttentionList from '#lib/components/AttentionList.svelte';
-	import { ago, plural } from '#lib/format.ts';
+	import { ago } from '#lib/format.ts';
 
 	let { data, form } = $props();
 	const n = $derived(data.now);
@@ -10,63 +12,70 @@
 		b.limit ? Math.round((b.remaining / b.limit) * 100) : 0;
 </script>
 
-<svelte:head><title>Operations · Admin · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_ops_operations_admin_project_magic()}</title></svelte:head>
 
 <section class="block" id="attention">
-	<h2>Needs attention</h2>
+	<h2>{m.ui_ops_needs_attention()}</h2>
 	<AttentionList items={data.attention} />
 </section>
 
 <section class="block" id="now">
-	<h2>Now</h2>
+	<h2>{m.ui_ops_now()}</h2>
 	<div class="stats">
 		<div class="stat">
 			<b><code>{n.version}</code></b><span class="muted"
-				>deployed{n.builtAt ? `, built ${ago(n.builtAt)}` : ''}</span
+				>{n.builtAt ? m.ui_ops_deployed_built({ when: ago(n.builtAt) }) : m.ui_ops_deployed()}</span
 			>
 		</div>
 		<div class="stat" class:bad={!n.db.ok}>
-			<b>{n.db.ok ? `${n.db.ms} ms` : 'down'}</b><span class="muted">database</span>
+			<b>{n.db.ok ? `${n.db.ms} ms` : m.ui_ops_down()}</b><span class="muted"
+				>{m.ui_ops_database()}</span
+			>
 		</div>
 		<div class="stat" class:bad={!!n.migrations?.missing.length}>
 			<b
 				>{n.migrations
 					? `${n.migrations.shipped - n.migrations.missing.length}/${n.migrations.shipped}`
 					: '?'}</b
-			><span class="muted">migrations applied</span>
+			><span class="muted">{m.ui_ops_migrations_applied()}</span>
 		</div>
 		<div class="stat" class:bad={!n.cron.lastStartedAt}>
-			<b>{ago(n.cron.lastStartedAt)}</b><span class="muted">cron last ran</span>
+			<b>{ago(n.cron.lastStartedAt)}</b><span class="muted">{m.ui_ops_cron_last_ran()}</span>
 		</div>
 	</div>
 	<p class="muted small pills">
 		{#each Object.entries(n.configured) as [k, on] (k)}<span class="pill" class:active={on}
-				>{k}: {on ? 'set' : 'not set'}</span
+				>{k}: {on ? m.ui_ops_set() : m.ui_ops_not_set()}</span
 			>{/each}
-		· An uptime check can watch <a href="/api/health"><code>/api/health</code></a>.
+		{#snippet address()}<a href="/api/health"><code>{m.ui_ops_api_health()}</code></a>{/snippet}
+		· <Words message={m.ui_ops_uptime_watch} parts={{ address }} />
 	</p>
 </section>
 
 <section class="block" id="cron">
 	<div class="row">
-		<h2>Cron</h2>
+		<h2>{m.ui_ops_cron()}</h2>
 		<form method="POST" action="?/fix">
 			<input type="hidden" name="action" value="cron" /><input
 				type="hidden"
 				name="back"
 				value="/admin/ops#cron"
 			/>
-			<button class="button">Run it now</button>
+			<button class="button">{m.ui_ops_run_it_now()}</button>
 		</form>
 	</div>
 	<p class="muted small">
-		Daily at 05:00 UTC: re-syncs everything a webhook missed, saves held edits, tidies, reconciles
-		billing, purges deleted tenants, sends digests and checks alerts.
+		{m.ui_ops_daily_at_05_00_utc()}
 	</p>
 	{#if data.runs.length}
 		<div class="scroll">
 			<table class="data">
-				<thead><tr><th>Started</th><th>Took</th><th>Steps</th></tr></thead>
+				<thead
+					><tr
+						><th>{m.ui_ops_started()}</th><th>{m.ui_project_took()}</th><th>{m.ui_ops_steps()}</th
+						></tr
+					></thead
+				>
 				<tbody>
 					{#each data.runs as r (r.id)}
 						<tr>
@@ -74,7 +83,7 @@
 							<td
 								>{r.endedAt
 									? secs(Date.parse(r.endedAt) - Date.parse(r.startedAt))
-									: 'running or died'}</td
+									: m.ui_ops_running_or_died()}</td
 							>
 							<td class="steps pills">
 								{#each r.steps as s (s.step)}
@@ -100,21 +109,21 @@
 			</table>
 		</div>
 	{:else}
-		<p class="muted">No cron run is recorded yet.</p>
+		<p class="muted">{m.ui_ops_no_cron_run_is_recorded()}</p>
 	{/if}
 </section>
 
 <section class="block" id="errors">
 	<div class="row">
-		<h2>Errors</h2>
+		<h2>{m.ui_ops_errors()}</h2>
 		<form method="POST" action="?/ref" class="inline">
 			<input
 				type="search"
 				name="ref"
-				placeholder="Reference, e.g. k3m9xq2a"
-				aria-label="Error reference"
+				placeholder={m.ui_ops_reference_e_g_k3m9xq2a()}
+				aria-label={m.ui_ops_error_reference()}
 			/>
-			<button class="button">Find</button>
+			<button class="button">{m.ui_ops_find()}</button>
 		</form>
 	</div>
 	{#if form?.message}<p class="flash error" role="alert">{form.message}</p>{/if}
@@ -122,7 +131,10 @@
 		<div class="scroll">
 			<table class="data">
 				<thead
-					><tr><th>Error</th><th>Where</th><th>Hour</th><th>Day</th><th>Week</th><th>Last</th></tr
+					><tr
+						><th>{m.ui_ops_error()}</th><th>{m.ui_item_where()}</th><th>{m.ui_ops_hour()}</th><th
+							>{m.ui_ops_day()}</th
+						><th>{m.ui_ops_week()}</th><th>{m.ui_ops_last()}</th></tr
 					></thead
 				>
 				<tbody>
@@ -143,18 +155,24 @@
 				</tbody>
 			</table>
 		</div>
-		<p class="small"><a href="/admin/ops/errors">All errors, resolved ones too</a></p>
+		<p class="small"><a href="/admin/ops/errors">{m.ui_ops_all_errors_resolved_ones_too()}</a></p>
 	{:else}
-		<p class="muted">No unresolved errors.</p>
+		<p class="muted">{m.ui_ops_no_unresolved_errors()}</p>
 	{/if}
 </section>
 
 <section class="block" id="jobs">
-	<h2>Background work, last 24 hours</h2>
+	<h2>{m.ui_ops_background_work_last_24_hours()}</h2>
 	{#if data.jobs.length}
 		<div class="scroll">
 			<table class="data">
-				<thead><tr><th>Kind</th><th>Runs</th><th>Problems</th><th>Slowest</th></tr></thead>
+				<thead
+					><tr
+						><th>{m.ui_ops_kind()}</th><th>{m.ui_ops_runs()}</th><th>{m.ui_ops_problems()}</th><th
+							>{m.ui_ops_slowest()}</th
+						></tr
+					></thead
+				>
 				<tbody>
 					{#each data.jobs as j (j.kind)}
 						<tr class:bad={j.failed > 0}>
@@ -173,16 +191,16 @@
 			</table>
 		</div>
 	{:else}
-		<p class="muted">Nothing recorded in the last day.</p>
+		<p class="muted">{m.ui_ops_nothing_recorded_in_the_last()}</p>
 	{/if}
 	<p class="small">
-		<a href="/admin/ops/jobs">Every run</a> ·
-		<a href="/admin/ops/jobs?outcome=problem">Only problems</a>
+		<a href="/admin/ops/jobs">{m.ui_ops_every_run()}</a> ·
+		<a href="/admin/ops/jobs?outcome=problem">{m.ui_ops_only_problems()}</a>
 	</p>
 </section>
 
 <section class="block" id="webhooks">
-	<h2>Webhooks, last 24 hours</h2>
+	<h2>{m.ui_ops_webhooks_last_24_hours()}</h2>
 	{#if data.deliveries.length}
 		<p class="pills">
 			{#each data.deliveries as d (d.outcome)}<span
@@ -191,36 +209,42 @@
 				>{/each}
 		</p>
 	{:else}
-		<p class="muted">No deliveries in the last day.</p>
+		<p class="muted">{m.ui_ops_no_deliveries_in_the_last()}</p>
 	{/if}
-	<p class="small"><a href="/admin/ops/webhooks">Every delivery</a></p>
+	<p class="small"><a href="/admin/ops/webhooks">{m.ui_ops_every_delivery()}</a></p>
 </section>
 
 <section class="block" id="github">
 	<div class="row">
-		<h2>GitHub</h2>
+		<h2>{m.ui_project_github()}</h2>
 		<form method="POST" action="?/fix">
 			<input type="hidden" name="action" value="projects" /><input
 				type="hidden"
 				name="back"
 				value="/admin/ops#github"
 			/>
-			<button class="button">List installations again</button>
+			<button class="button">{m.ui_ops_list_installations_again()}</button>
 		</form>
 	</div>
 	{#if data.github.length}
 		<div class="scroll">
 			<table class="data">
 				<thead
-					><tr><th>Token</th><th>Resource</th><th>Left</th><th>Resets</th><th>Seen</th></tr></thead
+					><tr
+						><th>{m.ui_ops_token()}</th><th>{m.ui_ops_resource()}</th><th>{m.ui_ops_left()}</th><th
+							>{m.ui_ops_resets()}</th
+						><th>{m.ui_ops_seen()}</th></tr
+					></thead
 				>
 				<tbody>
 					{#each data.github as b (b.scope + b.resource)}
 						<tr class:bad={pct(b) < 20}>
 							<td><code>{b.scope}</code></td>
 							<td>{b.resource}</td>
-							<td>{b.remaining} of {b.limit} ({pct(b)}%)</td>
-							<td>{b.resetAt.slice(11, 16)} UTC</td>
+							<td>
+								{m.ui_ops_left_of({ remaining: b.remaining, limit: b.limit, percent: pct(b) })}
+							</td>
+							<td>{m.ui_ops_utc({ time: b.resetAt.slice(11, 16) })}</td>
 							<td>{ago(b.updatedAt)}</td>
 						</tr>
 					{/each}
@@ -228,12 +252,12 @@
 			</table>
 		</div>
 	{:else}
-		<p class="muted">No calls to GitHub recorded yet.</p>
+		<p class="muted">{m.ui_ops_no_calls_to_github_recorded()}</p>
 	{/if}
 </section>
 
 <section class="block" id="ai">
-	<h2>AI today</h2>
+	<h2>{m.ui_ops_ai_today()}</h2>
 	{#if data.ai.usage.length || data.ai.failures.length}
 		<p class="pills">
 			{#each data.ai.failures as f (f.kind + f.outcome)}<span
@@ -243,32 +267,33 @@
 				>{/each}
 		</p>
 		<p class="muted small">
-			Tokens: {#each data.ai.usage as u, i (u.scope)}{i ? ' · ' : ''}<code>{u.scope}</code>
+			{m.ui_ops_tokens()}
+			{#each data.ai.usage as u, i (u.scope)}{i ? ' · ' : ''}<code>{u.scope}</code>
 				{u.tokens}{/each}
 		</p>
 	{:else}
-		<p class="muted">No AI use today.</p>
+		<p class="muted">{m.ui_ops_no_ai_use_today()}</p>
 	{/if}
 </section>
 
 <section class="block" id="alerts">
 	<div class="row">
-		<h2>Alerts</h2>
+		<h2>{m.ui_admin_alerts()}</h2>
 		<form method="POST" action="?/fix">
 			<input type="hidden" name="action" value="alerts" /><input
 				type="hidden"
 				name="back"
 				value="/admin/ops#alerts"
 			/>
-			<button class="button">Check now</button>
+			<button class="button">{m.ui_ops_check_now()}</button>
 		</form>
 	</div>
 	<p class="muted small">
 		{#if data.alerts.connected}
-			Sent to Slack when a problem starts and when it clears, with a summary after each daily cron.
+			{m.ui_ops_sent_to_slack_when_a()}
 		{:else}
-			Not sent anywhere yet. Set a Slack webhook under <a href="/admin/settings#alerts">Settings</a> to
-			be told.
+			{#snippet settings()}<a href="/admin/settings#alerts">{m.ui_shell_settings()}</a>{/snippet}
+			<Words message={m.ui_ops_not_sent} parts={{ settings }} />
 		{/if}
 	</p>
 	{#if data.open.length}
@@ -276,12 +301,16 @@
 			{#each data.open as a (a.key)}
 				<li>
 					<b>{a.title}</b>
-					<span class="muted">since {ago(a.openedAt)}{a.notifiedAt ? ', sent' : ''}</span>
+					<span class="muted"
+						>{a.notifiedAt
+							? m.ui_ops_since_sent({ when: ago(a.openedAt) })
+							: m.ui_ops_since({ when: ago(a.openedAt) })}</span
+					>
 				</li>
 			{/each}
 		</ul>
 	{:else}
-		<p class="muted">{plural(0, 'alert')} open.</p>
+		<p class="muted">{m.ui_ops_no_alerts()}</p>
 	{/if}
 </section>
 

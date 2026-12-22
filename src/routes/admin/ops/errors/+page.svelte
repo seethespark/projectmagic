@@ -1,20 +1,23 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { ago } from '#lib/format.ts';
 
 	let { data } = $props();
 </script>
 
-<svelte:head><title>Errors · Operations · Admin · Project Magic</title></svelte:head>
+<svelte:head><title>{m.ui_ops_errors_operations_admin_project_magic()}</title></svelte:head>
 
 <p class="muted">
-	<a href="/admin/ops#errors">Operations</a> · Every error group of the last 90 days, newest first. A
-	resolved group reopens when it happens again.
+	<a href="/admin/ops#errors">{m.ui_admin_operations()}</a> · {m.ui_ops_errors_intro()}
 </p>
 {#if data.groups.length}
 	<div class="scroll">
 		<table class="data">
 			<thead
-				><tr><th>Error</th><th>Where</th><th>Times</th><th>First</th><th>Last</th><th></th></tr
+				><tr
+					><th>{m.ui_ops_error()}</th><th>{m.ui_item_where()}</th><th>{m.ui_ops_times()}</th><th
+						>{m.ui_ops_first()}</th
+					><th>{m.ui_ops_last()}</th><th></th></tr
 				></thead
 			>
 			<tbody>
@@ -30,7 +33,7 @@
 						<td title={g.firstSeen}>{ago(g.firstSeen)}</td>
 						<td title={g.lastSeen}>{ago(g.lastSeen)}</td>
 						<td
-							>{#if g.resolvedAt}<span class="pill active">resolved</span>{/if}</td
+							>{#if g.resolvedAt}<span class="pill active">{m.ui_ops_resolved()}</span>{/if}</td
 						>
 					</tr>
 				{/each}
@@ -38,7 +41,7 @@
 		</table>
 	</div>
 {:else}
-	<p class="muted">No errors recorded.</p>
+	<p class="muted">{m.ui_ops_no_errors_recorded()}</p>
 {/if}
 
 <style>

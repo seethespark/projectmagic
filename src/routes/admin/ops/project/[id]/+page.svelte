@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/text.ts';
 	import { page } from '$app/state';
 	import AttentionList from '#lib/components/AttentionList.svelte';
 	import { ago } from '#lib/format.ts';
@@ -9,31 +10,40 @@
 	const back = $derived(page.url.pathname);
 </script>
 
-<svelte:head><title>{p.owner}/{p.repo} · Operations · Admin · Project Magic</title></svelte:head>
+<svelte:head
+	><title>{m.ui_ops_project_title({ project: `${p.owner}/${p.repo}` })}</title></svelte:head
+>
 
 <p class="muted">
-	<a href="/admin/ops">Operations</a> · <a href="/admin/tenants/{p.tenantId}">{p.tenant}</a>
+	<a href="/admin/ops">{m.ui_admin_operations()}</a> ·
+	<a href="/admin/tenants/{p.tenantId}">{p.tenant}</a>
 </p>
 <h2>{p.owner}/{p.repo}</h2>
 
 <div class="stats">
-	<div class="stat"><b>{ago(p.lastSyncAt)}</b><span class="muted">last good sync</span></div>
-	<div class="stat"><b>{ago(p.lastWebhookAt)}</b><span class="muted">last webhook</span></div>
+	<div class="stat">
+		<b>{ago(p.lastSyncAt)}</b><span class="muted">{m.ui_ops_last_good_sync()}</span>
+	</div>
+	<div class="stat">
+		<b>{ago(p.lastWebhookAt)}</b><span class="muted">{m.ui_ops_last_webhook()}</span>
+	</div>
 	<div class="stat" class:bad={p.failCount > 0}>
 		<b>{p.failCount}</b><span class="muted"
-			>failures in a row{p.failingSince ? `, since ${ago(p.failingSince)}` : ''}</span
+			>{p.failingSince
+				? m.ui_ops_failures_since({ when: ago(p.failingSince) })
+				: m.ui_ops_failures()}</span
 		>
 	</div>
 	<div class="stat">
 		<b>{p.held.n}</b><span class="muted"
-			>pending edits ({p.held.claimed} saving, {p.held.conflict} in conflict)</span
+			>{m.ui_ops_held({ claimed: p.held.claimed, conflict: p.held.conflict })}</span
 		>
 	</div>
 </div>
 {#if p.lastError}<p class="flash error">{p.lastError}</p>{/if}
-{#if p.overLimit}<p class="note">Paused: over its tenant’s plan limit, so it isn’t synced.</p>{/if}
+{#if p.overLimit}<p class="note">{m.ui_ops_paused_over_its_tenants_plan()}</p>{/if}
 {#if p.uninstalledAt}<p class="note">
-		No longer in any installation since {ago(p.uninstalledAt)}.
+		{m.ui_ops_uninstalled({ when: ago(p.uninstalledAt) })}
 	</p>{/if}
 
 <div class="actions">
@@ -43,7 +53,9 @@
 			name="project"
 			value={p.id}
 		/>
-		<input type="hidden" name="back" value={back} /><button class="button primary">Sync now</button>
+		<input type="hidden" name="back" value={back} /><button class="button primary"
+			>{m.ui_ops_sync_now()}</button
+		>
 	</form>
 	{#if p.syncStartedAt}
 		<form method="POST" action="/admin/ops?/fix">
@@ -53,7 +65,7 @@
 				value={p.id}
 			/>
 			<input type="hidden" name="back" value={back} /><button class="button"
-				>Clear the running sync and sync</button
+				>{m.ui_ops_clear_the_running_sync_and()}</button
 			>
 		</form>
 	{/if}
@@ -65,20 +77,23 @@
 				value={p.id}
 			/>
 			<input type="hidden" name="back" value={back} /><button class="button"
-				>Release edits being saved</button
+				>{m.ui_ops_release_edits_being_saved()}</button
 			>
 		</form>
 	{/if}
 </div>
 
-<AttentionList items={data.attention} empty="Nothing needs attention for this project." />
+<AttentionList items={data.attention} empty={m.ui_ops_nothing_for_project()} />
 
-<h2>Sync runs</h2>
+<h2>{m.ui_ops_sync_runs()}</h2>
 {#if p.runs.length}
 	<div class="scroll">
 		<table class="data">
 			<thead
-				><tr><th>When</th><th>Kind</th><th>Started by</th><th>Took</th><th>Result</th></tr></thead
+				><tr
+					><th>{m.ui_team_when()}</th><th>{m.ui_ops_kind()}</th><th>{m.ui_project_started_by()}</th
+					><th>{m.ui_project_took()}</th><th>{m.ui_project_result()}</th></tr
+				></thead
 			>
 			<tbody>
 				{#each p.runs as r (r.id)}
@@ -91,8 +106,8 @@
 							><b>{r.outcome}</b>{r.error
 								? `: ${r.error}`
 								: ''}{#if r.detail?.calls !== undefined}<span class="muted small">
-									· {r.detail.calls} GitHub calls{r.detail.missedWebhook
-										? ' · found a change no webhook brought'
+									· {m.ui_ops_calls({ count: Number(r.detail.calls) })}{r.detail.missedWebhook
+										? ` · ${m.ui_ops_missed_webhook()}`
 										: ''}</span
 								>{/if}</td
 						>
@@ -102,20 +117,26 @@
 		</table>
 	</div>
 {:else}
-	<p class="muted">No runs recorded yet.</p>
+	<p class="muted">{m.ui_ops_no_runs_recorded_yet()}</p>
 {/if}
 
-<h2>Webhooks</h2>
+<h2>{m.ui_ops_webhooks()}</h2>
 {#if p.deliveries.length}
 	<div class="scroll">
 		<table class="data">
-			<thead><tr><th>When</th><th>Event</th><th>Outcome</th><th>Took</th></tr></thead>
+			<thead
+				><tr
+					><th>{m.ui_team_when()}</th><th>{m.ui_ops_event()}</th><th>{m.ui_ops_outcome()}</th><th
+						>{m.ui_project_took()}</th
+					></tr
+				></thead
+			>
 			<tbody>
 				{#each p.deliveries as d (d.id)}
 					<tr>
 						<td title={d.receivedAt}>{ago(d.receivedAt)}</td>
 						<td>{d.event}</td>
-						<td>{d.outcome ?? 'not recorded'}{d.detail ? `: ${d.detail}` : ''}</td>
+						<td>{d.outcome ?? m.ui_ops_not_recorded()}{d.detail ? `: ${d.detail}` : ''}</td>
 						<td>{d.ms === null ? '—' : `${d.ms} ms`}</td>
 					</tr>
 				{/each}
@@ -123,28 +144,40 @@
 		</table>
 	</div>
 {:else}
-	<p class="muted">No deliveries in the last 14 days.</p>
+	<p class="muted">{m.ui_ops_no_deliveries_in_the_last_2()}</p>
 {/if}
 
-<h2>Edits</h2>
+<h2>{m.ui_ops_edits()}</h2>
 {#if p.edits.length}
 	<div class="scroll">
 		<table class="data">
-			<thead><tr><th>When</th><th>Who</th><th>Edit</th><th>Result</th></tr></thead>
+			<thead
+				><tr
+					><th>{m.ui_team_when()}</th><th>{m.ui_team_who()}</th><th>{m.ui_project_edit()}</th><th
+						>{m.ui_project_result()}</th
+					></tr
+				></thead
+			>
 			<tbody>
 				{#each p.edits as e (e.at + e.item + e.op)}
 					<tr class:bad={!!e.error}>
 						<td title={e.at}>{ago(e.at)}</td>
 						<td>{e.login ?? '—'}</td>
 						<td>{e.op} {e.item}</td>
-						<td class="msg">{e.error ? `failed: ${e.error}` : e.pr ? `PR #${e.pr}` : 'saved'}</td>
+						<td class="msg"
+							>{e.error
+								? m.ui_ops_failed({ error: e.error })
+								: e.pr
+									? m.ui_evidence_pr({ number: e.pr })
+									: m.ui_ops_saved()}</td
+						>
 					</tr>
 				{/each}
 			</tbody>
 		</table>
 	</div>
 {:else}
-	<p class="muted">No edits made in Project Magic.</p>
+	<p class="muted">{m.ui_ops_no_edits_made_in_project()}</p>
 {/if}
 
 <style>
