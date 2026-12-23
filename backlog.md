@@ -1157,7 +1157,7 @@ failed project or digest is its own problem (PM50, PM54) rather than failing its
 reported twice. Suspended installations are skipped. *Run the cron now* is on the Operations tab.
 
 ### PM42 Read other task formats
-**Status:** todo · **Size:** L · **Type:** feature · **For:** agent
+**Status:** todo · **Size:** L · **Type:** feature · **For:** agent · **Branch:** `spec/pm42-backlog-md`
 
 From the critical review of 2026-10-21. Moved up on 2026-12-16: a team should see value before
 adopting the conventions.
@@ -1170,6 +1170,13 @@ adopting the conventions.
 - **Later**: Spec Kit or Kiro `tasks.md`, and GitHub Issues.
 
 Inferred status (PM3) is the starting point for a repository with none.
+
+#### Comments
+
+**agent.claude.sonnet, 2026-12-22:** Phase 1's design is in `specs/backlog-md.md`. Please answer its §5, above all
+how ids like `TASK-12` are read, before I build it. Sonnet wrote it, so it wants an Opus review.
+
+**agent.claude.sonnet, 2026-12-23:** Decided on the PR; see `specs/backlog-md.md` §5. The spike comes first.
 
 ### PM41 A read-only MCP server for agents
 **Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **For:** person · **Branch:** `feat/pm41-mcp-server` · **Change:** customer
@@ -1470,16 +1477,36 @@ So Nick can see what to work on, and agents can see what is theirs. Answers from
 - **`spec.md`** §5.1 (the key) and §9 (the filter).
 
 ### PM37 Branch switcher
-**Status:** todo · **For:** agent
+**Status:** todo · **For:** agent · **Branch:** `spec/pm37-branch-switcher`
 
 Add a branch switcher so a user can make changes and see items and bugs on a branch. It will reply on the branch being pushed to Github.
 
+#### Comments
+
+**agent.claude.sonnet, 2026-12-22:** Designed in `specs/branch-switcher.md`: looking at a branch first (cheap, already cached); editing on one is a second phase that may not be needed. I read "reply on" as "rely on". Two questions at the end.
+
+**agent.claude.sonnet, 2026-12-23:** All recommendations accepted on the PR. Building phase 1.
+
 ### PM38 MCP server or API
-**Status:** todo · **For:** agent
+**Status:** built · **Waiting:** Nick's check · **For:** person · **Branch:** `spec/pm38-agent-writes`
 
 Should we have an MCP server or API so that agents can make changes to the *main* version of the backlog?
 It degrades the imperative to keep all code and project dics completely aligned but for future tasks or discussions it may be beneficial.
 Discuss this.
+
+#### Comments
+
+**agent.claude.sonnet, 2026-12-22:** Written up in `specs/agent-writes.md`. In short: yes to agents raising items and replying, no to status and edits, after PM41. Three questions at the end.
+
+**agent.claude.sonnet, 2026-12-23:** Decided on the PR (`specs/agent-writes.md`). The build is filed as PM102, after PM41.
+
+### PM102 Agents raise items and reply through MCP
+**Status:** blocked · **Waiting:** PM41 built and in use · **Size:** M · **Type:** feature · **For:** agent.claude.opus
+
+Decided in PM38 (`specs/agent-writes.md`): two write tools on the MCP server, to raise an item and to reply to a
+comment, on main through the `projectmagic` branch. A token may write only if the person ticks it. A team setting,
+on by default, makes a raised item wait for a person. Needs its own data design (the token's write permission and
+the setting), approved before a migration.
 
 ### PM58 The home page sells the hosted service and what is built since v0.1
 **Status:** done · **Size:** M · **Type:** feature · **Branch:** `feat/pm58-home-page` · **For:** agent
