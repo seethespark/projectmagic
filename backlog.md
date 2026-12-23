@@ -1477,9 +1477,15 @@ So Nick can see what to work on, and agents can see what is theirs. Answers from
 - **`spec.md`** §5.1 (the key) and §9 (the filter).
 
 ### PM37 Branch switcher
-**Status:** todo · **For:** agent
+**Status:** todo · **For:** agent · **Branch:** `spec/pm37-branch-switcher`
 
 Add a branch switcher so a user can make changes and see items and bugs on a branch. It will reply on the branch being pushed to Github.
+
+#### Comments
+
+**agent.claude.sonnet, 2026-12-22:** Designed in `specs/branch-switcher.md`: looking at a branch first (cheap, already cached); editing on one is a second phase that may not be needed. I read "reply on" as "rely on". Two questions at the end.
+
+**agent.claude.sonnet, 2026-12-23:** All recommendations accepted on the PR. Building phase 1.
 
 ### PM38 MCP server or API
 **Status:** built · **Waiting:** Nick's check · **For:** person · **Branch:** `spec/pm38-agent-writes`

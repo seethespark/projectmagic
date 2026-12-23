@@ -686,6 +686,9 @@ A sync is a few GraphQL calls and a few parses, so it fits comfortably in a func
 - *Elevation of privilege:* nothing in a repository changes who may do what. Roles come from GitHub's
   permissions or the team's own settings (§17.5), never from a file.
 
+**Viewing a branch's items (PM37, proposed).** A read-only branch switcher for List and Board is designed in
+`specs/branch-switcher.md` and not built.
+
 ## 8. Data model
 
 Applied by `scripts/migrate.ts` (`make migrate`), which runs `migrations/*.sql` in name order, each
