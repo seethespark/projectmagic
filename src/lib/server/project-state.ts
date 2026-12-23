@@ -188,6 +188,10 @@ export async function loadProjectState(
 		inputs.set(projectId, (held = { key: syncKey, reads, inferences }));
 	}
 	const [refs, files, done, parses] = held.reads as Awaited<ReturnType<typeof readAll>>;
+	// A branch that has gone, or gone quiet, has no state worth keeping (PM37).
+	const active = new Set(refs.filter((r) => r.active).map((r) => `${projectId}:branch:${r.name}`));
+	for (const k of cache.keys())
+		if (k.startsWith(`${projectId}:branch:`) && !active.has(k)) cache.delete(k);
 	const inferences = ai ? (held.inferences as Awaited<ReturnType<typeof readInferences>>) : [];
 	const parsed = new Map(parses.map((r) => [`${r.kind}:${r.oid}`, r.parsed_json]));
 	const fileOf = (ref: string, path: string) =>

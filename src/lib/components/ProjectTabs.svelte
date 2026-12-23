@@ -17,10 +17,14 @@
 	} = $props();
 	const going = $derived(navigating.to?.url.pathname ?? null);
 	const from = $derived(navigating.from?.url.pathname ?? null);
+	// A tab's address may carry a query (PM37's branch): only its path says which tab is open.
+	const path = (href: string) => href.split('?')[0];
 	const busy = (href: string) =>
-		!!going && going !== from && (href === base ? going === base : going.startsWith(href));
+		!!going &&
+		going !== from &&
+		(path(href) === base ? going === base : going.startsWith(path(href)));
 	const current = (href: string) =>
-		href === base ? page.url.pathname === base : page.url.pathname.startsWith(href);
+		path(href) === base ? page.url.pathname === base : page.url.pathname.startsWith(path(href));
 </script>
 
 <div class="view">
