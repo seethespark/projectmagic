@@ -7,8 +7,9 @@ vi.mock('./db.ts', () => ({ db: () => sql }));
 
 const { syncProject } = await import('./sync.ts');
 const { agentSection } = await import('#lib/core/scaffold.ts');
-const { syncTasks } = await import('./task-sync.ts');
 const { listView } = await import('./project-views.ts');
+const { syncTasks } = await import('./task-sync.ts');
+const { PARSER_VERSION } = await import('./sync.ts');
 const { loadProjectState } = await import('./project-state.ts');
 const { edit } = await import('./edits.ts');
 const { raisable } = await import('./slack-raise.ts');
@@ -412,6 +413,61 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		head = 'c3h';
 		await sync();
 		expect(await sql!`select 1 from cache.blob_parse where oid like 'tasks:%'`).toHaveLength(1);
+	});
+
+	it('reads the newest branch first, and compares a branch once (PM42)', async () => {
+		const blocked = (id: number) => ({
+			...files,
+			[`backlog/tasks/back-${id} - x.md`]: task(`BACK-${id}`, 'Blocked')
+		});
+		others = {
+			'tasks/old': { head: 'br-old', files: blocked(21) },
+			'tasks/new': { head: 'br-new', files: blocked(23) },
+			'tasks/mid': { head: 'br-mid', files: blocked(22) }
+		};
+		let now = 0;
+		let compared: string[] = [];
+		const slow: GitHubClient = {
+			...gh,
+			async rest<T>(path: string) {
+				if (path.includes('/compare/')) {
+					compared.push(path.split('...')[1]);
+					now += 15;
+				}
+				return gh.rest<T>(path);
+			}
+		};
+		const read = () =>
+			syncTasks(slow, sql!, { id: project, owner: 'acme', repo: 'r' }, head, PARSER_VERSION, {
+				readMs: 20,
+				clock: () => now,
+				branches: ['old', 'new', 'mid'].map((n, i) => ({
+					name: `tasks/${n}`,
+					headOid: `br-${n}`,
+					ahead: 1,
+					committedAt: `2026-0${[1, 3, 2][i]}-01T00:00:00Z`
+				}))
+			});
+		const notes = async (oid: string) =>
+			JSON.stringify(
+				(await sql!`select parsed_json from cache.blob_parse where oid = ${oid}`)[0].parsed_json
+					.warnings
+			);
+
+		const first = (await read())!;
+		expect(compared).toEqual(['br-new', 'br-mid']);
+		expect([...first.branches.keys()]).toEqual(['tasks/new', 'tasks/mid']);
+		expect(await notes(first.oid)).toContain('Branches not read: 1');
+
+		compared = [];
+		now = 0;
+		const second = (await read())!;
+		expect(compared).toEqual(['br-old']);
+		expect([...second.branches.keys()]).toEqual(['tasks/new', 'tasks/mid', 'tasks/old']);
+		expect(await notes(second.oid)).not.toContain('Branches not read');
+		others = {};
+		head = 'c3k';
+		await sync();
 	});
 
 	it('leaves out a branch, or the note, when GitHub fails to say', async () => {

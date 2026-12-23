@@ -18,10 +18,6 @@ export function switchable(state: ProjectState): string[] {
 }
 
 /**
- * The state assembled from that branch alone, so that each item's status is what the branch's own
- * files say: no pull requests, other branches, done history or proposed statuses.
- */
-/**
  * A task folder's branch holds only the tasks it changed (PM42): the rest are main's, and a new one
  * goes after them.
  */
@@ -39,6 +35,10 @@ function overMain(main: StoredBacklog, changed: StoredBacklog | null): StoredBac
 	return { ...main, items: [...items, ...added] };
 }
 
+/**
+ * The state assembled from that branch alone, so that each item's status is what the branch's own
+ * files say: no pull requests, other branches, done history or proposed statuses.
+ */
 export function branchState(input: StateInput, name: string): ProjectState {
 	const branch = input.refs.find((r) => r.name === name)!;
 	const main = input.refs.find((r) => r.name === input.config.main);

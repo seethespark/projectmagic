@@ -67,6 +67,9 @@ changed since its merge base with main: where its folder's tree id differs from 
 the branch's version and one it added comes after; a task it deleted or archived still shows as main has it. At most
 200 task files a branch are read, from the compare's first 300 changed files. A failure to read a branch's tasks leaves that branch showing main's, and the sync
 goes on.
+The branches committed to most recently are read first, within the time limit. A branch's changed files' ids are
+kept in `cache.blob_text` until its head moves or main takes in its commits, so it is compared once. The health panel
+says how many branches weren't read.
 
 **Old prefixes.** A team that changes `task_prefix` leaves old ids in `dependencies` (`task-100.1` where the task is
 now `BACK-100.1`). A dependency that matches no id, without case, matches the one task with the same number.

@@ -160,16 +160,98 @@ async function agentFiles(gh: GitHubClient, p: TaskProject, head: string): Promi
 export interface TaskBranch {
 	name: string;
 	headOid: string;
+	/** Commits main hasn't got: fewer of them means a new merge base. */
+	ahead: number;
+	committedAt: string;
 }
 
+type Changed = { folder: 'tasks' | 'completed'; oid: string }[];
+
 /** The task files a branch has changed since it left main, by one compare. */
-async function changedBy(gh: GitHubClient, p: TaskProject, head: string, branch: TaskBranch) {
+async function changedBy(
+	gh: GitHubClient,
+	p: TaskProject,
+	head: string,
+	branch: TaskBranch,
+	dir: string
+): Promise<Changed> {
 	const { body } = await gh.rest<{
 		files?: { filename: string; status: string; sha: string }[];
 	}>(
 		`/repos/${encodeURIComponent(p.owner)}/${encodeURIComponent(p.repo)}/compare/${head}...${branch.headOid}`
 	);
-	return body.files ?? [];
+	return (body.files ?? [])
+		.flatMap((f) => {
+			const folder = (['tasks', 'completed'] as const).find((x) =>
+				f.filename.startsWith(`${dir}/${x}/`)
+			);
+			return folder && f.status !== 'removed' && f.filename.endsWith('.md')
+				? [{ folder, oid: f.sha }]
+				: [];
+		})
+		.slice(0, MAX_BRANCH_FILES);
+}
+
+/**
+ * Each differing branch's changed task files, newest branch first. A list is kept (with the other
+ * cached GitHub text) until the branch's head or merge base moves, so a branch is compared once.
+ * `unread` counts those there was no time for, or that GitHub failed to give.
+ */
+async function branchChanges(
+	gh: GitHubClient,
+	sql: Sql,
+	p: TaskProject,
+	head: string,
+	listed: { dir: string; signature: string },
+	branches: TaskBranch[],
+	outOfTime: () => boolean
+) {
+	const changes: { name: string; files: Changed }[] = [];
+	const newest = [...branches].sort((a, b) => b.committedAt.localeCompare(a.committedAt));
+	const trees = await objects<{ entries?: Entry[] }>(
+		gh,
+		p,
+		newest.map((b) => `${b.headOid}:${listed.dir}`),
+		'... on Tree { entries { name type oid } }'
+	).catch((e) => {
+		report('read a branch’s tasks', { projectId: p.id }, e);
+		return null;
+	});
+	if (!trees) return { changes, unread: newest.length };
+	const differing = newest.flatMap((branch, i) => {
+		const tree = trees[i];
+		return tree && signature(tree.entries ?? []) !== listed.signature
+			? [{ branch, key: `changed:${p.id}:${branch.headOid}:${branch.ahead}:${listed.dir}` }]
+			: [];
+	});
+	if (!differing.length) return { changes, unread: 0 };
+	const kept = new Map(
+		(
+			await sql<{ oid: string; text: string }[]>`
+				select oid, text from cache.blob_text where oid in ${sql(differing.map((d) => d.key))}`
+		).map((r) => [r.oid, JSON.parse(r.text) as Changed])
+	);
+	let unread = 0;
+	for (const { branch, key } of differing) {
+		let files = kept.get(key);
+		if (!files) {
+			if (outOfTime()) {
+				unread++;
+				continue;
+			}
+			try {
+				files = await changedBy(gh, p, head, branch, listed.dir);
+			} catch (e) {
+				report('read a branch’s tasks', { projectId: p.id }, e);
+				unread++;
+				continue;
+			}
+			await sql`insert into cache.blob_text (oid, text) values (${key}, ${JSON.stringify(files)})
+				on conflict do nothing`;
+		}
+		if (files.length) changes.push({ name: branch.name, files });
+	}
+	return { changes, unread };
 }
 
 /** The files' text by blob id, from the cache or else GitHub, until the time is up. */
@@ -301,14 +383,6 @@ export async function syncTasks(
 	}
 	const over = listed.files.length - files.length;
 	const complete = !cut && !over && !unread.length;
-	const sections = await agentFiles(gh, project, head);
-	const backlog = taskBacklog(tasks, [
-		...sections.map((file) => m.task_folder_agent_section({ file })),
-		...(cut ? [m.task_folder_cut_short({ count: cut })] : []),
-		...(over ? [m.task_folder_over_limit({ count: over })] : []),
-		...unread.slice(0, 20).map((path) => m.task_folder_unread({ path }))
-	]);
-
 	// A task is newly done when the last sync read it as open, or read everything and not it.
 	const before = await lastRead(sql, project.id);
 	let stored = await storedFinished(sql, project.id);
@@ -347,62 +421,57 @@ export async function syncTasks(
 		})
 	);
 
-	const oid = await storeParse(sql, backlog, parserVersion);
-
 	// Only a note on a branch, so a failure leaves that branch showing main's tasks.
-	const changedOids = new Map<string, string>();
 	const { dir } = listed;
-	if (dir && branches.length) {
-		const outOfBranchTime = limit();
-		const theirs = await objects<{ entries?: Entry[] }>(
-			gh,
-			project,
-			branches.map((b) => `${b.headOid}:${dir}`),
-			'... on Tree { entries { name type oid } }'
-		).catch((e) => {
-			report('read a branch’s tasks', { projectId: project.id }, e);
-			return [];
-		});
-		for (const [i, tree] of theirs.entries()) {
-			if (!tree || signature(tree.entries ?? []) === listed.signature) continue;
-			if (outOfBranchTime()) break;
-			try {
-				const files = (await changedBy(gh, project, head, branches[i]))
-					.flatMap((f) => {
-						const folder = (['tasks', 'completed'] as const).find((x) =>
-							f.filename.startsWith(`${dir}/${x}/`)
-						);
-						return folder && f.status !== 'removed' && f.filename.endsWith('.md')
-							? [{ folder, oid: f.sha }]
-							: [];
-					})
-					.slice(0, MAX_BRANCH_FILES);
-				if (!files.length) continue;
-				const sources = await texts(
+	const { changes, unread: notRead } =
+		dir && branches.length
+			? await branchChanges(
 					gh,
 					sql,
 					project,
-					files.map((f) => f.oid),
-					outOfBranchTime
-				);
-				const changed = files.flatMap((f) => {
-					const source = sources.get(f.oid);
-					const r =
-						source === undefined
-							? null
-							: parseTaskFile(source, { folder: f.folder, statuses: config.statuses });
-					return r?.ok ? [r.task] : [];
-				});
-				if (changed.length)
-					changedOids.set(
-						branches[i].name,
-						await storeParse(sql, taskBacklog(changed, [], tasks), parserVersion)
-					);
-			} catch (e) {
-				report('read a branch’s tasks', { projectId: project.id }, e);
-			}
-		}
+					head,
+					{ dir, signature: listed.signature },
+					branches,
+					limit()
+				)
+			: { changes: [], unread: 0 };
+	let branchesLeft = notRead;
+	const outOfTextTime = limit();
+	const sources = await texts(
+		gh,
+		sql,
+		project,
+		changes.flatMap((c) => c.files.map((f) => f.oid)),
+		outOfTextTime
+	).catch((e) => {
+		report('read a branch’s tasks', { projectId: project.id }, e);
+		return new Map<string, string>();
+	});
+	const changedOids = new Map<string, string>();
+	for (const { name, files } of changes) {
+		if (files.some((f) => !sources.has(f.oid))) branchesLeft++;
+		const changed = files.flatMap((f) => {
+			const source = sources.get(f.oid);
+			const r =
+				source === undefined
+					? null
+					: parseTaskFile(source, { folder: f.folder, statuses: config.statuses });
+			return r?.ok ? [r.task] : [];
+		});
+		if (changed.length)
+			changedOids.set(name, await storeParse(sql, taskBacklog(changed, [], tasks), parserVersion));
 	}
+
+	const sections = await agentFiles(gh, project, head);
+	const backlog = taskBacklog(tasks, [
+		...sections.map((file) => m.task_folder_agent_section({ file })),
+		...(cut ? [m.task_folder_cut_short({ count: cut })] : []),
+		...(over ? [m.task_folder_over_limit({ count: over })] : []),
+		...(branchesLeft ? [m.task_folder_branches_unread({ count: branchesLeft })] : []),
+		...unread.slice(0, 20).map((path) => m.task_folder_unread({ path }))
+	]);
+
+	const oid = await storeParse(sql, backlog, parserVersion);
 
 	// What was not reached keeps what the last sync knew of it.
 	const present = {
