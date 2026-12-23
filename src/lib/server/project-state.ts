@@ -215,7 +215,7 @@ export async function loadProjectState(
 				})
 			: null;
 	};
-	// Tasks read from a Backlog.md folder stand in for the backlog, on main only (PM42).
+	// Tasks read from a Backlog.md folder stand in for the backlog; a branch holds those it changed (PM42).
 	const tasksOid = fileOf(config.main, TASKS_PATH);
 	const mainBacklog = tasksOid
 		? null
@@ -228,9 +228,7 @@ export async function loadProjectState(
 	const refInputs: RefInput[] = refs.map((r) => {
 		const backlogPath = config.backlog.find((path) => fileOf(r.name, path));
 		const backlogOid = tasksOid
-			? r.name === config.main
-				? tasksOid
-				: undefined
+			? fileOf(r.name, TASKS_PATH)
 			: backlogPath
 				? fileOf(r.name, backlogPath)
 				: undefined;

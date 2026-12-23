@@ -28,6 +28,9 @@ const task = (id: string, status: string, extra = '') =>
 let head = 'c1';
 let files: Record<string, string> = {};
 const oid = (text: string) => `b${Buffer.from(text).toString('base64url')}`;
+/** Branches besides main, each with its own files. */
+let others: Record<string, { head: string; files: Record<string, string> }> = {};
+const filesAt = (rev: string) => Object.values(others).find((o) => o.head === rev)?.files ?? files;
 
 function object(expression: string) {
 	if (!expression.includes(':')) {
@@ -36,18 +39,22 @@ function object(expression: string) {
 		return { associatedPullRequests: { nodes: [{ number: 7 }] } };
 	}
 	const path = expression.slice(expression.indexOf(':') + 1);
-	if (files[path] !== undefined) return { text: files[path] };
+	const at = filesAt(expression.slice(0, expression.indexOf(':')));
+	const inside = (dir: string) => Object.entries(at).filter(([f]) => f.startsWith(`${dir}/`));
+	if (at[path] !== undefined) return { text: at[path] };
 	const tree = (dir: string): unknown[] => {
-		const names = new Set(
-			Object.keys(files)
-				.filter((f) => f.startsWith(`${dir}/`))
-				.map((f) => f.slice(dir.length + 1).split('/')[0])
-		);
+		const names = new Set(inside(dir).map(([f]) => f.slice(dir.length + 1).split('/')[0]));
 		return [...names].map((name) => {
 			const full = `${dir}/${name}`;
-			return files[full] !== undefined
-				? { name, type: 'blob', oid: oid(files[full]) }
-				: { name, type: 'tree', oid: full, object: { entries: tree(full) } };
+			// A tree's id changes with anything under it, as git's does.
+			return at[full] !== undefined
+				? { name, type: 'blob', oid: oid(at[full]) }
+				: {
+						name,
+						type: 'tree',
+						oid: `t${oid(JSON.stringify(inside(full)))}`,
+						object: { entries: tree(full) }
+					};
 		});
 	};
 	const entries = tree(path);
@@ -64,23 +71,24 @@ const gh: GitHubClient = {
 					refs: {
 						pageInfo: { hasNextPage: false, endCursor: null },
 						nodes: [
-							{
-								name: 'main',
-								compare: { aheadBy: 0, behindBy: 0 },
-								target: {
-									oid: head,
-									committedDate: '2026-10-01T00:00:00Z',
-									messageHeadline: 'x',
-									...Object.fromEntries(
-										paths.map(([, i, p]) => [
-											`f${i}`,
-											files[p] === undefined ? null : { oid: oid(files[p]) }
-										])
-									)
-								},
-								associatedPullRequests: { nodes: [] }
-							}
-						]
+							{ name: 'main', head, files, ahead: 0 },
+							...Object.entries(others).map(([name, o]) => ({ name, ...o, ahead: 1 }))
+						].map((b) => ({
+							name: b.name,
+							compare: { aheadBy: 0, behindBy: b.ahead },
+							target: {
+								oid: b.head,
+								committedDate: new Date().toISOString(),
+								messageHeadline: 'x',
+								...Object.fromEntries(
+									paths.map(([, i, p]) => [
+										`f${i}`,
+										b.files[p] === undefined ? null : { oid: oid(b.files[p]) }
+									])
+								)
+							},
+							associatedPullRequests: { nodes: [] }
+						}))
 					}
 				}
 			} as T;
@@ -91,6 +99,14 @@ const gh: GitHubClient = {
 		} as T;
 	},
 	async rest<T>(path: string) {
+		const compared = path.match(/\/compare\/[^.]+\.\.\.([^?]+)/);
+		if (compared) {
+			const theirs = filesAt(decodeURIComponent(compared[1]));
+			const changed = Object.entries(theirs)
+				.filter(([f, text]) => files[f] !== text)
+				.map(([filename, text]) => ({ filename, status: 'modified', sha: oid(text) }));
+			return { body: { files: changed } as T, next: null };
+		}
 		return {
 			body: (path.includes('&path=')
 				? [{ sha: head, commit: { committer: { date: '2026-10-02T12:00:00Z' } } }]
@@ -356,6 +372,75 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		expect(warnings.filter((w) => w.includes('CLAUDE.md'))).toEqual([]);
 		files = folder;
 		head = 'c3f';
+		await sync();
+	});
+
+	it('shows what a branch changes, over main’s tasks', async () => {
+		const folder = files;
+		others = {
+			'tasks/back-2-b': {
+				head: 'br1',
+				files: {
+					...folder,
+					'backlog/tasks/back-2 - b.md': task('BACK-2', 'Blocked', 'dependencies: [BACK-3]\n'),
+					'backlog/tasks/back-9 - new.md': task('BACK-9', 'To Do')
+				}
+			},
+			'feat/elsewhere': { head: 'br2', files: { ...folder, 'README.md': 'x' } }
+		};
+		head = 'c3g';
+		await sync();
+		const main = await state();
+		const two = main.items.find((i) => i.id === 'BACK-2')!;
+		expect(two.differs.map((d) => d.branch)).toEqual(['tasks/back-2-b']);
+		expect(main.items.map((i) => i.id)).not.toContain('BACK-9');
+
+		const there = await loadProjectState(project, { branch: 'tasks/back-2-b' });
+		expect(there.readOnly).toBe(true);
+		expect(there.items.find((i) => i.id === 'BACK-2')!.source).toContain('Blocked'.toLowerCase());
+		// Its dependency is done on main, so it waits on nothing.
+		expect(there.items.find((i) => i.id === 'BACK-2')!.source).not.toContain('Waiting');
+		expect(there.items.map((i) => i.id).sort()).toEqual(
+			[...main.items.map((i) => i.id), 'BACK-9'].sort()
+		);
+		expect(new Set(there.items.map((i) => i.start)).size).toBe(there.items.length);
+		// A branch that changes no task shows main's.
+		const same = await loadProjectState(project, { branch: 'feat/elsewhere' });
+		expect(same.items.map((i) => i.id)).toEqual(main.items.map((i) => i.id));
+		expect(await sql!`select 1 from cache.blob_parse where oid like 'tasks:%'`).toHaveLength(2);
+		others = {};
+		head = 'c3h';
+		await sync();
+		expect(await sql!`select 1 from cache.blob_parse where oid like 'tasks:%'`).toHaveLength(1);
+	});
+
+	it('leaves out a branch, or the note, when GitHub fails to say', async () => {
+		others = { 'tasks/back-2-b': { head: 'br3', files: { ...files } } };
+		others['tasks/back-2-b'].files['backlog/tasks/back-2 - b.md'] = task('BACK-2', 'Blocked');
+		const failing: GitHubClient = {
+			...gh,
+			async graphql<T>(query: string, variables?: Record<string, unknown>) {
+				if (query.includes('AGENTS.md') && query.includes('o0: object')) throw new Error('502');
+				return gh.graphql<T>(query, variables as never);
+			},
+			async rest<T>(path: string) {
+				if (path.includes('/compare/')) throw new Error('502');
+				return gh.rest<T>(path);
+			}
+		};
+		head = 'c3i';
+		await syncProject(failing, sql!, {
+			id: project,
+			owner: 'acme',
+			repo: 'r',
+			config: null,
+			taskFolders: true
+		});
+		const s = await state();
+		expect(s.items.length).toBeGreaterThan(0);
+		expect(s.items.flatMap((i) => i.differs)).toEqual([]);
+		others = {};
+		head = 'c3j';
 		await sync();
 	});
 

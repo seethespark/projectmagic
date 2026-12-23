@@ -63,7 +63,10 @@ cycle time and Delivery read these.
 - **With no date**, the task is listed last in Done and counted in no figure.
 
 **Branches.** A branch may change tasks. Main's files are stored, and for another active branch only those it has
-changed since its merge base with main: where its folder's tree id differs from main's, one compare gives them.
+changed since its merge base with main: where its folder's tree id differs from main's, one compare gives them. Shown over main's, a task the branch changed is
+the branch's version and one it added comes after; a task it deleted or archived still shows as main has it. At most
+200 task files a branch are read, from the compare's first 300 changed files. A failure to read a branch's tasks leaves that branch showing main's, and the sync
+goes on.
 
 **Old prefixes.** A team that changes `task_prefix` leaves old ids in `dependencies` (`task-100.1` where the task is
 now `BACK-100.1`). A dependency that matches no id, without case, matches the one task with the same number.

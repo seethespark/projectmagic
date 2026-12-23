@@ -26,7 +26,8 @@ Projects update within seconds of a push. If one looks out of date, choose **Ref
 
 Where a project's tasks come from a [Backlog.md](https://github.com/MrLesk/Backlog.md) folder, there is nothing to
 add, edit, accept or drag here: change the tasks in the repository. Name a task in a pull request with
-`Backlog: TASK-12`, or name its branch `tasks/task-12-search`, and the two are linked.
+`Backlog: TASK-12`, or name its branch `tasks/task-12-search`, and the two are linked. A task changed on a branch is marked as differing
+there, and choosing that **Branch** shows its version.
 
 If `backlog.md` has items as well, it is used and the folder isn't, and the list says so.
 

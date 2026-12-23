@@ -18,7 +18,15 @@ function resolver(tasks: TaskFile[]) {
 		byId.get(id.toLowerCase()) ?? byNumber.get(id.slice(id.indexOf('-') + 1)) ?? null;
 }
 
-export function taskBacklog(tasks: TaskFile[], notes: string[] = []): StoredBacklog {
+/**
+ * `known` are tasks that exist besides these, to resolve dependencies against: main's, when these are
+ * only what a branch changed.
+ */
+export function taskBacklog(
+	tasks: TaskFile[],
+	notes: string[] = [],
+	known: TaskFile[] = []
+): StoredBacklog {
 	const warn = (message: string) => ({ kind: 'task-folder' as const, line: 0, message });
 	const warnings = notes.map(warn);
 	const unique = new Map<string, TaskFile>();
@@ -28,7 +36,7 @@ export function taskBacklog(tasks: TaskFile[], notes: string[] = []): StoredBack
 		else unique.set(t.id.toLowerCase(), t);
 	}
 	const all = [...unique.values()];
-	const find = resolver(all);
+	const find = resolver([...all, ...known.filter((t) => !unique.has(t.id.toLowerCase()))]);
 	const items = all.map((t, index) => {
 		const open = t.waitsOn.flatMap((id) => {
 			const other = find(id);
