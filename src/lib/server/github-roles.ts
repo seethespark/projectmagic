@@ -61,6 +61,10 @@ export async function refreshGithubRoles(
 		reported,
 		held.map((h) => ({ projectId: String(h.project_id), source: h.source, role: h.role }))
 	);
+	// Code deploys before the migration runs: a statement that failed here would undo the roles too.
+	const [{ kept }] = await db()<{ kept: boolean }[]>`
+		select exists (select 1 from information_schema.columns where table_schema = current_schema()
+			and table_name = 'tenant_membership' and column_name = 'github_roles_read_at') as kept`;
 	await change(async (tx) => {
 		for (const u of plan.upsert)
 			await tx`insert into project_membership (account_id, project_id, role, source, synced_at)
@@ -72,6 +76,7 @@ export async function refreshGithubRoles(
 			await tx`update project_membership set deleted_at = now()
 				where account_id = ${userId} and source = 'github' and deleted_at is null and project_id in ${tx(plan.remove)}`;
 		await tx`update tenant_membership set github_synced_at = now()
+			${kept ? tx`, github_roles_read_at = now()` : tx``}
 			where tenant_id = ${tenantId} and account_id = ${userId} and deleted_at is null`;
 	});
 	return reported.size;

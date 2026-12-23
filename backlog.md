@@ -1183,7 +1183,7 @@ three places: `tasks/` branches count, history is dated from the files, and a br
 merge base. The read-only build is next.
 
 ### PM41 A read-only MCP server for agents
-**Status:** todo · **Size:** M · **Type:** feature · **For:** agent · **Branch:** `spec/pm41-mcp-server`
+**Status:** built · **Waiting:** Nick's check · **Size:** M · **Type:** feature · **For:** person · **Branch:** `feat/pm41-mcp-server` · **Change:** customer
 
 From the critical review of 2026-10-21, as a first answer to PM38. An agent working in one
 repository can't see items in other repositories that it blocks or waits on (PM36's epics and

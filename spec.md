@@ -2110,9 +2110,38 @@ Before migration `005` the endpoints answer 503, nothing is counted, and the res
 - *Elevation of privilege:* a token opens these five reads and nothing else: it is no session, and no other
   route reads it.
 
-### 12.4 The MCP server (PM41, proposed)
+### 12.4 The MCP server (PM41)
 
-A read-only MCP server for agents, designed in `specs/mcp.md` and not built.
+`POST /mcp` is a read-only [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28)
+server, so an agent working in one repository can see the items elsewhere that it blocks or waits on. `specs/mcp.md`
+has the protocol, the data design (migration `006`) and the reasons.
+
+- **Tools:** `list_projects`, `get_item`, `epic_items` and `waiting_on_person`, answered from the cache. A call
+  starts no sync and writes nothing but its own record.
+- **Sign-in:** a token a person makes in **Settings → Agent access** for one team (`pmm_…`, shown once, kept as a
+  SHA-256 hash, 90 days at most, five live ones a team). It carries no permissions: each call asks `can()` with the
+  person's memberships as they are then. A role read from GitHub counts only if that read is at most 24 hours old, and
+  a call that finds it older waits for a fresh one.
+- **Plans:** the flag `mcp` (§17.6), added switched off. Where it is off, no token is offered and every call is
+  refused.
+- **Limits:** 60 calls a minute and 2,000 a day for each token. Each answered call is kept 90 days in
+  `access_token_request`, with no arguments and no answers.
+- **Admins** see and revoke their team's live tokens on **Settings → Members**. Leaving a team revokes; erasing an
+  account clears the labels.
+
+Before migration `006`, `/mcp` answers 503, no token is offered, and nothing else changes.
+
+**Success signal (PM97).** `mcp.called`, by tool and outcome.
+
+**Threats (STRIDE).**
+- *Spoofing:* only a live, unexpired token of a live account is answered, compared by hash.
+- *Tampering:* every tool only reads; none starts a sync or calls a model.
+- *Repudiation:* each answered call is recorded before its answer is sent; making and revoking are audited.
+- *Information disclosure:* `can()` on every project for every call, and a hidden project reads as missing. What an
+  agent is given goes to whatever model its owner runs, which the privacy policy and help say.
+- *Denial of service:* the two limits, lists capped at 200, text at 20,000 characters, a body at 16 KB.
+- *Elevation of privilege:* a token is no session and no other route reads it. Repository text could try to steer an
+  agent: its own permissions bound that, and this server offers nothing that writes.
 
 ## 13. Built since v0.1, and later
 
@@ -2812,7 +2841,7 @@ units, GBP); a blank price takes it off sale and moves nobody.
 
 Every admin action is written to `audit_entry` with who, what, the target and the before and after.
 The actions: `tenant.created`, `tenant.migrated`, `tenant.settings`, `tenant.slack.set`,
-`tenant.slack.removed`, `tenant.slack_app.added`, `tenant.slack_app.removed`, `tenant.join_by_github`, `tenant.email_members`,
+`tenant.slack.removed`, `tenant.slack_app.added`, `tenant.slack_app.removed`, `tenant.join_by_github`, `tenant.email_members`, `tenant.token.created`, `tenant.token.revoked`,
 `tenant.approve|suspend|restore|delete|undelete`, `member.role`, `member.left`, `member.removed`,
 `member.joined` (`via` invitation or github), `invitation.sent`, `invitation.revoked`,
 `access.mode`, `access.role`, `installation.connected`, `installation.disconnected`,

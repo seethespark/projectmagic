@@ -20,8 +20,9 @@ export const EVENTS = {
 		'alert'
 	],
 	'question.asked': ['answered'],
-	'branch.viewed': ['list', 'board'],
-	'feedback.sent': ['sent']
+	'feedback.sent': ['sent'],
+	'mcp.called': ['list_projects', 'get_item', 'epic_items', 'waiting_on_person'],
+	'branch.viewed': ['list', 'board']
 } as const;
 
 export type Event = keyof typeof EVENTS;

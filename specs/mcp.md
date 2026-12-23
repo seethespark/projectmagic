@@ -1,6 +1,6 @@
 # The MCP server (PM41)
 
-**Status:** approved by Nick on 2026-12-23, the data design in §4 included (`standards.md` §3). Not built yet.
+**Status:** approved by Nick on 2026-12-23, the data design in §4 included (`standards.md` §3). Built (`spec.md` §12.4).
 
 ## 1. What it is for
 
@@ -38,7 +38,7 @@ has no header at all is served as the older handshake.
 
 | | `2026-07-28` | older (`2025-03-26` to `2025-11-25`) |
 | --- | --- | --- |
-| Methods | `server/discover`, `tools/list`, `tools/call` | `initialize`, `tools/list`, `tools/call`; `notifications/initialized` is 202 |
+| Methods | `server/discover`, `tools/list`, `tools/call` | `initialize`, `ping`, `tools/list`, `tools/call`; `notifications/initialized` is 202 |
 | Headers checked against the body | `MCP-Protocol-Version`, `Mcp-Method`, and `Mcp-Name` on `tools/call` (decoded first if Base64); missing or different is 400, `-32020` | none |
 | Results | `resultType: "complete"`; `ttlMs` and `cacheScope: "private"` on `server/discover` and `tools/list` | as that revision has them; no session id is given |
 | Unknown method | 404, `-32601` | `-32601` |
@@ -65,6 +65,8 @@ So:
   idle over a weekend, or anyone just after the migration, isn't refused for nothing.
 - The time of the last read that **succeeded** is kept (§4). `github_synced_at` won't do: claiming a refresh moves
   it on even when the read then fails.
+- Calls made together share one read. After one fails, the next is tried no sooner than five minutes later, on that
+  instance. An expired sign-in isn't recorded as a failed job: the person is told.
 - A role from GitHub counts for a token only if that read is at most 24 hours old. Only when the read waited for
   fails are those projects left out, and the answer says to sign in to Project Magic again. Roles set by hand here
   still count.
@@ -103,7 +105,8 @@ that ends the membership, so rejoining doesn't revive one. Deleting an account g
 `access_token_request` is a **record**, append-only, kept 90 days: `access_token_request_id`, `access_token_id`,
 `method`, `tool` (null unless the method is `tools/call`), `status`, `row_count`, `created_at`. No arguments and
 no answers: nothing from a repository. Every answered request is recorded before its answer is sent, `initialize`,
-`server/discover` and `tools/list` too, and the rate limit counts them all. A call over the limit, or with no good
+`server/discover` and `tools/list` too, and the rate limit counts them all. A notification is recorded as
+`notification`, and a request that is malformed, too large, mismatched or for an unknown method as `refused`. A call over the limit, or with no good
 token, is refused and not recorded.
 
 A person may hold 5 live tokens in a team. Deleting a team purges its tokens with it. The daily cron removes

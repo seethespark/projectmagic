@@ -171,6 +171,31 @@
 	{/if}
 </section>
 
+{#if data.tokens.length}
+	<section>
+		<h2>{m.access_team_title()}</h2>
+		<table class="data">
+			<tbody>
+				{#each data.tokens as t (t.id)}
+					<tr>
+						<td><b>{t.owner}</b></td>
+						<td>{t.name}</td>
+						<td class="muted small">
+							{t.lastUsed ? m.access_last_used({ date: t.lastUsed }) : m.access_never_used()}
+						</td>
+						<td>
+							<form method="POST" action="?/tokenRevoke">
+								<input type="hidden" name="token" value={t.id} />
+								<button class="button danger">{m.access_revoke()}</button>
+							</form>
+						</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</section>
+{/if}
+
 <form method="POST" action="?/github" class="panel form">
 	<h2>{m.members_github_title()}</h2>
 	<p class="muted small">{m.members_github_intro()}</p>

@@ -188,9 +188,17 @@ export async function purgeDeletedTenants(): Promise<number> {
 	// Its messages go too (PM99), once the table is there.
 	const [{ logs }] = await db()<{ logs: string | null }[]>`
 		select to_regclass('communication_log')::text as logs`;
+	const [{ tokens }] = await db()<{ tokens: string | null }[]>`
+		select to_regclass('access_token')::text as tokens`;
 	for (const { tenant_id: id } of due)
 		await change(async (tx) => {
 			if (logs) await tx`delete from communication_log where tenant_id = ${id}`;
+			if (tokens) {
+				await tx`delete from access_token_request where access_token_id in
+					(select access_token_id from access_token where tenant_id = ${id})`;
+				await tx`update access_token set deleted_at = coalesce(deleted_at, now()), name = null
+					where tenant_id = ${id}`;
+			}
 			await tx`delete from cache.branch_file where project_id in (select project_id from project where tenant_id = ${id})`;
 			await tx`delete from cache.branch where project_id in (select project_id from project where tenant_id = ${id})`;
 			await tx`delete from cache.done_item where project_id in (select project_id from project where tenant_id = ${id})`;

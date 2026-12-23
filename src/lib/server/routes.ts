@@ -57,6 +57,8 @@ export const ROUTES: Record<string, RouteAccess> = {
 	'/admin/agents': { kind: 'platform', action: 'platform.settings' },
 	// An agent's token is checked by the endpoint (PM96).
 	'/insights/v1/[endpoint]': { kind: 'machine' },
+	// A person's agent, with their token (PM41).
+	'/mcp': { kind: 'machine' },
 	'/admin/support': { kind: 'platform', action: 'platform.support' },
 	'/admin/support/end': { kind: 'platform', action: 'platform.support' },
 	'/admin/audit': { kind: 'platform', action: 'platform.tenants' },

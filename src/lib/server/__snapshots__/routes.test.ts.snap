@@ -48,6 +48,7 @@ exports[`every route has an access rule (spec §11.2) > lists what each route ch
   "/help/[page]": "public",
   "/insights/v1/[endpoint]": "machine",
   "/invite/[token]": "public",
+  "/mcp": "machine",
   "/p/[repo]": "project: view",
   "/p/[repo]/accept": "project: accept",
   "/p/[repo]/board": "project: view",

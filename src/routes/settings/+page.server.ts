@@ -1,4 +1,5 @@
 import { formatId, parseId } from '#lib/core/ids.ts';
+import { createToken, mcpAllowed, myTokens, revokeToken } from '#lib/server/access-tokens.ts';
 import { removeMember, deleteAccount } from '#lib/server/members.ts';
 import { problem } from '#lib/core/problem.ts';
 import { emailSetting, removeEmail, setEmail, setEmailDigest } from '#lib/server/email.ts';
@@ -10,7 +11,16 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { errorBody, m, sayCode } from '#lib/text.ts';
 
-export const load: PageServerLoad = async ({ locals }) => ({
+/** The current team's agent access (PM41): nothing without the plan, or in a support session. */
+async function agentAccess({ tenant, user }: App.Locals, origin: string) {
+	if (!tenant || tenant.support || tenant.status !== 'active' || !(await mcpAllowed(tenant.id)))
+		return null;
+	const tokens = await myTokens(tenant.id, user!.id);
+	return tokens && { team: tenant.name, url: `${origin}/mcp`, tokens };
+}
+
+export const load: PageServerLoad = async ({ locals, url }) => ({
+	agents: await agentAccess(locals, url.origin),
 	login: locals.user!.label,
 	loginEmail: locals.user!.loginEmail,
 	email: await emailSetting(locals.user!.id),
@@ -25,6 +35,19 @@ export const load: PageServerLoad = async ({ locals }) => ({
 });
 
 export const actions: Actions = {
+	tokenCreate: async ({ locals, request }) => {
+		const t = locals.tenant;
+		if (!t || t.support) return fail(400, { tokenProblem: problem('mcp.no_team') });
+		const name = String((await request.formData()).get('name') ?? '');
+		const res = await createToken(locals.user!.id, t.id, name);
+		return res.ok ? { token: res.token } : fail(400, { tokenProblem: res.problem });
+	},
+	tokenRevoke: async ({ locals, request }) => {
+		const t = locals.tenant;
+		const id = String((await request.formData()).get('token') ?? '');
+		if (t && !t.support) await revokeToken(t.id, locals.user!.id, id, locals.user!.id);
+		return { tokenDone: m.access_revoked() };
+	},
 	leave: async ({ locals, request }) => {
 		const id = parseId('tenant', (await request.formData()).get('tenant'));
 		if (!id) error(404, errorBody('page.not_found'));

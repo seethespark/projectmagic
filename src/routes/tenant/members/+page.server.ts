@@ -10,6 +10,7 @@ import {
 	setMemberRole,
 	tenantInvitations
 } from '#lib/server/members.ts';
+import { revokeToken, teamTokens } from '#lib/server/access-tokens.ts';
 import { emailPeopleOn, inviteByEmail, setEmailMembers } from '#lib/server/email-people.ts';
 import { allProjects } from '#lib/server/projects.ts';
 import { userClient } from '#lib/server/user-token.ts';
@@ -24,6 +25,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const t = locals.tenant!;
 	return {
 		me: formatId('account', locals.user!.id),
+		// Agents' tokens (PM41): an admin sees whose they are and may revoke them.
+		tokens: (await teamTokens(t.id)) ?? [],
 		members: (await listMembers(t.id)).map((p) => ({
 			...p,
 			userId: formatId('account', p.userId)
@@ -47,6 +50,11 @@ const role = (v: FormDataEntryValue | null): TenantRole | null =>
 	(TENANT_ROLES as readonly string[]).includes(String(v)) ? (String(v) as TenantRole) : null;
 
 export const actions: Actions = {
+	tokenRevoke: async ({ locals, request }) => {
+		const id = String((await request.formData()).get('token') ?? '');
+		await revokeToken(locals.tenant!.id, locals.user!.id, id, null);
+		return { done: m.access_revoked() };
+	},
 	role: async ({ locals, request }) => {
 		const f = await request.formData();
 		const r = role(f.get('role'));
