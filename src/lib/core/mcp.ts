@@ -362,7 +362,19 @@ export function answer(c: Call, d: McpData): Answer {
 	const out = RUN[c.tool!](d, isObject(c.params.arguments) ? c.params.arguments : {});
 	if ('problem' in out)
 		return done(
-			{ content: [{ type: 'text', text: sayCode(out.problem as 'mcp.not_found') }], isError: true },
+			{
+				content: [
+					{
+						type: 'text',
+						// It may be in a project that was left out: say how to get it back, naming none.
+						text: [
+							sayCode(out.problem as 'mcp.not_found'),
+							...(d.signInAgain.length ? [sayCode('mcp.sign_in_again')] : [])
+						].join(' ')
+					}
+				],
+				isError: true
+			},
 			0,
 			false
 		);

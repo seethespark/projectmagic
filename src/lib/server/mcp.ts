@@ -28,7 +28,7 @@ import { failed } from './ops.ts';
 import { allProjects } from './projects.ts';
 import { loadProjectState } from './project-state.ts';
 import { tenantsOf, type TenantInfo } from './tenants.ts';
-import { userClient } from './user-token.ts';
+import { ReauthRequired, userClient } from './user-token.ts';
 import { sessionUser } from './users.ts';
 
 /** How old the last good read of GitHub may be before a role from it counts for nothing here. */
@@ -49,12 +49,35 @@ const goodReadAt = async (tenantId: string, userId: string): Promise<number> => 
 	return r?.at?.getTime() ?? 0;
 };
 
-async function refresh(userId: string, tenantId: string): Promise<void> {
-	try {
-		await refreshGithubRoles(userClient(userId), userId, tenantId);
-	} catch (e) {
-		await failed('github roles', { tenantId }, e);
-	}
+/** How long after a read of GitHub fails before a call tries again. */
+export const RETRY_AFTER_MS = 5 * 60_000;
+
+/** Reads under way, so that calls made together share one, and when one last failed. Per instance. */
+const reading = new Map<string, Promise<void>>();
+const failedAt = new Map<string, number>();
+
+function refresh(userId: string, tenantId: string, now: number): Promise<void> {
+	const key = `${tenantId} ${userId}`;
+	const running = reading.get(key);
+	if (running) return running;
+	if (now - (failedAt.get(key) ?? -Infinity) < RETRY_AFTER_MS) return Promise.resolve();
+	const read = (async () => {
+		try {
+			// So that a page view doesn't read at the same time.
+			await write`update tenant_membership set github_synced_at = now()
+				where tenant_id = ${tenantId} and account_id = ${userId} and deleted_at is null`;
+			await refreshGithubRoles(userClient(userId), userId, tenantId);
+			failedAt.delete(key);
+		} catch (e) {
+			failedAt.set(key, now);
+			// An expired sign-in is the person's to mend, and they are told: not a failed job.
+			if (!(e instanceof ReauthRequired)) await failed('github roles', { tenantId }, e);
+		} finally {
+			reading.delete(key);
+		}
+	})();
+	reading.set(key, read);
+	return read;
 }
 
 /**
@@ -67,14 +90,12 @@ async function githubRolesFresh(userId: string, tenant: TenantInfo, now: number)
 		if (githubRolesDue(tenant.githubSyncedAt, now))
 			waitUntil(
 				claimGithubRefresh(userId, tenant.id).then((go) =>
-					go ? refresh(userId, tenant.id) : undefined
+					go ? refresh(userId, tenant.id, now) : undefined
 				)
 			);
 		return true;
 	}
-	await write`update tenant_membership set github_synced_at = now()
-		where tenant_id = ${tenant.id} and account_id = ${userId} and deleted_at is null`;
-	await refresh(userId, tenant.id);
+	await refresh(userId, tenant.id, now);
 	return now - (await goodReadAt(tenant.id, userId)) <= ROLES_MOST_MS;
 }
 
@@ -136,10 +157,18 @@ export async function mcp(input: {
 		if (!b) return { status: 401, code: 'mcp.unauthorised' };
 		if (!(await mcpAllowed(b.tenantId))) return { status: 403, code: 'mcp.off' };
 		if (await overLimit(b.tokenId)) return { status: 429, code: 'mcp.too_many' };
-		if (new TextEncoder().encode(input.body).length > BODY_MOST) return { status: 413, body: null };
+		// Every answered request is recorded, and so counts towards the limits. What the caller sent
+		// as a method is not kept when we don't serve it.
+		const turnedAway = async (method: 'refused' | 'notification', reply: Reply) => {
+			await recordRequest(b.tokenId, { method, tool: null, status: reply.status, rows: 0 });
+			return reply;
+		};
+		if (new TextEncoder().encode(input.body).length > BODY_MOST)
+			return turnedAway('refused', { status: 413, body: null });
 		const parsed = parseRequest(input.headers, input.body);
-		if (parsed.kind === 'notification') return { status: 202 };
-		if (parsed.kind === 'refused') return { status: parsed.status, body: parsed.body };
+		if (parsed.kind === 'notification') return turnedAway('notification', { status: 202 });
+		if (parsed.kind === 'refused')
+			return turnedAway('refused', { status: parsed.status, body: parsed.body });
 		const needsData = parsed.method === 'tools/call' && knownTool(parsed.tool);
 		const data = needsData
 			? await gather(b, input.origin, input.now ?? Date.now())

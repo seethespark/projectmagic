@@ -198,6 +198,20 @@ describe('the MCP tools', () => {
 		expect(JSON.stringify(a.body)).toContain('Sign in');
 	});
 
+	it('tells someone to sign in again when what they ask for may have been left out', () => {
+		for (const name of ['get_item', 'epic_items', 'waiting_on_person']) {
+			const args = { name, arguments: { project: 'web', id: 'PM1' } };
+			const p = parseRequest(headers('tools/call', name), body('tools/call', args));
+			if (p.kind !== 'call') throw new Error(p.kind);
+			expect(JSON.stringify(answer(p, { projects: [], signInAgain: ['web'] }).body)).toContain(
+				'Sign in'
+			);
+			expect(JSON.stringify(answer(p, { projects: [], signInAgain: [] }).body)).not.toContain(
+				'Sign in'
+			);
+		}
+	});
+
 	it('refuses an unknown tool as a protocol error', () => {
 		const p = parseRequest(
 			headers('tools/call', 'delete_item'),
