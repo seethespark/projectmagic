@@ -6,14 +6,8 @@ import { assembleState, type RefInput, type StateInput, type StoredBacklog } fro
 
 const stored = (md: string): StoredBacklog => {
 	const b = parseBacklog(md);
-	const lines = md.split('\n');
-	return {
-		...b,
-		items: b.items.map((i) => ({
-			...i,
-			source: lines.slice(i.start).join('\n').split('\n### ')[0].trim()
-		}))
-	};
+	// `start` and `end` are character offsets, as core/blob.ts cuts them.
+	return { ...b, items: b.items.map((i) => ({ ...i, source: md.slice(i.start, i.end) })) };
 };
 const item = (id: string, status: string, text = 'Words.') =>
 	`### ${id} Title of ${id}\n**Status:** ${status}\n\n${text}\n\n`;
@@ -36,10 +30,14 @@ const input: StateInput = {
 	config: parseConfig(null, { name: 'orchard', defaultBranch: 'main' }).config,
 	configWarnings: [],
 	refs: [
-		ref('main', item('A1', 'todo') + item('A2', 'todo')),
+		ref('main', item('A1', 'todo') + item('A2', 'todo') + item('A5', 'todo')),
 		ref(
 			'feat/a1-thing',
-			item('A1', 'in progress') + item('A2', 'todo') + item('A3', 'todo') + item('A4', 'todo'),
+			item('A1', 'in progress') +
+				item('A2', 'todo') +
+				item('A3', 'todo') +
+				item('A4', 'todo') +
+				item('A5', 'todo', 'Other words.'),
 			{
 				prs: [
 					{
@@ -87,10 +85,17 @@ describe('a branch as its files have it (PM37)', () => {
 			['A1', 'in progress'],
 			['A2', 'todo'],
 			['A3', 'todo'],
-			['A4', 'todo']
+			['A4', 'todo'],
+			['A5', 'todo']
 		]);
 	});
 	it('marks what is not the same as main, what main lacks and what has shipped since', () => {
-		expect(on.items.map((i) => markFor(main, i))).toEqual(['differs', null, 'new', 'shipped']);
+		expect(on.items.map((i) => markFor(main, i))).toEqual([
+			'differs',
+			null,
+			'new',
+			'shipped',
+			'differs'
+		]);
 	});
 });
