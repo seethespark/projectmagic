@@ -202,7 +202,10 @@ export async function syncProjectList(): Promise<number> {
 	return track(
 		'project list',
 		{},
-		() => syncInstallations(asApp(), installationClient, db(), initialiseRepo),
+		() =>
+			syncInstallations(asApp(), installationClient, db(), async (gh, repo, tenantId) =>
+				initialiseRepo(gh, { ...repo, taskFolders: !!(await planOf(tenantId)).flags.backlog_md })
+			),
 		(n) => ({ projects: n })
 	);
 }

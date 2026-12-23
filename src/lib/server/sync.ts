@@ -318,7 +318,13 @@ export async function syncProject(
 		if (!(mainPath && (await itemsIn(mainRef.files[mainPath]))))
 			tasks = await syncTasks(gh, sql, project, mainRef.headOid, PARSER_VERSION);
 		// The project says when `backlog.md` wins over a folder that is there.
-		else if (await hasTaskFolder(gh, project, mainRef.headOid))
+		// Only a notice, so failing to look for it fails nothing else.
+		else if (
+			await hasTaskFolder(gh, project, mainRef.headOid).catch((e) => {
+				report('look for a task folder', { projectId: project.id }, e);
+				return false;
+			})
+		)
 			mainRef.files[IGNORED_PATH] = 'task-folder';
 	}
 	if (tasks) mainRef!.files[TASKS_PATH] = tasks.oid;
@@ -595,7 +601,7 @@ export async function syncInstallations(
 	forInstallation: (id: number) => GitHubClient,
 	sql: Sql,
 	/** Sets up a repository the first time it is seen (PM33); called with the installation's client. */
-	initialise?: (gh: GitHubClient, repo: NewRepo) => Promise<InitResult>
+	initialise?: (gh: GitHubClient, repo: NewRepo, tenantId: string) => Promise<InitResult>
 ): Promise<number> {
 	const seen: number[] = [];
 	const listed: number[] = [];
@@ -651,11 +657,15 @@ export async function syncInstallations(
 					// A repository not set up yet is, unless it is archived (nobody is working in it).
 					if (initialise && saved && !saved.initialised_at && !r.archived) {
 						try {
-							const state = await initialise(gh, {
-								owner: r.owner.login,
-								repo: r.name,
-								defaultBranch: r.default_branch
-							});
+							const state = await initialise(
+								gh,
+								{
+									owner: r.owner.login,
+									repo: r.name,
+									defaultBranch: r.default_branch
+								},
+								tenantId
+							);
 							if (state === 'done')
 								await sql`update project set initialised_at = now() where github_repo_id = ${r.id} and deleted_at is null`;
 						} catch (e) {

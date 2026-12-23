@@ -700,7 +700,11 @@ with the task's id), a pull request's `Backlog: TASK-12` and a title beginning `
 task, whatever their case. Slack's and the epics
 page's lists of projects leave it out, and the New, Edit and Accept pages answer `item.read_only`.
 
-Where `backlog.md` has items and there is a folder too, `backlog.md` is used and the List says so.
+Where `backlog.md` has items and there is a folder too, `backlog.md` is used and the List says so. A failure to look
+for the folder then leaves out only that notice.
+
+Setting up a repository (§7) that holds `backlog.config.yml`, or a `backlog/` or `.backlog/` folder with `tasks/`
+or `completed/` in it, adds only `.projectmagic.yml`, where the team's plan has the flag.
 
 **Success signal (PM97).** `backlog_md.synced`, `complete` or `partial`.
 
