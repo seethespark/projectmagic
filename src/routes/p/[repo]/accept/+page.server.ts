@@ -7,9 +7,9 @@ import { asMessage } from '#lib/server/edit-actions.ts';
 import { edits } from '#lib/server/edits.ts';
 import { loadProjectState } from '#lib/server/project-state.ts';
 import { inline } from '#lib/server/views.ts';
-import { fail, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { sayCode } from '#lib/text.ts';
+import { errorBody, sayCode } from '#lib/text.ts';
 
 async function judged(projectId: string) {
 	// As saved on main: an edit nobody has saved yet can't change what is covered.
@@ -21,6 +21,7 @@ async function judged(projectId: string) {
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	void params.repo; // a dependency, so moving between projects re-runs this load
 	const { s, prs, found } = await judged(locals.project!.id);
+	if (s.readOnly) error(403, errorBody('item.read_only'));
 	const built = s.items.filter((i) => i.status === 'built');
 	const view = (i: (typeof built)[number]) => ({
 		id: i.id,

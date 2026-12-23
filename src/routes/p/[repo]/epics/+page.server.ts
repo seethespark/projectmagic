@@ -18,9 +18,14 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	// Where a new item for an epic can go: this project and the others this person can edit.
 	const ctx = accessCtx(locals);
 	const addTo = [
-		...(s.hasBacklog ? [{ repo: here.param, name: here.name, here: true }] : []),
+		...(s.hasBacklog && !s.readOnly ? [{ repo: here.param, name: here.name, here: true }] : []),
 		...ns
-			.filter((n) => n.state.hasBacklog && can(locals.user, 'edit', { ...ctx, project: n.project }))
+			.filter(
+				(n) =>
+					n.state.hasBacklog &&
+					!n.state.readOnly &&
+					can(locals.user, 'edit', { ...ctx, project: n.project })
+			)
 			.map((n) => ({ repo: n.project.param, name: n.project.name, here: false }))
 	];
 	// An epic only other repositories' items name is listed too, as not declared.

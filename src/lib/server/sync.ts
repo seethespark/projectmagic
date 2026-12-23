@@ -20,7 +20,14 @@ import type { GitHubClient } from './github-client.ts';
 import type { InitResult, NewRepo } from './init-repo.ts';
 import { applyProjectLimit } from './plan-queries.ts';
 import { report } from './report.ts';
-import { forgetTasks, dropTasksParse, syncTasks, TASKS_PATH } from './task-sync.ts';
+import {
+	forgetTasks,
+	dropTasksParse,
+	syncTasks,
+	hasTaskFolder,
+	IGNORED_PATH,
+	TASKS_PATH
+} from './task-sync.ts';
 
 type Sql = postgres.Sql;
 
@@ -307,8 +314,13 @@ export async function syncProject(
 		)[0]?.n ?? 0;
 	const mainPath = mainRef && backlogPath(mainRef);
 	let tasks: Awaited<ReturnType<typeof syncTasks>> = null;
-	if (project.taskFolders && mainRef && !(mainPath && (await itemsIn(mainRef.files[mainPath]))))
-		tasks = await syncTasks(gh, sql, project, mainRef.headOid, PARSER_VERSION);
+	if (project.taskFolders && mainRef) {
+		if (!(mainPath && (await itemsIn(mainRef.files[mainPath]))))
+			tasks = await syncTasks(gh, sql, project, mainRef.headOid, PARSER_VERSION);
+		// The project says when `backlog.md` wins over a folder that is there.
+		else if (await hasTaskFolder(gh, project, mainRef.headOid))
+			mainRef.files[IGNORED_PATH] = 'task-folder';
+	}
 	if (tasks) mainRef!.files[TASKS_PATH] = tasks.oid;
 	else await forgetTasks(sql, project.id).catch(notYet);
 

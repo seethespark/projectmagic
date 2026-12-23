@@ -19,6 +19,8 @@ type Sql = postgres.Sql;
 
 /** Where the sync files the tasks' backlog among a branch's files: a path GitHub can't have. */
 export const TASKS_PATH = 'task-folder/';
+/** Marks a task folder that `backlog.md` is used instead of, the same way. */
+export const IGNORED_PATH = 'task-folder-ignored/';
 
 const MAX_TASKS = 2000;
 /** Fetching stops after this, so a folder of slow files can't hold up the sync; so does parsing,
@@ -102,6 +104,10 @@ async function listFolder(gh: GitHubClient, p: TaskProject, head: string) {
 		};
 	}
 	return null;
+}
+
+export async function hasTaskFolder(gh: GitHubClient, p: TaskProject, head: string) {
+	return !!(await listFolder(gh, p, head));
 }
 
 /** The files' text by blob id, from the cache or else GitHub, until the time is up. */
@@ -291,4 +297,11 @@ export async function syncTasks(
 export async function dropTasksParse(sql: Sql, oid: string): Promise<void> {
 	await sql`delete from cache.blob_parse where oid = ${oid} and kind = 'backlog'
 		and not exists (select 1 from cache.branch_file where oid = ${oid})`;
+}
+
+/** The projects whose tasks are read from a folder, so nothing here writes to them. */
+export async function taskFolderProjects(sql: Sql): Promise<Set<string>> {
+	const rows = await sql<{ project_id: string }[]>`
+		select project_id from cache.branch_file where path = ${TASKS_PATH}`;
+	return new Set(rows.map((r) => String(r.project_id)));
 }

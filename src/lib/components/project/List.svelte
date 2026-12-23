@@ -137,6 +137,9 @@
 {#if data.switcher}<BranchSwitcher switcher={data.switcher} />{/if}
 
 {#if page.data.project.readOnly}<p class="muted small">{m.ui_list_task_folder()}</p>{/if}
+{#if page.data.project.taskFolderIgnored}<p class="muted small">
+		{m.ui_list_task_folder_unused()}
+	</p>{/if}
 
 {#if !page.data.project.hasBacklog && !on}
 	<p class="muted">

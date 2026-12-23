@@ -10,6 +10,15 @@ const { syncTasks } = await import('./task-sync.ts');
 const { listView } = await import('./project-views.ts');
 const { loadProjectState } = await import('./project-state.ts');
 const { edit } = await import('./edits.ts');
+const { raisable } = await import('./slack-raise.ts');
+const { userById } = await import('./users.ts');
+const { tenantsOf } = await import('./tenants.ts');
+const { allProjects } = await import('./projects.ts');
+const layout = await import('../../routes/p/[repo]/+layout.server.ts');
+const epicsPage = await import('../../routes/p/[repo]/epics/+page.server.ts');
+const newPage = await import('../../routes/p/[repo]/new/+page.server.ts');
+const editPage = await import('../../routes/p/[repo]/i/[id]/edit/+page.server.ts');
+const acceptPage = await import('../../routes/p/[repo]/accept/+page.server.ts');
 
 const task = (id: string, status: string, extra = '') =>
 	`---\nid: ${id}\ntitle: Task ${id}\nstatus: ${status}\n${extra}---\n\nText of ${id}.\n`;
@@ -110,6 +119,23 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 
 	const sync = (taskFolders = true) =>
 		syncProject(gh, sql!, { id: project, owner: 'acme', repo: 'r', config: null, taskFolders });
+	/** What a page load is given for someone who may edit the project. */
+	let user: string;
+	const event = async (params: Record<string, string> = {}) => {
+		const [tenant] = await tenantsOf(user);
+		const [here] = await allProjects(tenant.id);
+		return {
+			locals: {
+				user: await userById(user),
+				tenant,
+				memberships: [],
+				project: here,
+				states: new Map()
+			},
+			params: { repo: here.param, ...params },
+			url: new URL('https://x.test/p/r')
+		} as never;
+	};
 	const state = async () => {
 		await sql!`update project set last_sync_at = clock_timestamp() where project_id = ${project}`;
 		return loadProjectState(project);
@@ -224,6 +250,31 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 			and not exists (select 1 from cache.branch_file f where f.oid = ${read!.oid})`;
 	});
 
+	it('is not offered for raising, adding, editing or accepting', async () => {
+		const [u] = await sql!`
+			insert into account (github_id, github_login, refresh_token_enc)
+			values (1, 'ana', 'x') returning account_id as id`;
+		user = String(u.id);
+		await sql!`insert into tenant_membership (tenant_id, account_id, role, source)
+			select tenant_id, ${user}, 'admin', 'signup' from project`;
+		await sql!`insert into slack_installation (tenant_id, slack_team_id, slack_team_name, bot_token_enc, origin)
+			select tenant_id, 'T0', 'Acme', 'x', 'https://x.test' from project`;
+		await state();
+		expect(await raisable(user, 'T0')).toEqual([]);
+		const shell = (await layout.load(await event())) as { project: Record<string, unknown> };
+		expect(shell.project).toMatchObject({
+			readOnly: true,
+			canEdit: false,
+			canAccept: false,
+			taskFolderIgnored: false
+		});
+		expect(await epicsPage.load(await event())).toMatchObject({ addTo: [] });
+		const refused = { status: 403, body: { code: 'item.read_only' } };
+		await expect(newPage.load(await event())).rejects.toMatchObject(refused);
+		await expect(editPage.load(await event({ id: 'BACK-2' }))).rejects.toMatchObject(refused);
+		await expect(acceptPage.load(await event())).rejects.toMatchObject(refused);
+	});
+
 	it('gives way to a backlog.md with items, and forgets what it kept', async () => {
 		head = 'c4';
 		files['backlog.md'] = '## Now\n\n### NW1 A\n**Status:** todo\n';
@@ -231,5 +282,10 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		const s = await state();
 		expect([s.readOnly, s.items.map((i) => i.id)]).toEqual([false, ['NW1']]);
 		expect(await sql!`select 1 from cache.task_finished`).toEqual([]);
+		// And says the folder is there and unused.
+		expect(s.taskFolderIgnored).toBe(true);
+		expect(await raisable(user, 'T0')).toHaveLength(1);
+		await sync(false);
+		expect((await state()).taskFolderIgnored).toBe(false);
 	});
 });

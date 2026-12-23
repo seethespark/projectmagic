@@ -14,6 +14,7 @@ export const load: LayoutServerLoad = () => {
 			lastSyncAt: s.lastSyncAt,
 			hasBacklog: true,
 			readOnly: false,
+			taskFolderIgnored: false,
 			canEdit: false,
 			canEditFiles: false,
 			canAccept: false,

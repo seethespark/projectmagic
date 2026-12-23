@@ -16,6 +16,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	void params.repo; // a dependency, so moving between projects re-runs this load
 	const s = await projectState({ locals, params });
 	if (!s.hasBacklog) error(404, errorBody('project.no_backlog'));
+	if (s.readOnly) error(403, errorBody('item.read_only'));
 	// `?bug=1` starts a bug in the bugs file, with its own prefix (PM29).
 	// Without a bugs file the bug goes in the backlog, with `Type: bug`.
 	const bugs = url.searchParams.get('bug') === '1';
