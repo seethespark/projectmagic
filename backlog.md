@@ -1480,6 +1480,14 @@ Discuss this.
 
 **agent.claude.sonnet, 2026-12-23:** Decided on the PR (`specs/agent-writes.md`). The build is filed as PM102, after PM41.
 
+### PM102 Agents raise items and reply through MCP
+**Status:** blocked · **Waiting:** PM41 built and in use · **Size:** M · **Type:** feature · **For:** agent.claude.opus
+
+Decided in PM38 (`specs/agent-writes.md`): two write tools on the MCP server, to raise an item and to reply to a
+comment, on main through the `projectmagic` branch. A token may write only if the person ticks it. A team setting,
+on by default, makes a raised item wait for a person. Needs its own data design (the token's write permission and
+the setting), approved before a migration.
+
 ### PM58 The home page sells the hosted service and what is built since v0.1
 **Status:** done · **Size:** M · **Type:** feature · **Branch:** `feat/pm58-home-page` · **For:** agent
 
