@@ -11,10 +11,23 @@
 	import { BACKLOG_SOURCE } from '#lib/core/status.ts';
 	import StatusPill from '#lib/components/StatusPill.svelte';
 	import FirstItem from './FirstItem.svelte';
+	import BranchSwitcher from '#lib/components/BranchSwitcher.svelte';
+	import { markLabel } from '#lib/branch-words.ts';
+	import type { Mark } from '#lib/core/branch-view.ts';
+	import type { Switcher } from '#lib/server/branch-view.ts';
 	import { ago } from '#lib/format.ts';
 	import { dragHandlers, setStatus, type MoveState } from '#lib/move.ts';
 
-	let { data }: { data: ReturnType<typeof boardView> } = $props();
+	// The demo has no branches: it passes no switcher.
+	let {
+		data
+	}: {
+		data: ReturnType<typeof boardView> & { switcher?: Switcher; marks?: Record<string, Mark> };
+	} = $props();
+	// Another branch's files are only looked at (PM37).
+	const on = $derived(data.switcher?.current ?? null);
+	const canEdit = $derived(page.data.project.canEdit && !on);
+	const query = $derived(on ? `?branch=${encodeURIComponent(on.name)}` : '');
 	const base = $derived(page.data.project.base as string);
 	// The For filter (PM16), mirrored in the URL like the List's filters.
 	let assignee = $state(page.url.searchParams.get('for') ?? '');
@@ -48,7 +61,7 @@
 			.filter((l) => !filtered || l.cells.some((c) => c.length))
 	);
 	// No items: say what to do first, and keep the columns only for what has shipped (PM79).
-	const empty = $derived(page.data.project.hasBacklog && !page.data.project.counts.items);
+	const empty = $derived(!on && page.data.project.hasBacklog && !page.data.project.counts.items);
 	const moves = $state<MoveState>({ busy: null, message: null });
 	// Dropping a card into another column sets its status (PM27). In progress and in review come
 	// from branches and pull requests, so they can't be set. Blocked and built ask what they wait on.
@@ -76,7 +89,7 @@
 	const drag = dragHandlers(
 		page.params.repo!,
 		moves,
-		() => page.data.project.canEdit,
+		() => canEdit,
 		intoColumn,
 		() => !forPath
 	);
@@ -88,6 +101,8 @@
 <svelte:head
 	><title>{m.ui_project_title_board({ project: page.data.project.name })}</title></svelte:head
 >
+
+{#if data.switcher}<BranchSwitcher switcher={data.switcher} />{/if}
 
 {#if empty}
 	<FirstItem />
@@ -138,7 +153,7 @@
 	</form>
 {/if}
 {#if moves.message}<p class="move-error" role="alert">{moves.message}</p>{/if}
-{#if page.data.project.canEdit && !empty}<p class="muted small">
+{#if canEdit && !empty}<p class="muted small">
 		{page.data.project.canAccept ? m.ui_board_drag_accept() : m.ui_board_drag()}
 	</p>{/if}
 {#if !empty || data.shipped.length}
@@ -176,13 +191,16 @@
 								<a
 									class="card"
 									class:busy={moves.busy === it.id}
-									href="{base}/i/{encodeURIComponent(it.id)}"
+									href="{base}/i/{encodeURIComponent(it.id)}{query}"
 									data-id={it.id}
-									draggable={page.data.project.canEdit}
+									draggable={canEdit}
 								>
 									<div class="top">
 										<span class="id">{it.id}</span>{#if it.star}<span class="star">★</span>{/if}
 										<span class="tags">
+											{#if data.marks?.[it.id]}<span class="tag pending"
+													>{markLabel(data.marks[it.id])}</span
+												>{/if}
 											{#if it.pending}<span class="tag pending">{m.ui_row_pending()}</span>{/if}
 											{#if it.type === 'bug'}<span class="tag bug">{m.ui_row_bug()}</span>{/if}
 											{#if it.job}<span class="tag">{it.job}</span>{/if}

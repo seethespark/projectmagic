@@ -20,6 +20,7 @@ export const EVENTS = {
 		'alert'
 	],
 	'question.asked': ['answered'],
+	'branch.viewed': ['list', 'board'],
 	'feedback.sent': ['sent']
 } as const;
 

@@ -7,13 +7,24 @@
 	import EpicFilter from '#lib/components/EpicFilter.svelte';
 	import FilterBar from '#lib/components/FilterBar.svelte';
 	import ItemRow from '#lib/components/ItemRow.svelte';
+	import BranchSwitcher from '#lib/components/BranchSwitcher.svelte';
+	import type { Mark } from '#lib/core/branch-view.ts';
+	import type { Switcher } from '#lib/server/branch-view.ts';
 	import FirstItem from './FirstItem.svelte';
 	import { shownUrl } from '#lib/address.ts';
 	import { assigneeFilter, assigneeMatches } from '#lib/core/assignee.ts';
 	import { dragHandlers, type MoveState } from '#lib/move.ts';
 	import { STATUS_ORDER } from '#lib/format.ts';
 
-	let { data }: { data: ReturnType<typeof listView> } = $props();
+	// The demo has no branches: it passes no switcher.
+	let {
+		data
+	}: {
+		data: ReturnType<typeof listView> & { switcher?: Switcher; marks?: Record<string, Mark> };
+	} = $props();
+	// Another branch's files are only looked at (PM37).
+	const on = $derived(data.switcher?.current ?? null);
+	const canEdit = $derived(page.data.project.canEdit && !on);
 	const base = $derived(page.data.project.base as string);
 	// Filters live in the page and are mirrored in the URL, so a filtered list can be shared.
 	let status = $state(page.url.searchParams.get('status') ?? '');
@@ -26,7 +37,7 @@
 	const forPath = $derived(assigneeFilter(assignee, page.data.user?.login ?? null));
 	const h = $derived(data.health);
 	// Nothing to filter, drag or be above: say what to do first instead (PM79).
-	const empty = $derived(!page.data.project.counts.items);
+	const empty = $derived(!on && !page.data.project.counts.items);
 	const notices = $derived(
 		h.warnings.length +
 			h.disagreements.length +
@@ -72,7 +83,7 @@
 	const filtered = $derived(!!status || !!job || !!epic || !!type || !!forPath);
 	const moves = $state<MoveState>({ busy: null, message: null });
 	// Reordering needs the whole list in view: not while filtered.
-	const canDrag = $derived(page.data.project.canEdit && !filtered && !empty);
+	const canDrag = $derived(canEdit && !filtered && !empty);
 	// A dropped item shows in its new place while the move is saved, then the real data replaces it.
 	let moving = $state<{ id: string; to: string } | null>(null);
 	type Entry = (typeof data.top)[number];
@@ -123,7 +134,9 @@
 
 <svelte:head><title>{m.ui_project_title({ project: page.data.project.name })}</title></svelte:head>
 
-{#if !page.data.project.hasBacklog}
+{#if data.switcher}<BranchSwitcher switcher={data.switcher} />{/if}
+
+{#if !page.data.project.hasBacklog && !on}
 	<p class="muted">
 		{m.ui_list_this_repository_has_no_backlog()}
 	</p>
@@ -177,7 +190,7 @@
 					onchange={(v) => filter('for', v)}
 				/>
 			</FilterBar>
-			{#if page.data.project.canEdit}
+			{#if canEdit}
 				<a class="button" href="{base}/new"
 					><span class="wide">{m.ui_list_add()} </span><span class="narrow"
 						>+
@@ -243,7 +256,7 @@
 						class="drag"
 						class:busy={moves.busy === e.item.id}
 					>
-						<ItemRow item={e.item} {base} />
+						<ItemRow item={e.item} {base} branch={on?.name} mark={data.marks?.[e.item.id]} />
 					</div>
 				{/if}
 			{:else if !filtered}
