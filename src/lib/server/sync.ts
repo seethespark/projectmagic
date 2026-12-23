@@ -20,6 +20,7 @@ import type { GitHubClient } from './github-client.ts';
 import type { InitResult, NewRepo } from './init-repo.ts';
 import { applyProjectLimit } from './plan-queries.ts';
 import { report } from './report.ts';
+import { EDIT_BRANCH } from '#lib/core/branchref.ts';
 import {
 	forgetTasks,
 	dropTasksParse,
@@ -316,7 +317,9 @@ export async function syncProject(
 	let tasks: Awaited<ReturnType<typeof syncTasks>> = null;
 	if (project.taskFolders && mainRef) {
 		if (!(mainPath && (await itemsIn(mainRef.files[mainPath]))))
-			tasks = await syncTasks(gh, sql, project, mainRef.headOid, PARSER_VERSION);
+			tasks = await syncTasks(gh, sql, project, mainRef.headOid, PARSER_VERSION, {
+				branches: branches.filter((b) => b.active && b !== mainRef && b.name !== EDIT_BRANCH)
+			});
 		// The project says when `backlog.md` wins over a folder that is there.
 		// Only a notice, so failing to look for it fails nothing else.
 		else if (
@@ -327,13 +330,18 @@ export async function syncProject(
 		)
 			mainRef.files[IGNORED_PATH] = 'task-folder';
 	}
-	if (tasks) mainRef!.files[TASKS_PATH] = tasks.oid;
-	else await forgetTasks(sql, project.id).catch(notYet);
+	if (tasks) {
+		mainRef!.files[TASKS_PATH] = tasks.oid;
+		for (const b of branches) {
+			const oid = tasks.branches.get(b.name);
+			if (oid) b.files[TASKS_PATH] = oid;
+		}
+	} else await forgetTasks(sql, project.id).catch(notYet);
 
 	// 3. The branches and their files, replacing the last sync's.
-	const [oldTasks] = await sql<{ oid: string }[]>`
-		select oid from cache.branch_file where project_id = ${project.id} and path = ${TASKS_PATH}
-		limit 1`;
+	const oldTasks = await sql<{ oid: string }[]>`
+		select distinct oid from cache.branch_file
+		where project_id = ${project.id} and path = ${TASKS_PATH}`;
 	await sql.begin(async (tx) => {
 		await tx`delete from cache.branch where project_id = ${project.id}`;
 		await tx`delete from cache.branch_file where project_id = ${project.id}`;
@@ -359,7 +367,7 @@ export async function syncProject(
 		if (files.length) await tx`insert into cache.branch_file ${tx(files)}`;
 	});
 	// Each change to any task makes a new copy of the whole folder, so the old one goes.
-	if (oldTasks) await dropTasksParse(sql, oldTasks.oid);
+	for (const { oid } of oldTasks) await dropTasksParse(sql, oid);
 
 	// 4. Done detection: main's commits to the backlog since the cursor (§7.3).
 	// Both files are one list to done detection: an item removed from either shipped (PM29).

@@ -695,6 +695,8 @@ Where the team's plan has the `backlog_md` flag and main's `backlog.md` has no i
 [Backlog.md](https://github.com/MrLesk/Backlog.md) folder instead, and the project is read-only. The design, its
 limits and what is still to build are in `specs/backlog-md.md`.
 
+For another active branch only the tasks it changed are read, and shown over main's (§7.4).
+
 In such a project no page offers New, Edit, Accept or drag. A branch named `tasks/task-12-…` (or one of our types
 with the task's id), a pull request's `Backlog: TASK-12` and a title beginning `TASK-12:` or `TASK-12 -` link to the
 task, whatever their case. Slack's and the epics

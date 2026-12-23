@@ -14,6 +14,8 @@ import {
 	type TaskFile
 } from '#lib/core/task-folder.ts';
 import type { GitHubClient } from './github-client.ts';
+import { report } from './report.ts';
+import type { StoredBacklog } from '#lib/core/state.ts';
 import { renameFinished, saveFinished, storedFinished } from './task-finished.ts';
 
 type Sql = postgres.Sql;
@@ -30,6 +32,8 @@ const READ_MS = 20_000;
 /** The most finished tasks whose commit is asked for in one sync; the rest are dated from their file. */
 const MAX_COMMITS = 25;
 const CHUNK = 25;
+/** The most of one branch's task files that are read. */
+const MAX_BRANCH_FILES = 200;
 
 interface Entry {
 	name: string;
@@ -72,6 +76,12 @@ async function objects<T>(
 	return expressions.map((_, i) => r.repository[`o${i}`] ?? null);
 }
 
+/** The two folders' tree ids, which differ when anything under them does. */
+const signature = (entries: Entry[]) =>
+	['tasks', 'completed']
+		.map((name) => entries.find((e) => e.name === name && e.type === 'tree')?.oid ?? '')
+		.join(':');
+
 /** The folder's config and task files at `head`, or null when there is no task folder there. */
 async function listFolder(gh: GitHubClient, p: TaskProject, head: string) {
 	const [rootFile] = await objects<{ text: string | null }>(
@@ -89,8 +99,16 @@ async function listFolder(gh: GitHubClient, p: TaskProject, head: string) {
 		'... on Tree { entries { name type oid object { ... on Tree { entries { name type oid } } } } }'
 	);
 	// Git keeps no empty folder: before the first task there is only the configuration.
-	let empty: { root: string | null; configOid: string | undefined; files: Listed[] } | null =
-		root === null ? null : { root, configOid: undefined, files: [] };
+	let empty: {
+		root: string | null;
+		configOid: string | undefined;
+		dir: string | undefined;
+		signature: string;
+		files: Listed[];
+	} | null =
+		root === null
+			? null
+			: { root, configOid: undefined, dir: undefined, signature: ':', files: [] };
 	for (const [i, tree] of trees.entries()) {
 		const entries = tree?.entries ?? [];
 		const inside = (folder: 'tasks' | 'completed'): Listed[] =>
@@ -99,12 +117,15 @@ async function listFolder(gh: GitHubClient, p: TaskProject, head: string) {
 				.map((e) => ({ folder, path: `${directories[i]}/${folder}/${e.name}`, oid: e.oid }));
 		const configOid = entries.find((e) => e.name === 'config.yml' && e.type === 'blob')?.oid;
 		if (!entries.some((e) => e.type === 'tree' && (e.name === 'tasks' || e.name === 'completed'))) {
-			if (configOid) empty ??= { root, configOid, files: [] };
+			if (configOid && !empty?.dir)
+				empty = { root, configOid, dir: directories[i], signature: ':', files: [] };
 			continue;
 		}
 		return {
 			root,
 			configOid,
+			dir: directories[i] as string | undefined,
+			signature: signature(entries),
 			// Live tasks first, then finished ones from the newest.
 			files: [...inside('tasks').sort(byNumber), ...inside('completed').sort(byNumber)]
 		};
@@ -119,17 +140,118 @@ export async function hasTaskFolder(gh: GitHubClient, p: TaskProject, head: stri
 /** The agent files that still hold the section setup added before the folder was read (PM42). */
 async function agentFiles(gh: GitHubClient, p: TaskProject, head: string): Promise<string[]> {
 	const names = ['AGENTS.md', 'CLAUDE.md'];
+	// Only a note on the health panel, so a failure leaves it out rather than failing the sync.
 	const found = await objects<{ text: string | null }>(
 		gh,
 		p,
 		names.map((n) => `${head}:${n}`),
 		'... on Blob { text }'
-	);
+	).catch((e) => {
+		report('look for the added section', { projectId: p.id }, e);
+		return [];
+	});
 	// Ours by its heading and what it says of `backlog.md`: a team may write one of its own.
 	return names.filter((_, i) => {
 		const text = found[i]?.text ?? '';
 		return text.includes(`${AGENT_MARKER}\n`) && text.includes(TRACKED_BY);
 	});
+}
+
+export interface TaskBranch {
+	name: string;
+	headOid: string;
+	/** Commits main hasn't got: fewer of them means a new merge base. */
+	ahead: number;
+	committedAt: string;
+}
+
+type Changed = { folder: 'tasks' | 'completed'; oid: string }[];
+
+/** The task files a branch has changed since it left main, by one compare. */
+async function changedBy(
+	gh: GitHubClient,
+	p: TaskProject,
+	head: string,
+	branch: TaskBranch,
+	dir: string
+): Promise<Changed> {
+	const { body } = await gh.rest<{
+		files?: { filename: string; status: string; sha: string }[];
+	}>(
+		`/repos/${encodeURIComponent(p.owner)}/${encodeURIComponent(p.repo)}/compare/${head}...${branch.headOid}`
+	);
+	return (body.files ?? [])
+		.flatMap((f) => {
+			const folder = (['tasks', 'completed'] as const).find((x) =>
+				f.filename.startsWith(`${dir}/${x}/`)
+			);
+			return folder && f.status !== 'removed' && f.filename.endsWith('.md')
+				? [{ folder, oid: f.sha }]
+				: [];
+		})
+		.slice(0, MAX_BRANCH_FILES);
+}
+
+/**
+ * Each differing branch's changed task files, newest branch first. A list is kept (with the other
+ * cached GitHub text) until the branch's head or merge base moves, so a branch is compared once.
+ * `unread` counts those there was no time for, or that GitHub failed to give.
+ */
+async function branchChanges(
+	gh: GitHubClient,
+	sql: Sql,
+	p: TaskProject,
+	head: string,
+	listed: { dir: string; signature: string },
+	branches: TaskBranch[],
+	outOfTime: () => boolean
+) {
+	const changes: { name: string; files: Changed }[] = [];
+	const newest = [...branches].sort((a, b) => b.committedAt.localeCompare(a.committedAt));
+	const trees = await objects<{ entries?: Entry[] }>(
+		gh,
+		p,
+		newest.map((b) => `${b.headOid}:${listed.dir}`),
+		'... on Tree { entries { name type oid } }'
+	).catch((e) => {
+		report('read a branch’s tasks', { projectId: p.id }, e);
+		return null;
+	});
+	if (!trees) return { changes, unread: newest.length };
+	const differing = newest.flatMap((branch, i) => {
+		const tree = trees[i];
+		return tree && signature(tree.entries ?? []) !== listed.signature
+			? [{ branch, key: `changed:${p.id}:${branch.headOid}:${branch.ahead}:${listed.dir}` }]
+			: [];
+	});
+	if (!differing.length) return { changes, unread: 0 };
+	const kept = new Map(
+		(
+			await sql<{ oid: string; text: string }[]>`
+				select oid, text from cache.blob_text where oid in ${sql(differing.map((d) => d.key))}`
+		).map((r) => [r.oid, JSON.parse(r.text) as Changed])
+	);
+	let unread = 0;
+	for (const { branch, key } of differing) {
+		let files = kept.get(key);
+		if (!files) {
+			if (outOfTime()) {
+				unread++;
+				continue;
+			}
+			try {
+				files = await changedBy(gh, p, head, branch, listed.dir);
+			} catch (e) {
+				report('read a branch’s tasks', { projectId: p.id }, e);
+				unread++;
+				continue;
+			}
+			await sql`insert into cache.blob_text (oid, text) values (${key}, ${JSON.stringify(files)})
+				on conflict do nothing`;
+		}
+		if (files.length) changes.push({ name: branch.name, files });
+	}
+	return { changes, unread };
 }
 
 /** The files' text by blob id, from the cache or else GitHub, until the time is up. */
@@ -181,6 +303,17 @@ async function lastCommit(gh: GitHubClient, p: TaskProject, head: string, path: 
 	};
 }
 
+/** Files a task folder's backlog as a parse, under an id of its own content. */
+async function storeParse(sql: Sql, backlog: StoredBacklog, parserVersion: number) {
+	const json = JSON.stringify(backlog);
+	const oid = `tasks:${createHash('sha256').update(json).digest('hex')}`;
+	await sql`insert into cache.blob_parse (oid, kind, parsed_json, parser_version)
+		values (${oid}, 'backlog', ${sql.json(JSON.parse(json))}, ${parserVersion})
+		on conflict (oid, kind) do update
+		set parsed_json = excluded.parsed_json, parser_version = greatest(cache.blob_parse.parser_version, excluded.parser_version)`;
+	return oid;
+}
+
 /** What the last sync read, kept in the history cursor. `complete` is false after a partial read. */
 async function lastRead(sql: Sql, projectId: string) {
 	const [row] = await sql<
@@ -213,8 +346,8 @@ export async function syncTasks(
 	project: TaskProject,
 	head: string,
 	parserVersion: number,
-	{ readMs = READ_MS, clock = () => performance.now() } = {}
-): Promise<{ oid: string; complete: boolean } | null> {
+	{ readMs = READ_MS, clock = () => performance.now(), branches = [] as TaskBranch[] } = {}
+): Promise<{ oid: string; complete: boolean; branches: Map<string, string> } | null> {
 	const listed = await listFolder(gh, project, head);
 	if (!listed) return null;
 	const limit = () => {
@@ -250,14 +383,6 @@ export async function syncTasks(
 	}
 	const over = listed.files.length - files.length;
 	const complete = !cut && !over && !unread.length;
-	const sections = await agentFiles(gh, project, head);
-	const backlog = taskBacklog(tasks, [
-		...sections.map((file) => m.task_folder_agent_section({ file })),
-		...(cut ? [m.task_folder_cut_short({ count: cut })] : []),
-		...(over ? [m.task_folder_over_limit({ count: over })] : []),
-		...unread.slice(0, 20).map((path) => m.task_folder_unread({ path }))
-	]);
-
 	// A task is newly done when the last sync read it as open, or read everything and not it.
 	const before = await lastRead(sql, project.id);
 	let stored = await storedFinished(sql, project.id);
@@ -296,12 +421,57 @@ export async function syncTasks(
 		})
 	);
 
-	const json = JSON.stringify(backlog);
-	const oid = `tasks:${createHash('sha256').update(json).digest('hex')}`;
-	await sql`insert into cache.blob_parse (oid, kind, parsed_json, parser_version)
-		values (${oid}, 'backlog', ${sql.json(JSON.parse(json))}, ${parserVersion})
-		on conflict (oid, kind) do update
-		set parsed_json = excluded.parsed_json, parser_version = greatest(cache.blob_parse.parser_version, excluded.parser_version)`;
+	// Only a note on a branch, so a failure leaves that branch showing main's tasks.
+	const { dir } = listed;
+	const { changes, unread: notRead } =
+		dir && branches.length
+			? await branchChanges(
+					gh,
+					sql,
+					project,
+					head,
+					{ dir, signature: listed.signature },
+					branches,
+					limit()
+				)
+			: { changes: [], unread: 0 };
+	let branchesLeft = notRead;
+	const outOfTextTime = limit();
+	const sources = await texts(
+		gh,
+		sql,
+		project,
+		changes.flatMap((c) => c.files.map((f) => f.oid)),
+		outOfTextTime
+	).catch((e) => {
+		report('read a branch’s tasks', { projectId: project.id }, e);
+		return new Map<string, string>();
+	});
+	const changedOids = new Map<string, string>();
+	for (const { name, files } of changes) {
+		if (files.some((f) => !sources.has(f.oid))) branchesLeft++;
+		const changed = files.flatMap((f) => {
+			const source = sources.get(f.oid);
+			const r =
+				source === undefined
+					? null
+					: parseTaskFile(source, { folder: f.folder, statuses: config.statuses });
+			return r?.ok ? [r.task] : [];
+		});
+		if (changed.length)
+			changedOids.set(name, await storeParse(sql, taskBacklog(changed, [], tasks), parserVersion));
+	}
+
+	const sections = await agentFiles(gh, project, head);
+	const backlog = taskBacklog(tasks, [
+		...sections.map((file) => m.task_folder_agent_section({ file })),
+		...(cut ? [m.task_folder_cut_short({ count: cut })] : []),
+		...(over ? [m.task_folder_over_limit({ count: over })] : []),
+		...(branchesLeft ? [m.task_folder_branches_unread({ count: branchesLeft })] : []),
+		...unread.slice(0, 20).map((path) => m.task_folder_unread({ path }))
+	]);
+
+	const oid = await storeParse(sql, backlog, parserVersion);
 
 	// What was not reached keeps what the last sync knew of it.
 	const present = {
@@ -314,7 +484,7 @@ export async function syncTasks(
 		values (${project.id}, ${complete ? head : null}, ${sql.json(present)})
 		on conflict (project_id) do update set last_commit_oid = excluded.last_commit_oid,
 			present_json = excluded.present_json`;
-	return { oid, complete };
+	return { oid, complete, branches: changedOids };
 }
 
 /** Deletes a stored copy of a task folder once no project's branch points at it. */
