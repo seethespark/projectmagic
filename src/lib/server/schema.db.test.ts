@@ -143,7 +143,8 @@ describe.skipIf(!sql)('the schema (standards.md §3, Data)', () => {
 			'github_rate_budget',
 			'history_cursor',
 			'item_inference',
-			'stub_subscription'
+			'stub_subscription',
+			'task_finished'
 		]);
 		for (const t of caches) expect(t.columns, t.name).not.toContain('deleted_at');
 	});

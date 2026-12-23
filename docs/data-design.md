@@ -108,6 +108,7 @@ The new name is given where it changes. Old names are on the left.
 | `done_item` | `done_item` | Rebuilt from history |
 | `event` | `delivery_event` | Rebuilt from history |
 | `history_cursor` | `history_cursor` | |
+| (new, PM42) | `task_finished` | When each Backlog.md task was finished. **Can't be fully rebuilt** (`specs/backlog-md.md` §3, approved 2026-12-23) |
 | `item_inference` | `item_inference` | A model's reading, redone when the item changes |
 | `github_budget` | `github_rate_budget` | |
 | `stub_subscription` | `stub_subscription` | The development billing provider's store |

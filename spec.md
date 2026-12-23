@@ -795,6 +795,8 @@ cache.branch_file (project_id, branch_name, path) pk, oid
 cache.blob_parse (oid, kind backlog|progress|config|epics) pk, parsed_json, parser_version
 cache.blob_text  oid pk, text, fetched_at        -- documents and backlog texts for replaying batches
 cache.done_item  (project_id, item_id) pk, title, last_body, removed_oid, removed_at, pr_number
+cache.task_finished (project_id, item_id) pk, finished_at?, is_approximate, commit_oid?, pr_number?
+                                                -- specs/backlog-md.md §3; can't be fully rebuilt
 cache.delivery_event (project_id, kind deploy|pr|run|status, key) pk, at, sha, data jsonb
 cache.history_cursor project_id pk, last_commit_oid, present_json {id: {title, text, status}}
 cache.item_inference (project_id, item_id) pk, source, status, waiting, model

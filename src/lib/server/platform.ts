@@ -190,6 +190,8 @@ export async function purgeDeletedTenants(): Promise<number> {
 		select to_regclass('communication_log')::text as logs`;
 	const [{ tokens }] = await db()<{ tokens: string | null }[]>`
 		select to_regclass('access_token')::text as tokens`;
+	const [{ dates }] = await db()<{ dates: string | null }[]>`
+		select to_regclass('cache.task_finished')::text as dates`;
 	for (const { tenant_id: id } of due)
 		await change(async (tx) => {
 			if (logs) await tx`delete from communication_log where tenant_id = ${id}`;
@@ -202,6 +204,8 @@ export async function purgeDeletedTenants(): Promise<number> {
 			await tx`delete from cache.branch_file where project_id in (select project_id from project where tenant_id = ${id})`;
 			await tx`delete from cache.branch where project_id in (select project_id from project where tenant_id = ${id})`;
 			await tx`delete from cache.done_item where project_id in (select project_id from project where tenant_id = ${id})`;
+			if (dates)
+				await tx`delete from cache.task_finished where project_id in (select project_id from project where tenant_id = ${id})`;
 			await tx`delete from cache.delivery_event where project_id in (select project_id from project where tenant_id = ${id})`;
 			await tx`delete from cache.history_cursor where project_id in (select project_id from project where tenant_id = ${id})`;
 			await tx`delete from cache.item_inference where project_id in (select project_id from project where tenant_id = ${id})`;

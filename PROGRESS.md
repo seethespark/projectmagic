@@ -145,3 +145,6 @@ Sizes are rough: S is about half a day of agent work, M is a day or two.
   the standard allows a pseudonymous one; `deploy.built_at` can be null, and the three new records have no `deleted_at`,
   as with the other records. Vercel's deploys are noted by the app itself and its platform errors are not fed in
   (approved, data design §5). "A digest opened" is counted as sent (`message.sent`): nothing in an email is tracked.
+- 2026-12-23 (PM42): Nick approved `cache.task_finished` (`specs/backlog-md.md` §3) on PR #224. It is an exception
+  to "`cache` can be rebuilt" (`docs/data-design.md`): a finish date that a sync saw happen is lost if the cache is
+  emptied, and falls back to what the task's file says.

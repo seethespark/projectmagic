@@ -538,6 +538,8 @@ describe.skipIf(!sql)('tenancy', () => {
 		});
 
 		it('purges a tenant deleted over 30 days ago, keeping its rows deleted and its audit log scrubbed, and nobody else', async () => {
+			await sql!`insert into cache.task_finished (project_id, item_id)
+				select project_id, 'TASK-1' from project where tenant_id = ${waiting}`;
 			expect(await platform.purgeDeletedTenants()).toBe(0);
 			await sql!`update tenant set deleted_at = now() - interval '31 days' where tenant_id = ${waiting}`;
 			expect(await platform.purgeDeletedTenants()).toBe(1);
@@ -562,6 +564,7 @@ describe.skipIf(!sql)('tenancy', () => {
 			expect(
 				await sql!`select 1 from tenant where slug = 'default' and deleted_at is null`
 			).toHaveLength(1);
+			expect(await sql!`select 1 from cache.task_finished`).toEqual([]);
 			// Its projects and people are gone, so it can't come back empty.
 			expect(await platform.moveTenant(waiting, 'undelete', nick)).toEqual({
 				ok: false,
