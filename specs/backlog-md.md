@@ -89,14 +89,24 @@ emptied, a date a sync saw falls back to what the file says. The exception is re
   changed its status to the done one, moved it to `completed/` when it wasn't done before, or added it already done.
   The sync tells by comparing with what the last one read. A task reopened and finished again between two syncs
   gets the new date where its `workflow_history` records it. Any other task is dated from its file, as on the first sync.
+- **At most 25 tasks a sync are dated from a commit**, since each takes two requests to GitHub. The rest are dated
+  from their files.
+- **A renamed prefix is not new work.** A task whose id has gone, and whose number now appears under another prefix,
+  is the same task: its stored date moves to the new id. A number that two ids share is not guessed at.
 - **An unread task isn't a reopened one.** A row is deleted only when the task was read and isn't done, or its file
   is no longer in `tasks/` or `completed/` on main. A read that was cut short deletes nothing for the files it
   didn't reach.
 - **Deleting a team.** `purgeDeletedTenants` (`server/platform.ts`) lists each cache table by hand: this one is
   added there when it is made.
 
-**Time.** Reading a folder stops after a set time, and the health panel says it was cut short, so a folder of slow
-files can't hold up the sync.
+**Time.** Fetching a folder stops after a set time, and the health panel says it was cut short, so a folder of slow
+files can't hold up the sync. Parsing has a limit of its own, so what was fetched is shown, and the next sync goes on
+from there.
+
+**Stored copies.** The parsed folder is one row in `cache.blob_parse`. A new copy replaces the project's last one,
+unless another project's branch points at it.
+
+**The List.** Done tasks are sent without their text, which is on each task's own page: a folder can hold a thousand.
 
 **Read-only.** Edit, Accept, New and drag on the board are not offered, and the edit routes refuse with a code.
 Pull requests are matched as usual, so `Backlog: TASK-12` in a PR body works. Branches are too, and Backlog.md's

@@ -20,7 +20,7 @@ import type { GitHubClient } from './github-client.ts';
 import type { InitResult, NewRepo } from './init-repo.ts';
 import { applyProjectLimit } from './plan-queries.ts';
 import { report } from './report.ts';
-import { forgetTasks, syncTasks, TASKS_PATH } from './task-sync.ts';
+import { forgetTasks, dropTasksParse, syncTasks, TASKS_PATH } from './task-sync.ts';
 
 type Sql = postgres.Sql;
 
@@ -313,6 +313,9 @@ export async function syncProject(
 	else await forgetTasks(sql, project.id).catch(notYet);
 
 	// 3. The branches and their files, replacing the last sync's.
+	const [oldTasks] = await sql<{ oid: string }[]>`
+		select oid from cache.branch_file where project_id = ${project.id} and path = ${TASKS_PATH}
+		limit 1`;
 	await sql.begin(async (tx) => {
 		await tx`delete from cache.branch where project_id = ${project.id}`;
 		await tx`delete from cache.branch_file where project_id = ${project.id}`;
@@ -337,6 +340,8 @@ export async function syncProject(
 		if (refs.length) await tx`insert into cache.branch ${tx(refs)}`;
 		if (files.length) await tx`insert into cache.branch_file ${tx(files)}`;
 	});
+	// Each change to any task makes a new copy of the whole folder, so the old one goes.
+	if (oldTasks) await dropTasksParse(sql, oldTasks.oid);
 
 	// 4. Done detection: main's commits to the backlog since the cursor (§7.3).
 	// Both files are one list to done detection: an item removed from either shipped (PM29).

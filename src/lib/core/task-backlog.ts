@@ -37,7 +37,7 @@ export function taskBacklog(tasks: TaskFile[], notes: string[] = []): StoredBack
 		// A value can't hold the separator, or a line break.
 		const clean = (s: string) => s.replace(/\s+/g, ' ').replaceAll('·', '-');
 		const pairs: [string, string | null][] = [
-			['Status', t.status ?? (t.statusRaw || '?')],
+			['Status', t.status ?? '?'],
 			['For', t.for],
 			['Waiting', t.done ? null : open.join(', ')],
 			['Priority', t.priority],
@@ -46,6 +46,12 @@ export function taskBacklog(tasks: TaskFile[], notes: string[] = []): StoredBack
 		const line = pairs
 			.flatMap(([key, value]) => (value ? [`**${key}:** ${clean(value)}`] : []))
 			.join(' · ');
+		const meta = parseMeta(line)!;
+		// Their word is shown but not read: their `Done` or `Built` need not mean ours.
+		if (!t.status && t.statusRaw) {
+			meta.statusRaw = clean(t.statusRaw);
+			meta.entries[0].value = meta.statusRaw;
+		}
 		const title = clean(t.title);
 		return {
 			id: t.id,
@@ -60,7 +66,7 @@ export function taskBacklog(tasks: TaskFile[], notes: string[] = []): StoredBack
 			body: t.body,
 			start: index,
 			end: index,
-			meta: parseMeta(line),
+			meta,
 			metaRange: null,
 			source: `### ${t.id} ${title}\n${line}\n\n${t.body}\n`
 		};

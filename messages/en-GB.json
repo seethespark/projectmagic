@@ -1252,6 +1252,7 @@
 	"ui_form_write": "Write",
 	"ui_row_on_the_cut_line": "On the cut line",
 	"ui_row_changed_in_the_open_project": "Changed in the open Project Magic edits PR",
+	"ui_row_read_on_its_page": "Read this finished task on its own page",
 	"ui_row_pending": "pending",
 	"ui_row_blocked": "blocked",
 	"ui_row_type_bug": "Type: bug",

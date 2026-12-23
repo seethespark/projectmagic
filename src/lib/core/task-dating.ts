@@ -24,6 +24,31 @@ export interface FinishedRow {
 	prNumber: number | null;
 }
 
+/**
+ * The ids that changed only their prefix since the last sync, from old to new: a team that changes
+ * `task_prefix` renames every file, and none of that work is new. A number two ids share says nothing.
+ */
+export function renamedTasks(previous: Iterable<string>, current: string[]): Map<string, string> {
+	const known = new Set(previous);
+	const present = new Set(current);
+	const byNumber = (ids: string[]) => {
+		const out = new Map<string, string | null>();
+		for (const id of ids) {
+			const n = id.slice(id.indexOf('-') + 1);
+			out.set(n, out.has(n) ? null : id);
+		}
+		return out;
+	};
+	const gone = byNumber([...known].filter((id) => !present.has(id)));
+	const fresh = byNumber(current.filter((id) => !known.has(id)));
+	return new Map(
+		[...gone].flatMap(([n, old]) => {
+			const now = fresh.get(n);
+			return old && now ? [[old, now] as [string, string]] : [];
+		})
+	);
+}
+
 export function planFinished(sync: TaskSync): { add: FinishedRow[]; remove: string[] } {
 	const stored = new Map(sync.stored.map((s) => [s.id, s]));
 	const add = new Map<string, FinishedRow>();

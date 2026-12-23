@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import type postgres from 'postgres';
 import * as m from '#lib/paraglide/messages.js';
-import { planFinished, type TaskSync } from '#lib/core/task-dating.ts';
+import { planFinished, renamedTasks, type TaskSync } from '#lib/core/task-dating.ts';
 import { taskBacklog } from '#lib/core/task-backlog.ts';
 import {
 	finishedDate,
@@ -13,7 +13,7 @@ import {
 	type TaskFile
 } from '#lib/core/task-folder.ts';
 import type { GitHubClient } from './github-client.ts';
-import { saveFinished, storedFinished } from './task-finished.ts';
+import { renameFinished, saveFinished, storedFinished } from './task-finished.ts';
 
 type Sql = postgres.Sql;
 
@@ -21,7 +21,8 @@ type Sql = postgres.Sql;
 export const TASKS_PATH = 'task-folder/';
 
 const MAX_TASKS = 2000;
-/** Reading stops after this, so a folder of slow files can't hold up the sync. */
+/** Fetching stops after this, so a folder of slow files can't hold up the sync; so does parsing,
+ * timed on its own so that what was fetched is always shown. */
 const READ_MS = 20_000;
 /** The most finished tasks whose commit is asked for in one sync; the rest are dated from their file. */
 const MAX_COMMITS = 25;
@@ -188,15 +189,17 @@ export async function syncTasks(
 ): Promise<{ oid: string; complete: boolean } | null> {
 	const listed = await listFolder(gh, project, head);
 	if (!listed) return null;
-	const deadline = clock() + readMs;
-	const outOfTime = () => clock() > deadline;
+	const limit = () => {
+		const deadline = clock() + readMs;
+		return () => clock() > deadline;
+	};
 	const files = listed.files.slice(0, MAX_TASKS);
 	const read = await texts(
 		gh,
 		sql,
 		project,
 		[...(listed.configOid ? [listed.configOid] : []), ...files.map((f) => f.oid)],
-		outOfTime
+		limit()
 	);
 	const config = parseTaskFolderConfig(
 		listed.root,
@@ -206,6 +209,7 @@ export async function syncTasks(
 	const tasks: (TaskFile & { path: string })[] = [];
 	const unread: string[] = [];
 	let cut = 0;
+	const outOfTime = limit();
 	for (const f of files) {
 		const source = read.get(f.oid);
 		if (source === undefined || outOfTime()) {
@@ -226,7 +230,16 @@ export async function syncTasks(
 
 	// A task is newly done when the last sync read it as open, or read everything and not it.
 	const before = await lastRead(sql, project.id);
-	const stored = await storedFinished(sql, project.id);
+	let stored = await storedFinished(sql, project.id);
+	const renamed = renamedTasks(
+		[...before.done.keys(), ...stored.map((s) => s.id)],
+		tasks.map((t) => t.id)
+	);
+	if (renamed.size) {
+		await renameFinished(sql, project.id, renamed);
+		stored = stored.map((s) => ({ ...s, id: renamed.get(s.id) ?? s.id }));
+		before.done = new Map([...before.done].map(([id, done]) => [renamed.get(id) ?? id, done]));
+	}
 	const dated = new Set(stored.map((s) => s.id));
 	const commits: TaskSync['commits'] = new Map();
 	for (const t of tasks) {
@@ -272,4 +285,10 @@ export async function syncTasks(
 		on conflict (project_id) do update set last_commit_oid = excluded.last_commit_oid,
 			present_json = excluded.present_json`;
 	return { oid, complete };
+}
+
+/** Deletes a stored copy of a task folder once no project's branch points at it. */
+export async function dropTasksParse(sql: Sql, oid: string): Promise<void> {
+	await sql`delete from cache.blob_parse where oid = ${oid} and kind = 'backlog'
+		and not exists (select 1 from cache.branch_file where oid = ${oid})`;
 }

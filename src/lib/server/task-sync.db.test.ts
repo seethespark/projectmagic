@@ -6,6 +6,8 @@ const sql = testSql('task_sync', 4);
 vi.mock('./db.ts', () => ({ db: () => sql }));
 
 const { syncProject } = await import('./sync.ts');
+const { syncTasks } = await import('./task-sync.ts');
+const { listView } = await import('./project-views.ts');
 const { loadProjectState } = await import('./project-state.ts');
 const { edit } = await import('./edits.ts');
 
@@ -173,6 +175,53 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		expect((await state()).health.warnings.map((w) => w.message)).toEqual([
 			expect.stringContaining('backlog/tasks/broken.md')
 		]);
+	});
+
+	it('leaves the text of done tasks to their own pages', async () => {
+		const rows = listView(await state(), {}).top.flatMap((e) =>
+			e.kind === 'item' ? [e.item] : []
+		);
+		const by = new Map(rows.map((r) => [r.id, r]));
+		expect(by.get('T-3')).toMatchObject({ bodyHtml: null, textElsewhere: true });
+		expect(by.get('T-2')!.bodyHtml).toContain('Text of T-2');
+	});
+
+	it('knows a task again after the prefix changes', async () => {
+		const stored = () =>
+			sql!`select item_id, finished_at, is_approximate, commit_oid from cache.task_finished
+				where project_id = ${project} order by item_id`;
+		const before = await stored();
+		head = 'c3b';
+		delete files['backlog/tasks/broken.md'];
+		files = Object.fromEntries(
+			Object.entries(files).map(([path, text]) => [
+				path.replace('/t-', '/back-'),
+				text.replaceAll('T-', 'BACK-')
+			])
+		);
+		await sync();
+		expect(await stored()).toEqual(
+			before.map((r) => ({ ...r, item_id: r.item_id.replace('T-', 'BACK-') }))
+		);
+	});
+
+	it('keeps one stored copy of the folder', async () => {
+		expect(await sql!`select 1 from cache.blob_parse where oid like 'tasks:%'`).toHaveLength(1);
+	});
+
+	it('parses what it fetched, however long the fetching took', async () => {
+		await sql!`delete from cache.blob_text`;
+		let ticks = 0;
+		// The time runs out as the files arrive.
+		const read = await syncTasks(gh, sql!, { id: project, owner: 'acme', repo: 'r' }, head, 1, {
+			readMs: 15,
+			clock: () => ++ticks * 10
+		});
+		const [{ n }] = await sql!`select jsonb_array_length(parsed_json->'items') as n
+			from cache.blob_parse where oid = ${read!.oid}`;
+		expect(n).toBeGreaterThan(0);
+		await sql!`delete from cache.blob_parse where oid = ${read!.oid}
+			and not exists (select 1 from cache.branch_file f where f.oid = ${read!.oid})`;
 	});
 
 	it('gives way to a backlog.md with items, and forgets what it kept', async () => {

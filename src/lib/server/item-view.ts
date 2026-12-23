@@ -21,6 +21,8 @@ export function sourceText(it: ItemView, now = Date.now()): string {
 }
 
 export function row(s: ProjectState, it: ItemView, withBody = false, drift: Drift[] = []) {
+	// A task folder can hold a thousand finished tasks: their text stays on their own pages (PM42).
+	const textElsewhere = withBody && !!s.readOnly && it.status === 'done';
 	return {
 		id: it.id,
 		star: it.star,
@@ -39,7 +41,8 @@ export function row(s: ProjectState, it: ItemView, withBody = false, drift: Drif
 		source: sourceText(it),
 		waitingHtml: it.waiting ? inline(s, it.waiting) : null,
 		noMeta: !it.meta,
-		bodyHtml: withBody ? md(s, it.body) : null,
+		bodyHtml: withBody && !textElsewhere ? md(s, it.body) : null,
+		textElsewhere,
 		drift: drift.map((d) => ({ label: driftLabel(d), text: driftText(d) }))
 	};
 }

@@ -38,6 +38,15 @@ describe('taskBacklog', () => {
 		expect(item.meta).toMatchObject({ status: null, statusRaw: 'Parked', for: 'person.jo' });
 	});
 
+	it('does not read a status of theirs as one of ours', () => {
+		// Neither is the folder's last status, so `parseTaskFile` gives no status for them.
+		for (const statusRaw of ['Done', 'Built']) {
+			const t = { ...task('id: T-1\ntitle: x\nstatus: To Do'), status: null, statusRaw };
+			const [item] = taskBacklog([t]).items;
+			expect(item.meta).toMatchObject({ status: null, statusRaw });
+		}
+	});
+
 	it('waits on the dependencies that are not done, matching an old prefix by its number', () => {
 		const items = taskBacklog([
 			task('id: BACK-1\ntitle: a\nstatus: To Do'),

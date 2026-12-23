@@ -69,6 +69,11 @@
 		{/if}
 	</summary>
 	{#if item.bodyHtml}<div class="body prose">{@html item.bodyHtml}</div>{/if}
+	{#if item.textElsewhere}
+		<p class="body">
+			<a href="{base}/i/{encodeURIComponent(item.id)}{query}">{m.ui_row_read_on_its_page()}</a>
+		</p>
+	{/if}
 </details>
 
 <style>

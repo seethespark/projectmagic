@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planFinished, type TaskSync } from './task-dating.ts';
+import { planFinished, renamedTasks, type TaskSync } from './task-dating.ts';
 
 const date = { at: '2026-01-02T00:00:00.000Z', approximate: true };
 const commit = { oid: 'c1', at: '2026-03-04T05:06:07.000Z', prNumber: 7, madeDone: true };
@@ -92,5 +92,24 @@ describe('planFinished', () => {
 
 	it('adds a task once when two files share an id', () => {
 		expect(planFinished(sync({ read: [done, done] })).add).toHaveLength(1);
+	});
+});
+
+describe('renamedTasks', () => {
+	it('pairs an id that has gone with the one of the same number under another prefix', () => {
+		expect(
+			renamedTasks(['TASK-1', 'TASK-2.1', 'TASK-3'], ['BACK-1', 'BACK-2.1', 'TASK-3'])
+		).toEqual(
+			new Map([
+				['TASK-1', 'BACK-1'],
+				['TASK-2.1', 'BACK-2.1']
+			])
+		);
+	});
+
+	it('guesses nothing when the number is shared, or the old id is still there', () => {
+		expect(renamedTasks(['TASK-1', 'BUG-1'], ['BACK-1'])).toEqual(new Map());
+		expect(renamedTasks(['TASK-1'], ['TASK-1', 'BACK-1'])).toEqual(new Map());
+		expect(renamedTasks(['TASK-1'], ['BACK-1', 'NEW-1'])).toEqual(new Map());
 	});
 });
