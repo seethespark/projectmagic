@@ -1,6 +1,6 @@
 # Should agents change main's backlog through an API? (PM38)
 
-A discussion for Nick. Nothing here is built or decided.
+A discussion, **decided by Nick on 2026-12-23** (below). Nothing is built.
 
 ## Recommendation
 
@@ -67,8 +67,10 @@ New work:
 - **Full editing through the API.** The files stop being changed alongside the code they describe, which is the
   worry in PM38, and an agent could mark its own work accepted.
 
-## To decide
+## Decided (Nick, 2026-12-23)
 
-1. Raise and reply only, as above?
-2. Should an item an agent raises always wait for a person (`For: person`)? Proposed: yes.
-3. Wait until PM41 shows it is used? Proposed: yes.
+1. Agents raise items and reply, and nothing else.
+2. Whether a raised item waits for a person is a **team setting, on by default**. On: `For: person`, as above. Off:
+   the item is left for anyone, so an agent may pick it up unread, and the first risk above applies in full. The
+   setting says so where it is turned off.
+3. Built after PM41 shows it is used.
