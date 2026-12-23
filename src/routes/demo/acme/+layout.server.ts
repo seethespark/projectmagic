@@ -13,6 +13,7 @@ export const load: LayoutServerLoad = () => {
 			name: s.name,
 			lastSyncAt: s.lastSyncAt,
 			hasBacklog: true,
+			readOnly: false,
 			canEdit: false,
 			canEditFiles: false,
 			canAccept: false,

@@ -44,8 +44,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 			// How the project is addressed, which is its bare name unless its tenant has two of them.
 			repo: projects[i].param,
 			base: `/p/${projects[i].param}`,
-			canEdit: can(locals.user, 'edit', accessCtx(locals, projects[i])),
-			canAccept: can(locals.user, 'accept', accessCtx(locals, projects[i])),
+			canEdit: !s.readOnly && can(locals.user, 'edit', accessCtx(locals, projects[i])),
+			canAccept: !s.readOnly && can(locals.user, 'accept', accessCtx(locals, projects[i])),
 			delivery: lines[i],
 			acceptable: covered[i]
 		}))

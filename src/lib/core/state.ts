@@ -361,7 +361,8 @@ export function assembleState(raw: StateInput): ProjectState {
 			headRef: p.headRefName
 		})),
 		copies,
-		here: input
+		here: input,
+		taskFolder: !!main?.backlog?.taskFolder
 	});
 	// Inferred links (source 6) are shown, labelled, but never feed status (§6).
 	const edgesOf = (id: string) =>

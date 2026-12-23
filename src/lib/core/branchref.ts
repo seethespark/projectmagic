@@ -43,6 +43,25 @@ export function parseBranchName(name: string): BranchRef | null {
 export const BUG_ENVIRONMENTS = ['production', 'preview', 'development'] as const;
 export type BugEnvironment = (typeof BUG_ENVIRONMENTS)[number];
 
+/** A Backlog.md task id, such as `TASK-12` or `back-1.2` (PM42). */
+const FOLDER_ID = '[A-Za-z]{1,16}-[0-9]+(?:\\.[0-9]+)*';
+
+/** The task a branch is named after: Backlog.md's own `tasks/task-12-search`, or our types (PM42). */
+export function branchTaskId(name: string): string | null {
+	const types = ['tasks', ...BRANCH_TYPES].join('|');
+	return name.match(new RegExp(`^(?:${types})/(${FOLDER_ID})(?:-|$)`))?.[1] ?? null;
+}
+
+/** The task ids a pull request names: on its `Backlog:` line, and at the start of its title. */
+export function prTaskIds(title: string, body: string | null) {
+	const whole = new RegExp(`^${FOLDER_ID}$`);
+	const t = title.match(new RegExp(`^\\s*(${FOLDER_ID})(?::| -)`));
+	return {
+		backlog: ids(lineValue(body ?? '', 'Backlog') ?? '', (s) => whole.test(s)),
+		titleId: t ? t[1] : null
+	};
+}
+
 export interface PrText {
 	backlog: string[];
 	/** `<repo>:<id>` parts of the Backlog: line (PM36): items in this repository or another. */

@@ -24,6 +24,10 @@ A tab with nothing to show may be hidden.
 
 Projects update within seconds of a push. If one looks out of date, choose **Refresh**.
 
+Where a project's tasks come from a [Backlog.md](https://github.com/MrLesk/Backlog.md) folder, there is nothing to
+add, edit, accept or drag here: change the tasks in the repository. Name a task in a pull request with
+`Backlog: TASK-12`, or name its branch `tasks/task-12-search`, and the two are linked.
+
 ## See a branch's version
 
 On List or Board, choose a **Branch** to see the items and bugs as that branch's files have them, before its pull request

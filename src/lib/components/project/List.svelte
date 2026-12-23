@@ -136,6 +136,8 @@
 
 {#if data.switcher}<BranchSwitcher switcher={data.switcher} />{/if}
 
+{#if page.data.project.readOnly}<p class="muted small">{m.ui_list_task_folder()}</p>{/if}
+
 {#if !page.data.project.hasBacklog && !on}
 	<p class="muted">
 		{m.ui_list_this_repository_has_no_backlog()}

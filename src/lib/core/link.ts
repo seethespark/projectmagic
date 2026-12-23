@@ -1,7 +1,7 @@
 // Linking (spec §6): items, plan tasks, branches and pull requests into edges. Links are derived,
 // never stored in the files beyond §5. Sources 1–5 are here; source 6, inferred links for older
 // branches, is plan task 4.8.
-import { EDIT_BRANCH, parseBranchName, parsePrText } from './branchref.ts';
+import { branchTaskId, EDIT_BRANCH, parseBranchName, parsePrText, prTaskIds } from './branchref.ts';
 import { isHere } from './crossref.ts';
 import type { Item } from './backlog.ts';
 
@@ -59,6 +59,8 @@ export interface LinkInput {
 	copies: ItemCopy[];
 	/** This repository, so a PR's `Backlog: <repo>:<id>` naming it links like a bare id (PM36). */
 	here?: { owner: string; repo: string };
+	/** The items are a Backlog.md folder's tasks, so their ids are matched too (PM42). */
+	taskFolder?: boolean;
 }
 
 export interface Links {
@@ -134,6 +136,27 @@ export function link(input: LinkInput): Links {
 				resolve(r.id, to, 3, `PR #${pr.number}'s Backlog:`);
 		for (const n of t.plan) resolve(n, to, 3, `PR #${pr.number}'s Plan:`, true);
 		if (t.titleId) resolve(t.titleId, to, 5, `PR #${pr.number}'s title`);
+	}
+
+	// The same for a task folder's ids, which don't follow our form. A name that matches no task
+	// is left alone: it may be a task that only its branch has.
+	if (input.taskFolder) {
+		const byLower = new Map(input.items.map((i) => [i.id.toLowerCase(), i.id]));
+		const task = (ref: string | null, to: Edge['to'], source: LinkSource) => {
+			const id = ref && byLower.get(ref.toLowerCase());
+			if (id) add({ kind: 'item', id }, to, source);
+		};
+		for (const name of branchNames) {
+			task(branchTaskId(name), { kind: 'branch', name }, 2);
+			for (const pr of prs)
+				if (pr.headRef === name) task(branchTaskId(name), { kind: 'pr', number: pr.number }, 2);
+		}
+		for (const pr of prs) {
+			const t = prTaskIds(pr.title, pr.body);
+			const to = { kind: 'pr', number: pr.number } as const;
+			for (const id of t.backlog) task(id, to, 3);
+			task(t.titleId, to, 5);
+		}
 	}
 
 	// 4. Every copy of an item: its Branch: keys (and that branch's PRs) and its Plan: keys.
