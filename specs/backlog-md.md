@@ -25,7 +25,8 @@ project's health panel says the rest were left out.
 
 ## 3. What phase 1 does
 
-**Which repositories.** One with a task folder and no `backlog.md` that has items. A `backlog.md` with items wins.
+**Which repositories.** One with a task folder and no `backlog.md` that has items. A `backlog.md` with items wins,
+and the project says so: a notice that `backlog.md` is being used and the task folder is not.
 One with none doesn't count, because setting up a repository may already have added an empty one.
 
 **Setting up.** Today `initialiseRepo` adds `backlog.md` and `bugs.md` and a section to `AGENTS.md` and
@@ -78,11 +79,14 @@ Branch names match it in lower case (`feat/task-12-search`). The id patterns are
 tested with the new form there and in PR bodies, `<repo>:<id>` references and item URLs.
 `specs/conventions.md` says the form is read, not one we ask anyone to adopt.
 
-## 5. To decide
+## 5. Decided (Nick, 2026-12-23)
 
-1. **Ids** (§4): keep them as written, as proposed?
-2. **Both present:** should a `backlog.md` that has items win, as proposed, or should both be shown together?
-3. **Editing** is the next phase. Is read-only enough to ship by itself? Proposed: yes.
+1. Ids are kept as the team writes them: they must not change.
+2. A `backlog.md` with items wins, and a message tells people so.
+3. Read-only is enough for a first version, though the feature is worth little until editing follows.
+4. **Only selected plans have it.** A feature flag, `backlog_md` (`spec.md` §17.6), added by a migration
+   **switched off**; a platform admin turns it on and picks the lowest tier. Where it is off, a task folder is not
+   read and setup behaves as today.
 
 **Success signal (PM97).** `backlog_md.synced`: a project's tasks read.
 
