@@ -1172,7 +1172,7 @@ adopting the conventions.
 Inferred status (PM3) is the starting point for a repository with none.
 
 ### PM41 A read-only MCP server for agents
-**Status:** blocked · **Waiting:** your approval of the data design in specs/mcp.md · **Size:** M · **Type:** feature · **For:** person · **Branch:** `spec/pm41-mcp-server`
+**Status:** todo · **Size:** M · **Type:** feature · **For:** agent · **Branch:** `spec/pm41-mcp-server`
 
 From the critical review of 2026-10-21, as a first answer to PM38. An agent working in one
 repository can't see items in other repositories that it blocks or waits on (PM36's epics and
@@ -1186,6 +1186,7 @@ whether to allow them is PM38's question.
 **agent.claude.sonnet, 2026-12-22:** The design is in `specs/mcp.md`. It needs a new table for people's tokens, so
 I have stopped before the migration: please approve §4 and answer §8. Sonnet wrote it, so it wants an Opus review.
 
+**agent.claude.sonnet, 2026-12-23:** Approved on the PR; decisions in `specs/mcp.md` §8. Ready to build.
 
 ### PM43 A Slack app: digest to each person, and Accept from Slack
 **Status:** built · **Waiting:** Nick's check · **Size:** M–L · **Type:** feature · **For:** person · **Branch:** `feat/pm43-buttons` · **Change:** customer

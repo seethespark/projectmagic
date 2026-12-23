@@ -1,7 +1,6 @@
 # The MCP server (PM41)
 
-**Status:** proposed. Nothing is built until Nick approves §4 (`standards.md` §3: a person reviews the data
-design before the migration is written) and answers §8.
+**Status:** approved by Nick on 2026-12-23, the data design in §4 included (`standards.md` §3). Not built yet.
 
 ## 1. What it is for
 
@@ -145,9 +144,12 @@ record, and loading the projects the person may view. No SDK: three methods over
 - *Elevation of privilege:* a token is not a session and no other route reads it. Repository text reaching an agent
   could try to steer it: the agent's own permissions bound that, and this server offers nothing that writes.
 
-## 8. To decide
+## 8. Decided (Nick, 2026-12-23)
 
-1. **The data design in §4.** Approve, or change.
-2. **Is it in every plan?** Proposed: yes, with no flag, so it can show its worth before it is priced.
-3. **People with no GitHub account:** may they make tokens? Proposed: yes; `can()` already holds them down.
-4. **Team admins:** should a team be able to turn agent access off altogether? Proposed: not in the first version.
+1. The data design in §4 is **approved**.
+2. **Only selected plans have it.** It is a feature flag, `mcp` (`spec.md` §17.6). The migration adds the flag
+   **switched off**, since a flag with no minimum tier would give it to every plan; a platform admin turns it on
+   and picks the lowest tier, or overrides it for one team. Where it is off, `/settings` offers no token and `/mcp`
+   refuses with a registered code, whatever the token.
+3. People with no GitHub account may make tokens; `can()` holds them down.
+4. No team switch to turn agent access off in this version: with no token made, there is no access.
