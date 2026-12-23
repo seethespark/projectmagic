@@ -16,6 +16,8 @@
 		reason?: string;
 		typed?: string;
 	} = $props();
+	// Bound, so that what is typed before the page is ready is kept (BUG29).
+	let address = $derived(typed ?? '');
 </script>
 
 {#if prompt?.kind === 'ask'}
@@ -39,7 +41,7 @@
 					placeholder={m.ui_signin_email_address()}
 					autocomplete="email"
 					maxlength="254"
-					value={typed ?? ''}
+					bind:value={address}
 					required
 				/>
 				<button class="button primary">{m.ui_settings_send_a_link_to_confirm()}</button>

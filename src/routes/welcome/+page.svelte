@@ -10,6 +10,8 @@
 		return { name: f?.name ?? '', email: f?.email ?? '' };
 	});
 	let name = $state(typed.name);
+	// Bound like the name, so that what is typed early is kept (BUG29).
+	let email = $state(typed.email);
 </script>
 
 <svelte:head><title>{m.ui_welcome_welcome_project_magic()}</title></svelte:head>
@@ -73,7 +75,7 @@
 						name="email"
 						autocomplete="email"
 						maxlength="254"
-						value={typed.email}
+						bind:value={email}
 						aria-describedby="email-help"
 					/>
 					<small id="email-help" class="muted">{m.ui_welcome_for_a_daily_email_of()}</small>

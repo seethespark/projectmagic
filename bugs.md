@@ -281,3 +281,12 @@ Also seen once, and not explained: `journeys.e2e.ts`, "someone new makes a team�
 Cause confirmed: a browser test that holds the page's scripts back, types, then lets them load finds the box emptied.
 The name is now bound (`bind:value`), which keeps what was typed. The `journeys.e2e.ts` timeout is not explained and
 was not looked into.
+
+### BUG29 What is typed in other boxes before the page is ready is lost
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-23 20:40 · **For:** person · **Branch:** `fix/bug29-early-typing` · **Change:** routine
+
+Raised in the review of BUG28's fix. The email boxes on the sign-in, home, welcome and settings pages, and the question
+box on Ask, set `value={…}`, so hydration emptied what had been typed. Each is now bound, and
+`src/routes/early-typing.e2e.ts` types into each with the page's scripts held back. The test skips the Ask box where no
+model is configured, as in CI; it was run once with the page forced on, failing before the fix and passing after it.
+Other boxes filled from saved settings were not looked at.

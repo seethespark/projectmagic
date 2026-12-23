@@ -4,6 +4,8 @@
 	import { page } from '$app/state';
 
 	let { data, form } = $props();
+	// Bound, so that what is typed before the page is ready is kept (BUG29).
+	let email = $derived(form?.email ?? '');
 	const next = $derived(page.url.searchParams.get('next'));
 </script>
 
@@ -64,7 +66,7 @@
 							placeholder={m.ui_signin_email_address()}
 							autocomplete="email"
 							maxlength="254"
-							value={form?.email ?? ''}
+							bind:value={email}
 							required
 						/>
 						<button class="button">{m.ui_signin_email_me_a_link()}</button>
