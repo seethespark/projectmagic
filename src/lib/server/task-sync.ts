@@ -13,7 +13,7 @@ import {
 	parseTaskFolderConfig,
 	type TaskFile
 } from '#lib/core/task-folder.ts';
-import type { GitHubClient } from './github-client.ts';
+import { GitHubError, type GitHubClient } from './github-client.ts';
 import { report } from './report.ts';
 import type { StoredBacklog } from '#lib/core/state.ts';
 import { renameFinished, saveFinished, storedFinished } from './task-finished.ts';
@@ -242,9 +242,14 @@ async function branchChanges(
 			try {
 				files = await changedBy(gh, p, head, branch, listed.dir);
 			} catch (e) {
-				report('read a branch’s tasks', { projectId: p.id }, e);
-				unread++;
-				continue;
+				// A branch with no history in common with main never compares, so keep that answer.
+				if (e instanceof GitHubError && e.status === 404 && /no common ancestor/i.test(e.message))
+					files = [];
+				else {
+					report('read a branch’s tasks', { projectId: p.id }, e);
+					unread++;
+					continue;
+				}
 			}
 			await sql`insert into cache.blob_text (oid, text) values (${key}, ${JSON.stringify(files)})
 				on conflict do nothing`;
