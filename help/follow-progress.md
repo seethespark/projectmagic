@@ -24,6 +24,11 @@ A tab with nothing to show may be hidden.
 
 Projects update within seconds of a push. If one looks out of date, choose **Refresh**.
 
+## See a branch's version
+
+On List or Board, choose a **Branch** to see the items and bugs as that branch's files have them, before its pull request
+is merged. Items that aren't the same as main's are marked. You can only look: changes are made on main.
+
 ## Search, or ask a question
 
 *[Search](/search)* finds ids, titles and text across your projects. *Ask* answers questions about them with an AI model,

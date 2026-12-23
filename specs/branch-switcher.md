@@ -1,6 +1,6 @@
 # Seeing and changing items on a branch (PM37)
 
-A design, **decided by Nick on 2026-12-23** (below). Not built yet. I read "It will reply on the branch being pushed to Github" as
+A design, **decided by Nick on 2026-12-23** (below). Phase 1 is built (`spec.md` §9.6). I read "It will reply on the branch being pushed to Github" as
 **relies on**: only pushed branches exist for Project Magic (`spec.md` §7.1).
 
 ## Phase 1: look
@@ -35,7 +35,7 @@ if they changed the same item they have a conflict to sort out. So, if it is bui
 
 A comment for an agent already reaches its branch: it is on the open pull request (PM32). That may be enough.
 
-**Success signal (PM97).** A new event, `branch_viewed`: a team that picks a branch is using the switcher.
+**Success signal (PM97).** A new event, `branch.viewed`: a team that picks a branch is using the switcher.
 
 **Threats (STRIDE).**
 

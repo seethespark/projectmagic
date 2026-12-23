@@ -2,10 +2,14 @@
 	import { m } from '#lib/text.ts';
 	import { page } from '$app/state';
 	import StatusPill from './StatusPill.svelte';
+	import { markLabel } from '#lib/branch-words.ts';
+	import type { Mark } from '#lib/core/branch-view.ts';
 	import { BACKLOG_SOURCE } from '#lib/core/status.ts';
 	import type { Row } from '#lib/server/item-view.ts';
 
-	let { item, base }: { item: Row; base: string } = $props();
+	let { item, base, branch, mark }: { item: Row; base: string; branch?: string; mark?: Mark } =
+		$props();
+	const query = $derived(branch ? `?branch=${encodeURIComponent(branch)}` : '');
 
 	// PM77: "the backlog" is the usual answer, so it says nothing — leave it out of the row, and
 	// show no empty line when there is nothing else to say. The item page still says it.
@@ -33,11 +37,12 @@
 	<summary>
 		<span class="status"><StatusPill status={item.status} /></span>
 		<span class="title">
-			<a class="id" href="{base}/i/{encodeURIComponent(item.id)}">{item.id}</a>
+			<a class="id" href="{base}/i/{encodeURIComponent(item.id)}{query}">{item.id}</a>
 			{#if item.star}<span class="star" title={m.ui_row_on_the_cut_line()}>★</span>{/if}
 			<span>{@html item.titleHtml}</span>
 		</span>
 		<span class="tags">
+			{#if mark}<span class="tag pending">{markLabel(mark)}</span>{/if}
 			{#if item.pending}<span class="tag pending" title={m.ui_row_changed_in_the_open_project()}
 					>{m.ui_row_pending()}</span
 				>{/if}
