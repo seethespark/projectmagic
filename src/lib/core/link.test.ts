@@ -159,3 +159,56 @@ describe('inferred links (source 6)', () => {
 		]);
 	});
 });
+
+describe('link in a task folder project', () => {
+	const item = (id: string) => ({ ...main.items[0], id, idKind: 'letter' as const, meta: null });
+	const of = (branches: string[], prs: { title: string; body: string | null }[] = []) =>
+		link({
+			items: ['TASK-1', 'TASK-1.2', 'TASK-12', 'BACK-3'].map(item),
+			tasks: [],
+			branches: branches.map((name) => ({ name })),
+			prs: prs.map((p, i) => ({ ...p, number: i + 1, headRef: 'x' })),
+			copies: [],
+			taskFolder: true
+		});
+
+	it('matches a branch to the task it is named after', () => {
+		expect(
+			of(['tasks/task-12-search', 'feat/task-1.2-fix', 'tasks/back-3', 'tasks/task-99-gone'])
+				.edges.map(show)
+				.sort()
+		).toEqual([
+			'BACK-3 → tasks/back-3 (2)',
+			'TASK-1.2 → feat/task-1.2-fix (2)',
+			'TASK-12 → tasks/task-12-search (2)'
+		]);
+	});
+
+	it('reads task ids from a pull request, whatever their case', () => {
+		const result = of(
+			[],
+			[
+				{ title: 'x', body: 'Backlog: task-12, `BACK-3` (part), NW9' },
+				{ title: 'TASK-1.2 - Search', body: null },
+				{ title: 'task-1: more', body: null }
+			]
+		);
+		expect(result.edges.map(show).sort()).toEqual([
+			'BACK-3 → #1 (3)',
+			'TASK-1 → #3 (5)',
+			'TASK-1.2 → #2 (5)',
+			'TASK-12 → #1 (3)'
+		]);
+	});
+
+	it('matches no such names elsewhere', () => {
+		const result = link({
+			items: [item('TASK-12')],
+			tasks: [],
+			branches: [{ name: 'tasks/task-12-search' }],
+			prs: [],
+			copies: []
+		});
+		expect(result.edges.filter((e) => e.source !== 6)).toEqual([]);
+	});
+});

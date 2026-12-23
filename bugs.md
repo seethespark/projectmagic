@@ -265,3 +265,15 @@ admin chooses *Connect Slack*; since BUG26 Slack has been told all is well by th
 
 Answer a message's menu in words. The global shortcut comes with nowhere to answer, so let Slack say it failed, and
 say in *Operations* what to do.
+
+### BUG28 The invitation-by-email browser test sometimes fails, its name box empty
+**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-23 16:15 · **For:** agent
+
+`src/routes/email-links.e2e.ts`, "an invitation by email is accepted from its link", fails now and then (about 1 run
+in 15 on a two-core machine): after Join is pressed the form is still there, the name box is empty and no error shows.
+The likely cause, not yet proved, is that the test types before the page has hydrated, and hydration resets
+`value={… ?? ''}` in `src/routes/invite/[token]/+page.svelte`, so the `required` box blocks the submit. A person who
+types quickly on a slow connection would lose their name the same way.
+
+Also seen once, and not explained: `journeys.e2e.ts`, "someone new makes a team…", timed out on
+`/signin?error=not-invited`.

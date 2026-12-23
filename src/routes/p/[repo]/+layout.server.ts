@@ -43,9 +43,11 @@ export const load: LayoutServerLoad = async ({ locals, params }) => {
 			overLimit: project.overLimit,
 			hasBacklog: s.hasBacklog,
 			hasPlan: !!s.plan,
-			canEdit: can(locals.user, 'edit', accessCtx(locals, project)),
+			/** Tasks from a Backlog.md folder are changed in the repository (PM42). */
+			readOnly: s.readOnly,
+			canEdit: !s.readOnly && can(locals.user, 'edit', accessCtx(locals, project)),
 			canEditFiles: can(locals.user, 'edit-files', accessCtx(locals, project)),
-			canAccept: can(locals.user, 'accept', accessCtx(locals, project)),
+			canAccept: !s.readOnly && can(locals.user, 'accept', accessCtx(locals, project)),
 			canMerge: can(locals.user, 'merge', accessCtx(locals, project)),
 			edits: project.edits,
 			batch: {
