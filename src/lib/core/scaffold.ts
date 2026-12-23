@@ -101,7 +101,7 @@ export function bugsTemplate(bugPrefix: string): string {
 
 /** Every key commented out at its default, except the ID prefix, which is the one thing a new
  * repository has no way to infer. */
-export function configTemplate(repo: string, defaultBranch: string): string {
+export function configTemplate(repo: string, defaultBranch: string, agents = true): string {
 	const d = defaults({ name: repo, defaultBranch });
 	return [
 		'# Read by Project Magic (https://www.projectmagic.work). Every key is optional; the defaults',
@@ -110,7 +110,9 @@ export function configTemplate(repo: string, defaultBranch: string): string {
 		'# Documentation:',
 		`#   Settings, every key:      ${DOCS}/spec.md (section 4)`,
 		`#   Backlog and branch rules: ${DOCS}/specs/conventions.md`,
-		'#   Agents: the rules above are also in AGENTS.md and CLAUDE.md, under "Project Magic".',
+		...(agents
+			? ['#   Agents: the rules above are also in AGENTS.md and CLAUDE.md, under "Project Magic".']
+			: []),
 		'#',
 		`# name: ${d.name}`,
 		`# backlog: ${d.backlog[0]}`,
@@ -148,11 +150,19 @@ export interface ScaffoldFile {
  * A repository that already has a backlog gets no backlog or bugs file; one without gets both.
  * Existing files are not changed, except that the Project Magic section is added to the end of
  * `AGENTS.md` and `CLAUDE.md` where they exist (the caller skips one that has it already, and a
- * `CLAUDE.md` that imports `AGENTS.md`). */
-export function scaffold(repo: string, defaultBranch: string, existing: string[]): ScaffoldFile[] {
+ * `CLAUDE.md` that imports `AGENTS.md`).
+ *
+ * One whose tasks are in a Backlog.md folder gets the configuration alone: its work and its agents'
+ * rules are already elsewhere (PM42). */
+export function scaffold(
+	repo: string,
+	defaultBranch: string,
+	existing: string[],
+	{ taskFolder = false } = {}
+): ScaffoldFile[] {
 	const has = (p: string) => existing.includes(p);
 	const out: ScaffoldFile[] = [];
-	const hasBacklog = has('backlog.md') || has('BACKLOG.md');
+	const hasBacklog = taskFolder || has('backlog.md') || has('BACKLOG.md');
 	const prefix = idPrefix(repo);
 	if (!hasBacklog) out.push({ path: 'backlog.md', content: backlogTemplate(prefix) });
 	if (!hasBacklog && !has('bugs.md'))
@@ -161,7 +171,11 @@ export function scaffold(repo: string, defaultBranch: string, existing: string[]
 			content: bugsTemplate(defaults({ name: repo, defaultBranch }).bugPrefix)
 		});
 	if (!has('.projectmagic.yml') && !has('.projectmagic.yaml'))
-		out.push({ path: '.projectmagic.yml', content: configTemplate(repo, defaultBranch) });
+		out.push({
+			path: '.projectmagic.yml',
+			content: configTemplate(repo, defaultBranch, !taskFolder)
+		});
+	if (taskFolder) return out;
 	// Agents read AGENTS.md, and Claude Code reads CLAUDE.md, so each is written or added to; a
 	// CLAUDE.md created next to an AGENTS.md just imports it.
 	const section = agentSection(prefix);

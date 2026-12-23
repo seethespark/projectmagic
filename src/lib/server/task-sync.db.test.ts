@@ -275,6 +275,58 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		await expect(acceptPage.load(await event())).rejects.toMatchObject(refused);
 	});
 
+	it('is not offered from another project’s epics page', async () => {
+		const [p] = await sql!`
+			insert into project (github_repo_id, owner, repo, tenant_id, installation_id)
+			select 2, 'acme', 'other', tenant_id, installation_id from project returning project_id`;
+		const folder = files;
+		files = { 'backlog.md': '## Now\n\n### OT1 A\n**Status:** todo\n' };
+		await syncProject(gh, sql!, {
+			id: String(p.project_id),
+			owner: 'acme',
+			repo: 'other',
+			config: null,
+			taskFolders: true
+		});
+		await sql!`update project set last_sync_at = clock_timestamp()`;
+		files = folder;
+		const given = (await event()) as unknown as {
+			locals: { tenant: { id: string }; project: unknown };
+			params: { repo: string };
+		};
+		const other = (await allProjects(given.locals.tenant.id)).find((x) => x.repo === 'other')!;
+		given.locals.project = other;
+		given.params.repo = other.param;
+		expect(await epicsPage.load(given as never)).toMatchObject({
+			addTo: [{ repo: other.param, here: true }]
+		});
+		await sql!`update project set deleted_at = now() where project_id = ${p.project_id}`;
+	});
+
+	it('leaves out only the notice when the folder can’t be looked for', async () => {
+		const failing: GitHubClient = {
+			...gh,
+			async graphql<T>(query: string, variables?: Record<string, unknown>) {
+				if (query.includes('backlog.config.yml')) throw new Error('GitHub 502');
+				return gh.graphql<T>(query, variables as never);
+			}
+		};
+		const folder = files;
+		files = { ...files, 'backlog.md': '## Now\n\n### NW1 A\n**Status:** todo\n' };
+		head = 'c3c';
+		await syncProject(failing, sql!, {
+			id: project,
+			owner: 'acme',
+			repo: 'r',
+			config: null,
+			taskFolders: true
+		});
+		const s = await state();
+		expect([s.items.map((i) => i.id), s.taskFolderIgnored]).toEqual([['NW1'], false]);
+		files = folder;
+		await sync();
+	});
+
 	it('gives way to a backlog.md with items, and forgets what it kept', async () => {
 		head = 'c4';
 		files['backlog.md'] = '## Now\n\n### NW1 A\n**Status:** todo\n';

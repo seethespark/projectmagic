@@ -217,4 +217,61 @@ describe('initialiseRepo', () => {
 		expect(await initialiseRepo(g.gh, repo)).toBe('deferred');
 		expect(g.keys().at(-1)).toBe('DELETE /repos/acme/furniture-magic/git/refs/heads/projectmagic');
 	});
+
+	describe('where there is a Backlog.md task folder', () => {
+		const puts = (g: ReturnType<typeof fake>) =>
+			g.keys().flatMap((k) => k.match(/^PUT .*\/contents\/(.+)$/)?.[1] ?? []);
+		const listing = (names: [string, 'file' | 'dir'][]) => ({
+			status: 200,
+			body: names.map(([name, type]) => ({ name, type }))
+		});
+		const contents = 'GET /repos/acme/furniture-magic/contents';
+
+		it('adds only the config, which says nothing about agent files', async () => {
+			const cases: Parameters<typeof fake>[0][] = [
+				{
+					[contents]: listing([
+						['backlog.config.yml', 'file'],
+						['AGENTS.md', 'file']
+					])
+				},
+				{
+					[contents]: listing([['backlog', 'dir']]),
+					[`${contents}/backlog`]: listing([['tasks', 'dir']])
+				}
+			];
+			for (const routes of cases) {
+				const g = fake({ ...base, ...routes });
+				expect(await initialiseRepo(g.gh, { ...repo, taskFolders: true })).toBe('done');
+				expect(puts(g)).toEqual(['.projectmagic.yml']);
+				const put = g.sent.find((s) => s.key.endsWith('.projectmagic.yml'))!;
+				const { content } = put.body as { content: string };
+				expect(Buffer.from(content, 'base64').toString()).not.toContain('AGENTS.md');
+			}
+		});
+
+		it('sets up as usual for a folder that only has the name, or a team without the feature', async () => {
+			const other = {
+				...base,
+				[contents]: listing([['backlog', 'dir']]),
+				[`${contents}/backlog`]: listing([['notes.md', 'file']])
+			};
+			const g = fake(other);
+			await initialiseRepo(g.gh, { ...repo, taskFolders: true });
+			expect(puts(g)).toContain('backlog.md');
+			const off = fake({ ...base, [contents]: listing([['backlog.config.yml', 'file']]) });
+			await initialiseRepo(off.gh, repo);
+			expect(puts(off)).toContain('backlog.md');
+		});
+
+		it('tries again later when the folder cannot be read', async () => {
+			const g = fake({
+				...base,
+				[contents]: listing([['backlog', 'dir']]),
+				[`${contents}/backlog`]: { status: 502, body: {} }
+			});
+			expect(await initialiseRepo(g.gh, { ...repo, taskFolders: true })).toBe('deferred');
+			expect(puts(g)).toEqual([]);
+		});
+	});
 });

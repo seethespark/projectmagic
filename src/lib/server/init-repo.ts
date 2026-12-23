@@ -9,6 +9,8 @@ export interface NewRepo {
 	owner: string;
 	repo: string;
 	defaultBranch: string;
+	/** The team's plan reads Backlog.md folders (PM42). */
+	taskFolders?: boolean;
 }
 
 /** `done`: nothing more to do, whether or not anything was added. `deferred`: try again on the next
@@ -38,6 +40,26 @@ async function commitToEmpty(gh: GitHubClient, r: NewRepo): Promise<InitResult> 
 	return 'done';
 }
 
+/** Whether the root holds a Backlog.md task folder, or null when GitHub won't say. */
+async function taskFolderIn(
+	gh: GitHubClient,
+	r: NewRepo,
+	root: { name: string; type: string }[]
+): Promise<boolean | null> {
+	// The configuration can put the folder anywhere, so it is enough on its own.
+	if (root.some((e) => e.type === 'file' && e.name === 'backlog.config.yml')) return true;
+	for (const dir of root.filter((e) => e.type === 'dir' && /^\.?backlog$/.test(e.name))) {
+		const inside = await gh.send<{ name: string; type: string }[]>(
+			'GET',
+			`/repos/${enc(r.owner)}/${enc(r.repo)}/contents/${enc(dir.name)}?ref=${enc(r.defaultBranch)}`
+		);
+		if (!ok(inside.status)) return null;
+		if (inside.body.some((e) => e.type === 'dir' && (e.name === 'tasks' || e.name === 'completed')))
+			return true;
+	}
+	return false;
+}
+
 export async function initialiseRepo(gh: GitHubClient, r: NewRepo): Promise<InitResult> {
 	const repo = `/repos/${enc(r.owner)}/${enc(r.repo)}`;
 
@@ -52,10 +74,13 @@ export async function initialiseRepo(gh: GitHubClient, r: NewRepo): Promise<Init
 			/empty/i.test((root.body as unknown as { message?: string } | null)?.message ?? '');
 		return empty ? commitToEmpty(gh, r) : 'deferred';
 	}
+	const taskFolder = r.taskFolders ? await taskFolderIn(gh, r, root.body) : false;
+	if (taskFolder === null) return 'deferred';
 	let files = scaffold(
 		r.repo,
 		r.defaultBranch,
-		root.body.filter((e) => e.type === 'file').map((e) => e.name)
+		root.body.filter((e) => e.type === 'file').map((e) => e.name),
+		{ taskFolder }
 	);
 	// An agent file that exists gets the section added to its end, unless it has it already, itself or
 	// by importing the AGENTS.md beside it (BUG22).
