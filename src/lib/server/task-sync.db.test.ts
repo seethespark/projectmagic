@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GitHubClient } from './github-client.ts';
 import { freshSchema, testSql } from './test-database.ts';
 
+const { GitHubError } = await import('./github-client.ts');
 const sql = testSql('task_sync', 4);
 vi.mock('./db.ts', () => ({ db: () => sql }));
 
@@ -467,6 +468,49 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		expect(await notes(second.oid)).not.toContain('Branches not read');
 		others = {};
 		head = 'c3k';
+		await sync();
+	});
+
+	it('remembers that a branch shares no history with main, and asks again after other errors', async () => {
+		others = {
+			'tasks/orphan': {
+				head: 'br-orphan',
+				files: { ...files, 'backlog/tasks/back-31 - x.md': task('BACK-31', 'Blocked') }
+			}
+		};
+		let calls = 0;
+		let failure = new GitHubError(502, 'GitHub 502');
+		const unrelated: GitHubClient = {
+			...gh,
+			async rest<T>(path: string) {
+				if (!path.includes('/compare/')) return gh.rest<T>(path);
+				calls++;
+				throw failure;
+			}
+		};
+		const read = async () => {
+			const r = (await syncTasks(
+				unrelated,
+				sql!,
+				{ id: project, owner: 'acme', repo: 'r' },
+				head,
+				PARSER_VERSION,
+				{
+					branches: [
+						{ name: 'tasks/orphan', headOid: 'br-orphan', ahead: 1, committedAt: '2026-01-01' }
+					]
+				}
+			))!;
+			const [row] = await sql!`select parsed_json from cache.blob_parse where oid = ${r.oid}`;
+			return JSON.stringify(row.parsed_json.warnings);
+		};
+		expect(await read()).toContain('Branches not read: 1');
+		failure = new GitHubError(404, 'GitHub 404 /compare: {"message":"No common ancestor"}');
+		expect(await read()).not.toContain('Branches not read');
+		expect(await read()).not.toContain('Branches not read');
+		expect(calls).toBe(2);
+		others = {};
+		head = 'c3l';
 		await sync();
 	});
 

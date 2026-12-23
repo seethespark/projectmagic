@@ -68,7 +68,8 @@ the branch's version and one it added comes after; a task it deleted or archived
 200 task files a branch are read, from the compare's first 300 changed files. A failure to read a branch's tasks leaves that branch showing main's, and the sync
 goes on.
 The branches committed to most recently are read first, within the time limit. A branch's changed files' ids are
-kept in `cache.blob_text` until its head moves or main takes in its commits, so it is compared once. The health panel
+kept in `cache.blob_text` until its head moves or main takes in its commits, so it is compared once. A branch with no history in common with main is
+remembered as having none, and shows main's tasks. The health panel
 says how many branches weren't read.
 
 **Old prefixes.** A team that changes `task_prefix` leaves old ids in `dependencies` (`task-100.1` where the task is
