@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DOCS, isProductionEnvironment, parseConfig } from './config.ts';
 import { fixture } from './fixtures.ts';
 
@@ -160,4 +160,11 @@ describe('isProductionEnvironment', () => {
 		['Preview', false],
 		['production', false]
 	])('%s → %s', (env, want) => expect(isProductionEnvironment(config, env)).toBe(want));
+});
+
+it('keeps the file’s text out of the logs', () => {
+	const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => {});
+	parseConfig('name: !secret hello', { name: 'x', defaultBranch: 'main' });
+	expect(warn).not.toHaveBeenCalled();
+	warn.mockRestore();
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	finishedDate,
 	parseTaskFile,
@@ -87,6 +87,15 @@ describe('hostile input', () => {
 			parseTaskFolderConfig(null, null)
 		);
 	});
+});
+
+// The YAML library's warnings quote the file, and logs never hold a repository's text.
+it('warns about nothing in the logs', () => {
+	const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => {});
+	parseTaskFile(file(`${base}\nx: !secret hello`), { folder: 'tasks', statuses });
+	parseTaskFolderConfig('x: !secret hello', null);
+	expect(warn).not.toHaveBeenCalled();
+	warn.mockRestore();
 });
 
 describe('parseTaskFile', () => {

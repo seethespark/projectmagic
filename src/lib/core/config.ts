@@ -123,7 +123,8 @@ export function parseConfig(text: string | null, repo: RepoFacts): ConfigResult 
 
 	let raw: unknown;
 	try {
-		raw = parse(text);
+		// A warning would quote the file into our logs.
+		raw = parse(text, { logLevel: 'error' });
 	} catch (e) {
 		warnings.push(
 			`.projectmagic.yml is not valid YAML, so the defaults apply: ${(e as Error).message}`

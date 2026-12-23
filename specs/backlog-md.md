@@ -65,6 +65,28 @@ cycle time and Delivery read these.
 **Branches.** A branch may change tasks. Main's files are stored, and for another active branch only those it has
 changed since its merge base with main: where its folder's tree id differs from main's, one compare gives them.
 
+**Old prefixes.** A team that changes `task_prefix` leaves old ids in `dependencies` (`task-100.1` where the task is
+now `BACK-100.1`). A dependency that matches no id, without case, matches the one task with the same number.
+
+**Keeping finished dates** (data design, **for Nick to approve before the migration is written**). `cache.done_item`
+can't hold them: it needs a removing commit and a date, and a finished task may have neither. A new table:
+
+| `cache.task_finished` | |
+| --- | --- |
+| `project_id` | the project; with `item_id`, the primary key |
+| `item_id` | the task's id |
+| `finished_at` | timestamp, or none where no date is known |
+| `is_approximate` | true where it came from `updated_date` |
+| `commit_oid`, `pr_number` | set only where a sync saw the task become done |
+| `created_at` | when we first saw it done |
+
+A row is written when a task is first seen done and deleted when it is reopened. Like the rest of `cache`, it has
+no shadow log, and it holds no names. It can't be fully rebuilt: if the cache is emptied, a date a sync saw falls
+back to what the file says.
+
+**Time.** Reading a folder stops after a set time, and the health panel says it was cut short, so a folder of slow
+files can't hold up the sync.
+
 **Read-only.** Edit, Accept, New and drag on the board are not offered, and the edit routes refuse with a code.
 Pull requests are matched as usual, so `Backlog: TASK-12` in a PR body works. Branches are too, and Backlog.md's
 own `tasks/task-12-search` counts for these projects.
