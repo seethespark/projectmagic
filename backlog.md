@@ -1477,7 +1477,7 @@ So Nick can see what to work on, and agents can see what is theirs. Answers from
 - **`spec.md`** §5.1 (the key) and §9 (the filter).
 
 ### PM37 Branch switcher
-**Status:** todo · **For:** agent · **Branch:** `spec/pm37-branch-switcher`
+**Status:** in progress · **For:** agent · **Branch:** `feat/pm37-branch-switcher`
 
 Add a branch switcher so a user can make changes and see items and bugs on a branch. It will reply on the branch being pushed to Github.
 
