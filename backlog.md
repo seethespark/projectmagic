@@ -1482,11 +1482,25 @@ So Nick can see what to work on, and agents can see what is theirs. Answers from
 Add a branch switcher so a user can make changes and see items and bugs on a branch. It will reply on the branch being pushed to Github.
 
 ### PM38 MCP server or API
-**Status:** todo · **For:** agent
+**Status:** built · **Waiting:** Nick's check · **For:** person · **Branch:** `spec/pm38-agent-writes`
 
 Should we have an MCP server or API so that agents can make changes to the *main* version of the backlog?
 It degrades the imperative to keep all code and project dics completely aligned but for future tasks or discussions it may be beneficial.
 Discuss this.
+
+#### Comments
+
+**agent.claude.sonnet, 2026-12-22:** Written up in `specs/agent-writes.md`. In short: yes to agents raising items and replying, no to status and edits, after PM41. Three questions at the end.
+
+**agent.claude.sonnet, 2026-12-23:** Decided on the PR (`specs/agent-writes.md`). The build is filed as PM102, after PM41.
+
+### PM102 Agents raise items and reply through MCP
+**Status:** blocked · **Waiting:** PM41 built and in use · **Size:** M · **Type:** feature · **For:** agent.claude.opus
+
+Decided in PM38 (`specs/agent-writes.md`): two write tools on the MCP server, to raise an item and to reply to a
+comment, on main through the `projectmagic` branch. A token may write only if the person ticks it. A team setting,
+on by default, makes a raised item wait for a person. Needs its own data design (the token's write permission and
+the setting), approved before a migration.
 
 ### PM58 The home page sells the hosted service and what is built since v0.1
 **Status:** done · **Size:** M · **Type:** feature · **Branch:** `feat/pm58-home-page` · **For:** agent
