@@ -267,7 +267,7 @@ Answer a message's menu in words. The global shortcut comes with nowhere to answ
 say in *Operations* what to do.
 
 ### BUG28 The invitation-by-email browser test sometimes fails, its name box empty
-**Status:** todo · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-23 16:15 · **For:** agent
+**Status:** built · **Waiting:** Nick's check · **Size:** S · **Type:** bug · **Found:** development · **Raised:** 2026-12-23 16:15 · **For:** person · **Branch:** `fix/bug28-invite-hydration` · **Change:** routine
 
 `src/routes/email-links.e2e.ts`, "an invitation by email is accepted from its link", fails now and then (about 1 run
 in 15 on a two-core machine): after Join is pressed the form is still there, the name box is empty and no error shows.
@@ -277,3 +277,7 @@ types quickly on a slow connection would lose their name the same way.
 
 Also seen once, and not explained: `journeys.e2e.ts`, "someone new makes a team…", timed out on
 `/signin?error=not-invited`.
+
+Cause confirmed: a browser test that holds the page's scripts back, types, then lets them load finds the box emptied.
+The name is now bound (`bind:value`), which keeps what was typed. The `journeys.e2e.ts` timeout is not explained and
+was not looked into.

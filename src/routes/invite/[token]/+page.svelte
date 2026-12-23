@@ -5,6 +5,8 @@
 	import { page } from '$app/state';
 
 	let { data, form } = $props();
+	// Bound, so that a name typed before the page is ready is kept (BUG28).
+	let name = $derived(form && 'name' in form ? form.name : '');
 </script>
 
 <svelte:head>
@@ -61,7 +63,7 @@
 								autocomplete="name"
 								minlength="2"
 								maxlength="80"
-								value={form && 'name' in form ? form.name : ''}
+								bind:value={name}
 								required
 							/>
 							<small class="muted">{m.ui_invite_your_team_sees_it_and()}</small>

@@ -49,6 +49,27 @@ test('an invitation by email is accepted from its link', async ({ page }) => {
 	await expect(page.getByRole('button', { name: /Eve Analyst/ })).toBeVisible();
 });
 
+test('a name typed before the page is ready stays typed (BUG28)', async ({ page }) => {
+	const t = token();
+	await withDb(
+		(sql) => sql`insert into invitation (tenant_id, email, by_email, token_hash, expires_at)
+			select tenant_id, ${`fay-${Date.now()}@example.com`}, true, ${t.hash}, now() + interval '1 day'
+			from tenant where slug = 'acme-demo' and deleted_at is null`
+	);
+	// Hold the page's scripts back, as a slow connection does.
+	const held = Promise.withResolvers<void>();
+	await page.route('**/*.js', async (route) => {
+		await held.promise;
+		await route.continue();
+	});
+	await page.goto(`/invite/${t.text}`, { waitUntil: 'commit' });
+	const name = page.getByRole('textbox').first();
+	await name.fill('Fay Early');
+	held.resolve();
+	await page.waitForLoadState('networkidle');
+	await expect(name).toHaveValue('Fay Early');
+});
+
 test('their addresses are not passed to another site', async ({ page }) => {
 	const sent: string[] = [];
 	page.on('request', (r) => {
