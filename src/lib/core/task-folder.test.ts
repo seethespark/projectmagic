@@ -56,6 +56,39 @@ describe('parseTaskFolderConfig', () => {
 	});
 });
 
+// Each of these took 10 seconds or more before its limit (review of PR 223).
+describe('hostile input', () => {
+	const quick = (f: () => unknown) => {
+		const t = performance.now();
+		const out = f();
+		expect(performance.now() - t).toBeLessThan(1000);
+		return out;
+	};
+
+	it('cuts a long assignee short', () => {
+		quick(() => read(`${base}\nassignee: [a${'-'.repeat(16_000)}a]`));
+	});
+
+	it('refuses front matter over 16 KB without parsing it', () => {
+		const keys = Array.from({ length: 7000 }, (_, i) => `k${i}: 1`).join('\n');
+		expect(
+			quick(() => parseTaskFile(file(`${base}\n${keys}`), { folder: 'tasks', statuses }))
+		).toEqual({ ok: false, reason: 'size' });
+	});
+
+	it('ignores a config over 16 KB', () => {
+		const big = `backlog_directory: a${'/'.repeat(60_000)}a`;
+		expect(quick(() => parseTaskFolderConfig(big, big))).toEqual(parseTaskFolderConfig(null, null));
+	});
+
+	it('ignores a folder name too long to be one', () => {
+		const long = `backlog_directory: a${'/'.repeat(10_000)}a`;
+		expect(quick(() => parseTaskFolderConfig(long, null))).toEqual(
+			parseTaskFolderConfig(null, null)
+		);
+	});
+});
+
 describe('parseTaskFile', () => {
 	it('reads the id, title and text', () => {
 		expect(read(base)).toMatchObject({
@@ -122,6 +155,32 @@ describe('parseTaskFile', () => {
 	});
 
 	it.each([
+		['assignee: @MrLesk'],
+		['reporter: @MrLesk\nassignee: @MrLesk'],
+		['assignee:\n  - @MrLesk']
+	])('reads a bare @name, as Backlog.md has written: %s', (lines) => {
+		expect(read(`${base}\n${lines}`).for).toBe('person.mrlesk');
+	});
+
+	it.each(['1.10', '007', 'true'])('keeps the title %s as written', (title) => {
+		expect(read(`id: T-1\ntitle: ${title}`).title).toBe(title);
+	});
+
+	it('reads an empty or null key as absent', () => {
+		expect(read(`${base}\npriority:\nparent_task_id: null\nassignee: ~`)).toMatchObject({
+			priority: null,
+			parent: null,
+			assignees: []
+		});
+	});
+
+	it('reads a file that starts with a byte order mark', () => {
+		expect(parseTaskFile(`\uFEFF${file(base)}`, { folder: 'tasks', statuses })).toMatchObject({
+			ok: true
+		});
+	});
+
+	it.each([
 		['no front matter', 'just text'],
 		['front matter that is not YAML', file('a: [')],
 		['no id', file('title: x')],
@@ -171,6 +230,15 @@ describe('finishedDate', () => {
 			at: '2026-05-01T14:30:00.000Z',
 			approximate: true
 		});
+	});
+
+	it('reads an offset', () => {
+		for (const written of ['2026-02-03T10:00:00+02:00', '2026-02-03T10:00:00+0200'])
+			expect(done(`updated_date: '${written}'`)?.at).toBe('2026-02-03T08:00:00.000Z');
+	});
+
+	it('has none for a day that does not exist', () => {
+		expect(done("completed_date: '2026-02-31'")).toBeNull();
 	});
 
 	it('has none for a task with no date it can read', () => {

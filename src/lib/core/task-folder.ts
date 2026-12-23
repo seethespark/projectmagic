@@ -46,29 +46,51 @@ export interface Finished {
 
 export const TASK_FILE_ID = /^[A-Za-z]{1,10}-[0-9]+(\.[0-9]+)*$/;
 export const MAX_TASK_BYTES = 64 * 1024;
+/** What is parsed as YAML is kept small: any connected repository supplies it, and the parser's
+ * time grows with the square of the number of keys. */
+export const MAX_YAML_BYTES = 16 * 1024;
+/** Longer than any login or folder is. Trimming a longer run of one character takes too long. */
+const MAX_NAME = 200;
 const DEFAULT_STATUSES = ['To Do', 'In Progress', 'Done'];
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(\r?\n|$)/;
 
 type Record_ = Record<string, unknown>;
 
-/** A YAML mapping, or null. The library's limit on aliases stops one that expands without end. */
+const bytes = (s: string) => new TextEncoder().encode(s).length;
+
+/** A YAML mapping, or null. Every value is read as written, so `1.10` stays `1.10`. The library's
+ * limit on aliases stops one that expands without end; its check for repeated keys is too slow. */
 function mapping(text: string): Record_ | null {
+	if (bytes(text) > MAX_YAML_BYTES) return null;
 	try {
-		const value: unknown = parse(text, { maxAliasCount: 100 });
+		const value: unknown = parse(text, {
+			schema: 'failsafe',
+			uniqueKeys: false,
+			maxAliasCount: 100
+		});
 		return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record_) : null;
 	} catch {
 		return null;
 	}
 }
 
-const text = (v: unknown): string | null =>
-	typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : null;
+/** Backlog.md has written `assignee: @name` without the quotes YAML asks for. */
+const BARE_NAME = /^([ \t]*(?:assignee:|reporter:|-)[ \t]+)(@[^\s'"#,[\]{}]+)([ \t\r]*)$/gm;
+
+const frontMatter = (text: string) => mapping(text) ?? mapping(text.replace(BARE_NAME, "$1'$2'$3"));
+
+/** A value that was written: YAML's ways of writing nothing count as nothing. */
+function text(v: unknown): string | null {
+	const s = typeof v === 'string' ? v.trim() : '';
+	return s && !/^(null|Null|NULL|~)$/.test(s) ? s : null;
+}
 
 const list = (v: unknown): string[] =>
 	(Array.isArray(v) ? v : [v]).map(text).filter((x): x is string => x !== null);
 
 /** A folder inside the repository, without its trailing slash. */
 function inside(path: string): string | null {
+	if (path.length > MAX_NAME) return null;
 	const p = path.replace(/\/+$/, '');
 	return p && !p.startsWith('/') && p.split('/').every((s) => s && s !== '..' && s !== '.')
 		? p
@@ -98,7 +120,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** An assignee as a `For:` path. A known agent's name is its path; anyone else is a person. */
 function assigneePath(name: string): string | null {
-	const n = name.replace(/^@/, '').toLowerCase();
+	const n = name.replace(/^@/, '').toLowerCase().slice(0, MAX_NAME);
 	if (n === 'claude') return 'agent.claude';
 	if (n === 'codex' || /^gpt-/.test(n)) return 'agent.openai';
 	const login = n.replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
@@ -114,11 +136,12 @@ export function parseTaskFile(
 	source: string,
 	from: { folder: 'tasks' | 'completed'; statuses: string[] }
 ): TaskRead {
-	if (new TextEncoder().encode(source).length > MAX_TASK_BYTES)
-		return { ok: false, reason: 'size' };
-	const front = source.match(FRONT_MATTER);
+	if (bytes(source) > MAX_TASK_BYTES) return { ok: false, reason: 'size' };
+	const unmarked = source.replace(/^\uFEFF/, '');
+	const front = unmarked.match(FRONT_MATTER);
 	if (!front) return { ok: false, reason: 'front-matter' };
-	const keys = mapping(front[1]);
+	if (bytes(front[1]) > MAX_YAML_BYTES) return { ok: false, reason: 'size' };
+	const keys = frontMatter(front[1]);
 	if (!keys) return { ok: false, reason: 'yaml' };
 	const id = text(keys.id);
 	if (!id || !TASK_FILE_ID.test(id)) return { ok: false, reason: 'id' };
@@ -144,7 +167,7 @@ export function parseTaskFile(
 		task: {
 			id,
 			title,
-			body: source.slice(front[0].length).trim(),
+			body: unmarked.slice(front[0].length).trim(),
 			status: status ?? (same(statusRaw, 'to do') ? 'todo' : null),
 			statusRaw,
 			done,
@@ -161,11 +184,17 @@ export function parseTaskFile(
 	};
 }
 
-/** `YYYY-MM-DD`, `YYYY-MM-DD HH:mm` (both UTC) or ISO 8601, as an instant. */
+/** `YYYY-MM-DD`, `YYYY-MM-DD HH:mm` (both UTC) or ISO 8601 with `Z` or an offset, as an instant. */
 function instant(value: string | null): string | null {
-	const m = value?.match(/^(\d{4}-\d\d-\d\d)(?:[ T](\d\d:\d\d(?::\d\d(?:\.\d+)?)?)(Z)?)?$/);
+	const m = value?.match(
+		/^(\d{4}-\d\d-\d\d)(?:[ T](\d\d:\d\d(?::\d\d(?:\.\d+)?)?)(Z|[+-]\d\d:?\d\d)?)?$/
+	);
 	if (!m) return null;
-	const date = new Date(`${m[1]}T${m[2] ?? '00:00'}Z`);
+	// A day that doesn't exist would roll over into the next month.
+	const day = new Date(`${m[1]}T00:00Z`);
+	if (Number.isNaN(day.getTime()) || !day.toISOString().startsWith(m[1])) return null;
+	const zone = (m[3] ?? 'Z').replace(/^([+-]\d\d)(\d\d)$/, '$1:$2');
+	const date = new Date(`${m[1]}T${m[2] ?? '00:00'}${zone}`);
 	return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
