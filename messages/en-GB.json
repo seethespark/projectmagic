@@ -2437,5 +2437,12 @@
 	"branch_showing": "You are looking at {branch}: {ahead} ahead of main, {behind} behind. It can’t be changed here.",
 	"branch_pull_request": "Pull request #{number}",
 	"branch_gone": "{branch} has gone or has no recent work, so this is main.",
-	"branch_item_back": "Show this item as main has it"
+	"branch_item_back": "Show this item as main has it",
+	"error_item_read_only": "These tasks come from a Backlog.md folder, so they can’t be changed here yet. Edit their files in the repository.",
+	"task_folder_repeated_id": "Two task files have the id {id}. Only the first is shown.",
+	"task_folder_cut_short": "The task folder took too long to read, so {count} tasks were left out until a later sync.",
+	"task_folder_over_limit": "The task folder has more than 2,000 tasks. The {count} oldest finished ones were left out.",
+	"task_folder_unread": "{path} couldn’t be read as a task, so it was left out.",
+	"ui_done_about": "about {when}",
+	"ui_done_no_date": "date not known"
 }

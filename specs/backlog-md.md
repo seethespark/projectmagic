@@ -86,7 +86,9 @@ emptied, a date a sync saw falls back to what the file says. The exception is re
 
 - **First seen done isn't always became done.** A read can stop early, at the time limit or the 2,000 files. A task
   is dated from a commit only if an earlier sync read it as not done, or the commits just walked made it done: they
-  changed its status to the done one, moved it to `completed/`, or added it already done. Any other task is dated from its file, as on the first sync.
+  changed its status to the done one, moved it to `completed/` when it wasn't done before, or added it already done.
+  The sync tells by comparing with what the last one read. A task reopened and finished again between two syncs
+  gets the new date where its `workflow_history` records it. Any other task is dated from its file, as on the first sync.
 - **An unread task isn't a reopened one.** A row is deleted only when the task was read and isn't done, or its file
   is no longer in `tasks/` or `completed/` on main. A read that was cut short deletes nothing for the files it
   didn't reach.

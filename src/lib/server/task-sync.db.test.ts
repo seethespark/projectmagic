@@ -1,0 +1,186 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { GitHubClient } from './github-client.ts';
+import { freshSchema, testSql } from './test-database.ts';
+
+const sql = testSql('task_sync', 4);
+vi.mock('./db.ts', () => ({ db: () => sql }));
+
+const { syncProject } = await import('./sync.ts');
+const { loadProjectState } = await import('./project-state.ts');
+const { edit } = await import('./edits.ts');
+
+const task = (id: string, status: string, extra = '') =>
+	`---\nid: ${id}\ntitle: Task ${id}\nstatus: ${status}\n${extra}---\n\nText of ${id}.\n`;
+
+/** A repository as GitHub would answer for it: files by path, at one head. */
+let head = 'c1';
+let files: Record<string, string> = {};
+const oid = (text: string) => `b${Buffer.from(text).toString('base64url')}`;
+
+function object(expression: string) {
+	if (!expression.includes(':')) {
+		if (expression.startsWith('b'))
+			return { text: Buffer.from(expression.slice(1), 'base64url').toString() };
+		return { associatedPullRequests: { nodes: [{ number: 7 }] } };
+	}
+	const path = expression.slice(expression.indexOf(':') + 1);
+	if (files[path] !== undefined) return { text: files[path] };
+	const tree = (dir: string): unknown[] => {
+		const names = new Set(
+			Object.keys(files)
+				.filter((f) => f.startsWith(`${dir}/`))
+				.map((f) => f.slice(dir.length + 1).split('/')[0])
+		);
+		return [...names].map((name) => {
+			const full = `${dir}/${name}`;
+			return files[full] !== undefined
+				? { name, type: 'blob', oid: oid(files[full]) }
+				: { name, type: 'tree', oid: full, object: { entries: tree(full) } };
+		});
+	};
+	const entries = tree(path);
+	return entries.length ? { entries } : null;
+}
+
+const gh: GitHubClient = {
+	async graphql<T>(query: string) {
+		if (query.includes('refPrefix')) {
+			const paths = [...query.matchAll(/f(\d+): file\(path: "([^"]*)"\)/g)];
+			return {
+				repository: {
+					defaultBranchRef: { name: 'main' },
+					refs: {
+						pageInfo: { hasNextPage: false, endCursor: null },
+						nodes: [
+							{
+								name: 'main',
+								compare: { aheadBy: 0, behindBy: 0 },
+								target: {
+									oid: head,
+									committedDate: '2026-10-01T00:00:00Z',
+									messageHeadline: 'x',
+									...Object.fromEntries(
+										paths.map(([, i, p]) => [
+											`f${i}`,
+											files[p] === undefined ? null : { oid: oid(files[p]) }
+										])
+									)
+								},
+								associatedPullRequests: { nodes: [] }
+							}
+						]
+					}
+				}
+			} as T;
+		}
+		const found = [...query.matchAll(/(\w+): object\((?:expression|oid): ("(?:[^"\\]|\\.)*")\)/g)];
+		return {
+			repository: Object.fromEntries(found.map(([, a, e]) => [a, object(JSON.parse(e) as string)]))
+		} as T;
+	},
+	async rest<T>(path: string) {
+		return {
+			body: (path.includes('&path=')
+				? [{ sha: head, commit: { committer: { date: '2026-10-02T12:00:00Z' } } }]
+				: []) as T,
+			next: null
+		};
+	},
+	async send() {
+		throw new Error('nothing is written');
+	}
+};
+
+describe.skipIf(!sql)('a Backlog.md task folder', () => {
+	let project: string;
+	beforeAll(async () => {
+		await freshSchema('task_sync', sql!);
+		const [t] = await sql!`
+			insert into tenant (slug, name, status) values ('acme', 'Acme', 'active') returning tenant_id`;
+		const [i] = await sql!`
+			insert into installation (github_installation_id, tenant_id, github_account_login)
+			values (1, ${t.tenant_id}, 'acme') returning installation_id`;
+		[{ project_id: project }] = await sql!`
+			insert into project (github_repo_id, owner, repo, tenant_id, installation_id)
+			values (1, 'acme', 'r', ${t.tenant_id}, ${i.installation_id}) returning project_id`;
+	});
+	afterAll(() => sql!.end());
+
+	const sync = (taskFolders = true) =>
+		syncProject(gh, sql!, { id: project, owner: 'acme', repo: 'r', config: null, taskFolders });
+	const state = async () => {
+		await sql!`update project set last_sync_at = clock_timestamp() where project_id = ${project}`;
+		return loadProjectState(project);
+	};
+
+	it('is not read where the plan lacks it', async () => {
+		files = { 'backlog/tasks/t-1 - a.md': task('T-1', 'To Do') };
+		await sync(false);
+		expect((await state()).items).toEqual([]);
+	});
+
+	it('shows its tasks, read-only, with dates from the files', async () => {
+		files = {
+			'backlog.md': '# Backlog\n',
+			'backlog/tasks/t-1 - a.md': task('T-1', 'To Do'),
+			'backlog/tasks/t-2 - b.md': task('T-2', 'In Progress', 'dependencies: [T-1]\n'),
+			'backlog/completed/t-3 - c.md': task('T-3', 'Done', "updated_date: '2026-05-01'\n"),
+			'backlog/completed/t-4 - d.md': task('T-4', 'Done', "completed_date: '2026-06-01'\n")
+		};
+		await sync();
+		const s = await state();
+		expect(s.readOnly).toBe(true);
+		expect(s.items.map((i) => [i.id, i.status]).sort()).toEqual([
+			['T-1', 'todo'],
+			['T-2', 'in progress'],
+			['T-3', 'done'],
+			['T-4', 'done']
+		]);
+		expect(s.done.map((d) => [d.id, d.at, d.aboutAt, d.pr])).toEqual([
+			['T-4', '2026-06-01T00:00:00.000Z', undefined, null],
+			['T-3', null, '2026-05-01T00:00:00.000Z', null]
+		]);
+	});
+
+	it('dates a task from the commit once a sync has seen it open', async () => {
+		head = 'c2';
+		delete files['backlog/tasks/t-1 - a.md'];
+		files['backlog/completed/t-1 - a.md'] = task('T-1', 'Done');
+		// Moved, and it was done already: that is tidying, not finishing.
+		files['backlog/tasks/t-5 - e.md'] = task('T-5', 'To Do');
+		await sync();
+		const done = (await state()).done;
+		expect(done[0]).toMatchObject({
+			id: 'T-1',
+			at: '2026-10-02T12:00:00.000Z',
+			pr: 7,
+			commit: 'c2'
+		});
+		expect(done.find((d) => d.id === 'T-3')).toMatchObject({ at: null, pr: null });
+	});
+
+	it('refuses an edit', async () => {
+		const row = { id: project, owner: 'acme', repo: 'r' } as never;
+		await expect(
+			edit({ id: 'x' } as never, row, { op: 'remove', id: 'T-2' }, null)
+		).rejects.toThrow(/Backlog\.md folder/);
+	});
+
+	it('says which files it could not read', async () => {
+		head = 'c3';
+		files['backlog/tasks/broken.md'] = 'no front matter';
+		await sync();
+		expect((await state()).health.warnings.map((w) => w.message)).toEqual([
+			expect.stringContaining('backlog/tasks/broken.md')
+		]);
+	});
+
+	it('gives way to a backlog.md with items, and forgets what it kept', async () => {
+		head = 'c4';
+		files['backlog.md'] = '## Now\n\n### NW1 A\n**Status:** todo\n';
+		await sync();
+		const s = await state();
+		expect([s.readOnly, s.items.map((i) => i.id)]).toEqual([false, ['NW1']]);
+		expect(await sql!`select 1 from cache.task_finished`).toEqual([]);
+	});
+});

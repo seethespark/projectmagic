@@ -20,6 +20,7 @@ import type { GitHubClient } from './github-client.ts';
 import type { InitResult, NewRepo } from './init-repo.ts';
 import { applyProjectLimit } from './plan-queries.ts';
 import { report } from './report.ts';
+import { forgetTasks, syncTasks, TASKS_PATH } from './task-sync.ts';
 
 type Sql = postgres.Sql;
 
@@ -171,6 +172,8 @@ export interface SyncProject {
 	owner: string;
 	repo: string;
 	config: Config | null;
+	/** Whether the team's plan reads Backlog.md folders (PM42). */
+	taskFolders?: boolean;
 }
 
 export interface SyncSummary {
@@ -180,6 +183,13 @@ export interface SyncSummary {
 	newCommits: number;
 	done: number;
 	ms: number;
+	/** Set when the tasks came from a Backlog.md folder (PM42). */
+	taskFolder?: 'complete' | 'partial';
+}
+
+/** Migrations run after a merge: until 007 has, there is nothing to forget. */
+function notYet(e: unknown) {
+	if ((e as { code?: string }).code !== '42P01') throw e;
 }
 
 /** The tracked paths: the defaults, and whatever the configuration names. */
@@ -288,6 +298,20 @@ export async function syncProject(
 		if (t !== undefined) await store(oid, wanted.get(oid)!, t, main);
 	}
 
+	// A task folder is read where the plan has it and `backlog.md` has no items (PM42).
+	const mainRef = branches.find((b) => b.name === main);
+	const itemsIn = async (oid: string) =>
+		(
+			await sql<{ n: number }[]>`select jsonb_array_length(parsed_json->'items') as n
+				from cache.blob_parse where oid = ${oid} and kind = 'backlog'`
+		)[0]?.n ?? 0;
+	const mainPath = mainRef && backlogPath(mainRef);
+	let tasks: Awaited<ReturnType<typeof syncTasks>> = null;
+	if (project.taskFolders && mainRef && !(mainPath && (await itemsIn(mainRef.files[mainPath]))))
+		tasks = await syncTasks(gh, sql, project, mainRef.headOid, PARSER_VERSION);
+	if (tasks) mainRef!.files[TASKS_PATH] = tasks.oid;
+	else await forgetTasks(sql, project.id).catch(notYet);
+
 	// 3. The branches and their files, replacing the last sync's.
 	await sql.begin(async (tx) => {
 		await tx`delete from cache.branch where project_id = ${project.id}`;
@@ -315,11 +339,11 @@ export async function syncProject(
 	});
 
 	// 4. Done detection: main's commits to the backlog since the cursor (§7.3).
-	const mainRef = branches.find((b) => b.name === main);
 	// Both files are one list to done detection: an item removed from either shipped (PM29).
 	const bugsPath = cfg.bugs && mainRef?.files[cfg.bugs] ? cfg.bugs : null;
+	// Tasks keep their own dates, so there is no history to walk.
 	const history =
-		mainRef && (backlogPath(mainRef) || bugsPath)
+		!tasks && mainRef && (backlogPath(mainRef) || bugsPath)
 			? await syncHistory(
 					gh,
 					sql,
@@ -350,6 +374,7 @@ export async function syncProject(
 		active: branches.filter((b) => b.active).length,
 		parsed,
 		...history,
+		...(tasks ? { taskFolder: tasks.complete ? ('complete' as const) : ('partial' as const) } : {}),
 		ms: Math.round(performance.now() - t0)
 	};
 }

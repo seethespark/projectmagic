@@ -1,0 +1,275 @@
+// Reading a Backlog.md task folder in the sync (specs/backlog-md.md §3). The tasks on main become a
+// backlog stored like any other parse, under a path no file can have, and each finished task's date
+// is kept. No SvelteKit imports: the GitHub client and the database are passed in.
+import { createHash } from 'node:crypto';
+import type postgres from 'postgres';
+import * as m from '#lib/paraglide/messages.js';
+import { planFinished, type TaskSync } from '#lib/core/task-dating.ts';
+import { taskBacklog } from '#lib/core/task-backlog.ts';
+import {
+	finishedDate,
+	parseTaskFile,
+	parseTaskFolderConfig,
+	type TaskFile
+} from '#lib/core/task-folder.ts';
+import type { GitHubClient } from './github-client.ts';
+import { saveFinished, storedFinished } from './task-finished.ts';
+
+type Sql = postgres.Sql;
+
+/** Where the sync files the tasks' backlog among a branch's files: a path GitHub can't have. */
+export const TASKS_PATH = 'task-folder/';
+
+const MAX_TASKS = 2000;
+/** Reading stops after this, so a folder of slow files can't hold up the sync. */
+const READ_MS = 20_000;
+/** The most finished tasks whose commit is asked for in one sync; the rest are dated from their file. */
+const MAX_COMMITS = 25;
+const CHUNK = 25;
+
+interface Entry {
+	name: string;
+	type: string;
+	oid: string;
+	object?: { entries?: Entry[] } | null;
+}
+
+export interface TaskProject {
+	id: string;
+	owner: string;
+	repo: string;
+}
+
+interface Listed {
+	folder: 'tasks' | 'completed';
+	path: string;
+	oid: string;
+}
+
+const byNumber = (a: Listed, b: Listed) => {
+	const n = (p: string) => Number(p.match(/-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
+	return n(b.path) - n(a.path);
+};
+
+/** Aliased `object(expression:)` lookups in one query; a path that isn't there is null. */
+async function objects<T>(
+	gh: GitHubClient,
+	p: TaskProject,
+	expressions: string[],
+	shape: string
+): Promise<(T | null)[]> {
+	const fields = expressions
+		.map((e, i) => `o${i}: object(expression: ${JSON.stringify(e)}) { ${shape} }`)
+		.join('\n');
+	const r = await gh.graphql<{ repository: Record<string, T | null> }>(
+		`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${fields} } }`,
+		{ owner: p.owner, name: p.repo }
+	);
+	return expressions.map((_, i) => r.repository[`o${i}`] ?? null);
+}
+
+/** The folder's config and task files at `head`, or null when there is no task folder there. */
+async function listFolder(gh: GitHubClient, p: TaskProject, head: string) {
+	const [rootFile] = await objects<{ text: string | null }>(
+		gh,
+		p,
+		[`${head}:backlog.config.yml`],
+		'... on Blob { text }'
+	);
+	const root = rootFile?.text ?? null;
+	const { directories } = parseTaskFolderConfig(root, null);
+	const trees = await objects<{ entries?: Entry[] }>(
+		gh,
+		p,
+		directories.map((d) => `${head}:${d}`),
+		'... on Tree { entries { name type oid object { ... on Tree { entries { name type oid } } } } }'
+	);
+	for (const [i, tree] of trees.entries()) {
+		const entries = tree?.entries ?? [];
+		const inside = (folder: 'tasks' | 'completed'): Listed[] =>
+			(entries.find((e) => e.name === folder && e.type === 'tree')?.object?.entries ?? [])
+				.filter((e) => e.type === 'blob' && e.name.endsWith('.md'))
+				.map((e) => ({ folder, path: `${directories[i]}/${folder}/${e.name}`, oid: e.oid }));
+		if (!entries.some((e) => e.type === 'tree' && (e.name === 'tasks' || e.name === 'completed')))
+			continue;
+		const configOid = entries.find((e) => e.name === 'config.yml' && e.type === 'blob')?.oid;
+		return {
+			root,
+			configOid,
+			// Live tasks first, then finished ones from the newest.
+			files: [...inside('tasks').sort(byNumber), ...inside('completed').sort(byNumber)]
+		};
+	}
+	return null;
+}
+
+/** The files' text by blob id, from the cache or else GitHub, until the time is up. */
+async function texts(
+	gh: GitHubClient,
+	sql: Sql,
+	p: TaskProject,
+	oids: string[],
+	outOfTime: () => boolean
+): Promise<Map<string, string>> {
+	const out = new Map<string, string>();
+	if (!oids.length) return out;
+	for (const r of await sql<{ oid: string; text: string }[]>`
+		select oid, text from cache.blob_text where oid in ${sql(oids)}`)
+		out.set(r.oid, r.text);
+	const missing = [...new Set(oids.filter((o) => !out.has(o)))];
+	for (let i = 0; i < missing.length && !outOfTime(); i += CHUNK) {
+		const chunk = missing.slice(i, i + CHUNK);
+		const blobs = await objects<{ text: string | null }>(gh, p, chunk, '... on Blob { text }');
+		const rows = chunk.flatMap((oid, j) => {
+			const text = blobs[j]?.text;
+			// Postgres holds no NUL byte, and no task file has one.
+			return typeof text === 'string' && !text.includes('\0') ? [{ oid, text }] : [];
+		});
+		for (const r of rows) out.set(r.oid, r.text);
+		if (rows.length) await sql`insert into cache.blob_text ${sql(rows)} on conflict do nothing`;
+	}
+	return out;
+}
+
+/** The commit that last changed `path` on main, and its pull request. */
+async function lastCommit(gh: GitHubClient, p: TaskProject, head: string, path: string) {
+	const { body } = await gh.rest<{ sha: string; commit: { committer: { date: string } } }[]>(
+		`/repos/${encodeURIComponent(p.owner)}/${encodeURIComponent(p.repo)}/commits?sha=${head}&path=${encodeURIComponent(path)}&per_page=1`
+	);
+	const c = body[0];
+	if (!c) return null;
+	const [commit] = await objects<{ associatedPullRequests?: { nodes: { number: number }[] } }>(
+		gh,
+		p,
+		[c.sha],
+		'... on Commit { associatedPullRequests(first: 1) { nodes { number } } }'
+	);
+	return {
+		oid: c.sha,
+		at: c.commit.committer.date,
+		prNumber: commit?.associatedPullRequests?.nodes[0]?.number ?? null,
+		madeDone: true
+	};
+}
+
+/** What the last sync read, kept in the history cursor. `complete` is false after a partial read. */
+async function lastRead(sql: Sql, projectId: string) {
+	const [row] = await sql<
+		{
+			last_commit_oid: string | null;
+			present_json: Record<string, { task?: boolean; done: boolean }>;
+		}[]
+	>`select last_commit_oid, present_json from cache.history_cursor where project_id = ${projectId}`;
+	const entries = Object.entries(row?.present_json ?? {}).filter(([, v]) => v.task);
+	return {
+		complete: !!row?.last_commit_oid && entries.length > 0,
+		done: new Map(entries.map(([id, v]) => [id, v.done]))
+	};
+}
+
+/** Forgets what reading a task folder kept, when a project stops being read from one. */
+export async function forgetTasks(sql: Sql, projectId: string): Promise<void> {
+	const gone = await sql`delete from cache.history_cursor where project_id = ${projectId}
+		and jsonb_path_exists(present_json, '$.*.task') returning 1`;
+	if (gone.length) await sql`delete from cache.task_finished where project_id = ${projectId}`;
+}
+
+/**
+ * Reads the task folder on main at `head`. Returns the id of the stored backlog and whether every
+ * file was read, or null when the repository has no task folder.
+ */
+export async function syncTasks(
+	gh: GitHubClient,
+	sql: Sql,
+	project: TaskProject,
+	head: string,
+	parserVersion: number,
+	{ readMs = READ_MS, clock = () => performance.now() } = {}
+): Promise<{ oid: string; complete: boolean } | null> {
+	const listed = await listFolder(gh, project, head);
+	if (!listed) return null;
+	const deadline = clock() + readMs;
+	const outOfTime = () => clock() > deadline;
+	const files = listed.files.slice(0, MAX_TASKS);
+	const read = await texts(
+		gh,
+		sql,
+		project,
+		[...(listed.configOid ? [listed.configOid] : []), ...files.map((f) => f.oid)],
+		outOfTime
+	);
+	const config = parseTaskFolderConfig(
+		listed.root,
+		(listed.configOid && read.get(listed.configOid)) || null
+	);
+
+	const tasks: (TaskFile & { path: string })[] = [];
+	const unread: string[] = [];
+	let cut = 0;
+	for (const f of files) {
+		const source = read.get(f.oid);
+		if (source === undefined || outOfTime()) {
+			cut++;
+			continue;
+		}
+		const r = parseTaskFile(source, { folder: f.folder, statuses: config.statuses });
+		if (r.ok) tasks.push({ ...r.task, path: f.path });
+		else unread.push(f.path);
+	}
+	const over = listed.files.length - files.length;
+	const complete = !cut && !over && !unread.length;
+	const backlog = taskBacklog(tasks, [
+		...(cut ? [m.task_folder_cut_short({ count: cut })] : []),
+		...(over ? [m.task_folder_over_limit({ count: over })] : []),
+		...unread.slice(0, 20).map((path) => m.task_folder_unread({ path }))
+	]);
+
+	// A task is newly done when the last sync read it as open, or read everything and not it.
+	const before = await lastRead(sql, project.id);
+	const stored = await storedFinished(sql, project.id);
+	const dated = new Set(stored.map((s) => s.id));
+	const commits: TaskSync['commits'] = new Map();
+	for (const t of tasks) {
+		if (commits.size >= MAX_COMMITS) break;
+		const was = before.done.get(t.id);
+		const newly = was === false || (was === undefined && before.complete);
+		if (!t.done || !newly || dated.has(t.id)) continue;
+		const commit = await lastCommit(gh, project, head, t.path);
+		if (commit) commits.set(t.id, commit);
+	}
+	await saveFinished(
+		sql,
+		project.id,
+		planFinished({
+			stored,
+			read: tasks.map((t) => ({
+				id: t.id,
+				done: t.done,
+				fileDate: finishedDate(t, config.statuses)
+			})),
+			complete,
+			seenOpen: new Set([...before.done].filter(([, done]) => !done).map(([id]) => id)),
+			commits
+		})
+	);
+
+	const json = JSON.stringify(backlog);
+	const oid = `tasks:${createHash('sha256').update(json).digest('hex')}`;
+	await sql`insert into cache.blob_parse (oid, kind, parsed_json, parser_version)
+		values (${oid}, 'backlog', ${sql.json(JSON.parse(json))}, ${parserVersion})
+		on conflict (oid, kind) do update
+		set parsed_json = excluded.parsed_json, parser_version = greatest(cache.blob_parse.parser_version, excluded.parser_version)`;
+
+	// What was not reached keeps what the last sync knew of it.
+	const present = {
+		...(complete
+			? {}
+			: Object.fromEntries([...before.done].map(([id, done]) => [id, { task: true, done }]))),
+		...Object.fromEntries(tasks.map((t) => [t.id, { task: true, done: t.done }]))
+	};
+	await sql`insert into cache.history_cursor (project_id, last_commit_oid, present_json)
+		values (${project.id}, ${complete ? head : null}, ${sql.json(present)})
+		on conflict (project_id) do update set last_commit_oid = excluded.last_commit_oid,
+			present_json = excluded.present_json`;
+	return { oid, complete };
+}

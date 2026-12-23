@@ -50,7 +50,8 @@ export interface Item extends Entry {
 	metaRange: Range | null;
 }
 
-export type WarningKind = 'no-meta' | 'bad-status' | 'duplicate-id' | 'bad-id' | 'compound-heading';
+export type WarningKind =
+	'no-meta' | 'bad-status' | 'duplicate-id' | 'bad-id' | 'compound-heading' | 'task-folder';
 
 export interface Warning {
 	kind: WarningKind;

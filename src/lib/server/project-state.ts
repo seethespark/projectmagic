@@ -1,5 +1,7 @@
 // Loads a project's state for the views: the refs and cached parses the sync stored, assembled by
 // the pure core. Kept in memory per instance until the project syncs again.
+import { storedFinished } from './task-finished.ts';
+import { TASKS_PATH } from './task-sync.ts';
 import { parseConfig, type Config } from '#lib/core/config.ts';
 import type { EpicDeclaration } from '#lib/core/epics.ts';
 import type { Status } from '#lib/core/meta.ts';
@@ -213,15 +215,25 @@ export async function loadProjectState(
 				})
 			: null;
 	};
-	const mainBacklog = await overlay(
-		config.backlog.find((path) => fileOf(config.main, path)),
-		null
-	);
+	// Tasks read from a Backlog.md folder stand in for the backlog, on main only (PM42).
+	const tasksOid = fileOf(config.main, TASKS_PATH);
+	const mainBacklog = tasksOid
+		? null
+		: await overlay(
+				config.backlog.find((path) => fileOf(config.main, path)),
+				null
+			);
 	const mainBugs = config.bugs ? await overlay(config.bugs, config.bugs) : null;
 
 	const refInputs: RefInput[] = refs.map((r) => {
 		const backlogPath = config.backlog.find((path) => fileOf(r.name, path));
-		const backlogOid = backlogPath ? fileOf(r.name, backlogPath) : undefined;
+		const backlogOid = tasksOid
+			? r.name === config.main
+				? tasksOid
+				: undefined
+			: backlogPath
+				? fileOf(r.name, backlogPath)
+				: undefined;
 		const planOid = config.progress ? fileOf(r.name, config.progress) : undefined;
 		const bugsOid = config.bugs ? fileOf(r.name, config.bugs) : undefined;
 		const epicsOid =
@@ -253,7 +265,10 @@ export async function loadProjectState(
 		};
 	});
 
+	const finished = tasksOid ? await storedFinished(sql, projectId) : [];
+
 	const input: StateInput = {
+		finished,
 		owner: p.owner,
 		repo: p.repo,
 		config,

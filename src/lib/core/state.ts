@@ -44,6 +44,8 @@ export interface PrInfo {
 export interface StoredBacklog extends Omit<Backlog, 'items'> {
 	items: (Item & { source: string })[];
 	preambleText?: string;
+	/** Read from a Backlog.md folder (PM42): read-only. */
+	taskFolder?: boolean;
 }
 
 export interface StoredPlan {
@@ -99,6 +101,14 @@ export interface StateInput {
 	refs: RefInput[];
 	done: DoneInput[];
 	inferences?: InferenceInput[];
+	/** When each Backlog.md task was finished (PM42). */
+	finished?: {
+		id: string;
+		finishedAt: string | null;
+		approximate: boolean;
+		commitOid: string | null;
+		prNumber: number | null;
+	}[];
 	lastSyncAt: string | null;
 	lastError: string | null;
 	now: number;
@@ -209,6 +219,8 @@ export interface DoneView {
 	epic: string | null;
 	/** Still on main with `done` in its meta line, waiting to be pruned. */
 	unpruned: boolean;
+	/** A date from a task file's `updated_date` (PM42): shown, and counted in no figure. */
+	aboutAt?: string;
 }
 
 /** An item deleted with Project Magic's Remove (PM24): gone from the backlog, never shipped. */
@@ -253,6 +265,8 @@ export interface ProjectState {
 	main: string;
 	lastSyncAt: string | null;
 	hasBacklog: boolean;
+	/** Items come from a Backlog.md folder (PM42): they can't be edited here. */
+	readOnly: boolean;
 	/** False when the project opted out of models with `inference: false` (PM3, PM4). */
 	inferenceAllowed: boolean;
 	/** Whether the project allows batch edits (PM25). */
@@ -498,9 +512,33 @@ export function assembleState(raw: StateInput): ProjectState {
 				b.committedAt.localeCompare(a.committedAt)
 		);
 
+	// A finished task stays in its folder, so it is done and has a date (PM42).
+	const readOnly = !!main?.backlog?.taskFolder;
+	const finished = new Map((input.finished ?? []).map((f) => [f.id, f]));
+	const tasksDone: DoneView[] = !readOnly
+		? []
+		: views
+				.filter((v) => v.status === 'done')
+				.map((v) => {
+					const f = finished.get(v.id);
+					return {
+						id: v.id,
+						title: v.title,
+						at: f && !f.approximate ? f.finishedAt : null,
+						...(f?.approximate && f.finishedAt ? { aboutAt: f.finishedAt } : {}),
+						commit: f?.commitOid ?? null,
+						pr: f?.prNumber ?? null,
+						body: v.body,
+						epic: v.epic,
+						unpruned: false
+					};
+				})
+				.sort((a, b) => (b.at ?? b.aboutAt ?? '').localeCompare(a.at ?? a.aboutAt ?? ''));
+
 	const done: DoneView[] = [
+		...tasksDone,
 		...views
-			.filter((v) => v.meta && v.status === 'done' && v.statusSource.rule === 1)
+			.filter((v) => !readOnly && v.meta && v.status === 'done' && v.statusSource.rule === 1)
 			.map((v) => ({
 				id: v.id,
 				title: v.title,
@@ -525,6 +563,8 @@ export function assembleState(raw: StateInput): ProjectState {
 			}))
 			.sort((a, b) => b.at.localeCompare(a.at))
 	];
+	// An item still in the list is counted there, not again as done.
+	const listed = new Set(views.map((v) => v.id));
 
 	const deleted: DeletedView[] = input.done
 		.filter((d) => d.deleted)
@@ -561,6 +601,7 @@ export function assembleState(raw: StateInput): ProjectState {
 		main: config.main,
 		lastSyncAt: input.lastSyncAt,
 		hasBacklog: !!main?.backlog,
+		readOnly,
 		inferenceAllowed: config.inference !== false,
 		batchEdits: config.batchEdits === true,
 		stallHours: config.stallHours ?? 24,
@@ -595,7 +636,7 @@ export function assembleState(raw: StateInput): ProjectState {
 				...(main?.epics ?? [])
 			],
 			views.map((v) => ({ id: v.id, epic: v.epic, status: v.status })),
-			done.filter((d) => !d.unpruned).map((d) => ({ id: d.id, epic: d.epic }))
+			done.filter((d) => !d.unpruned && !listed.has(d.id)).map((d) => ({ id: d.id, epic: d.epic }))
 		),
 		health: {
 			lastError: input.lastError,
