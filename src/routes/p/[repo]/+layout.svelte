@@ -18,9 +18,12 @@
 	let { children, data }: LayoutProps = $props();
 	const p = $derived(data.project);
 	const base = $derived(p.base);
+	// List and Board show the same branch (PM37), so moving between them keeps it.
+	const branch = $derived(page.url.searchParams.get('branch'));
+	const onBranch = $derived(branch ? `?branch=${encodeURIComponent(branch)}` : '');
 	const tabs = $derived([
-		{ href: base, label: m.project_list(), count: p.counts.items },
-		{ href: `${base}/board`, label: m.project_board() },
+		{ href: `${base}${onBranch}`, label: m.project_list(), count: p.counts.items },
+		{ href: `${base}/board${onBranch}`, label: m.project_board() },
 		{
 			href: `${base}/epics`,
 			label: m.project_epics(),
