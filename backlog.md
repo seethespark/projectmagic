@@ -1172,7 +1172,7 @@ adopting the conventions.
 Inferred status (PM3) is the starting point for a repository with none.
 
 ### PM41 A read-only MCP server for agents
-**Status:** todo · **Size:** M · **Type:** feature · **For:** agent · **Branch:** `spec/pm41-mcp-server`
+**Status:** in progress · **Size:** M · **Type:** feature · **For:** agent · **Branch:** `feat/pm41-mcp-server`
 
 From the critical review of 2026-10-21, as a first answer to PM38. An agent working in one
 repository can't see items in other repositories that it blocks or waits on (PM36's epics and
