@@ -21,7 +21,8 @@ largest is 44 KB.
 | `field_updated_at`, `parent_task_id`, `workflow_history` | 110 to 160 |
 | `reporter`, `milestone`, `documentation`, `completed_date` | under 40 |
 
-- All 1,051 ids in `tasks/` and `completed/` fit the form in the spec's §4, and none is repeated.
+- All 1,050 ids in `tasks/` and `completed/` fit the form in the spec's §4, and none is repeated. One
+  of the 1,051 files there has no front matter: a test case for the health panel.
 - Status case and quoting vary (`To do`, `"Done"`), so match it without case, after parsing the YAML. A status
   outside the team's list exists (`Won't Do`, in `archive/` only).
 - Dates come in three shapes: `YYYY-MM-DD`, `YYYY-MM-DD HH:mm` and ISO 8601 with `Z`. Read the first two as UTC.

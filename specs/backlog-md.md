@@ -1,6 +1,6 @@
 # Reading Backlog.md task folders (PM42, phase 1)
 
-**Status:** proposed. Nothing is built until Nick answers §5.
+**Status:** design agreed (§5 decided by Nick, 2026-12-23); the read-only build is next.
 
 ## 1. What it is for
 
@@ -55,6 +55,12 @@ so on the first sync its date is, in order: `workflow_history` (the first entry 
 done status), `completed_date`, or `updated_date` shown as approximate; no pull request is attached. A task that
 becomes done after that is dated, and given its pull request, by the commit the sync sees. "Done in 14 days",
 cycle time and Delivery read these.
+
+- **A date stays put.** It is stored when the task is first seen as done, and changes only if the task is reopened
+  and finished again. Later edits to the file, which move `updated_date`, don't move it.
+- **An approximate date** (from `updated_date`) shows in Done, marked as approximate, and is left out of cycle time,
+  "Done in 14 days" and Delivery. A team's first figures start from what we saw happen or the file records.
+- **With no date**, the task is listed last in Done and counted in no figure.
 
 **Branches.** A branch may change tasks. Main's files are stored, and for another active branch only those it has
 changed since its merge base with main: where its folder's tree id differs from main's, one compare gives them.
