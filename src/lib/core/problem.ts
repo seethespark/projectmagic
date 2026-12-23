@@ -16,6 +16,16 @@ export const CODES = [
 	'agent.name_form',
 	'agent.name_taken',
 	'agent.gone',
+	// The MCP server and its tokens (PM41)
+	'mcp.unauthorised',
+	'mcp.off',
+	'mcp.too_many',
+	'mcp.not_ready',
+	'mcp.not_found',
+	'mcp.sign_in_again',
+	'mcp.name_form',
+	'mcp.too_many_tokens',
+	'mcp.no_team',
 	// Teams and their members
 	'team.last_admin',
 	'team.only_admin_of',

@@ -24,6 +24,8 @@ const WORDS: Record<string, Words> = {
 	'tenant.quota_override': m.audit_action_tenant_quota_override,
 	'tenant.quota_override_removed': m.audit_action_tenant_quota_override_removed,
 	'tenant.flag_override': m.audit_action_tenant_flag_override,
+	'tenant.token.created': m.audit_action_tenant_token_created,
+	'tenant.token.revoked': m.audit_action_tenant_token_revoked,
 	'member.joined': m.audit_action_member_joined,
 	'member.left': m.audit_action_member_left,
 	'member.removed': m.audit_action_member_removed,

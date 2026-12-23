@@ -2,6 +2,7 @@
 // housekeeping. Each step runs on its own, so one that fails doesn't stop the rest, and the run is
 // recorded step by step in cron_run, which the Operations tab and the alerts read. Vercel Cron calls
 // it through /api/cron/sync; a platform admin can run it from the Operations tab.
+import { tidyTokens } from './access-tokens.ts';
 import { purgeCommunicationLog } from './communication-log.ts';
 import { purgeInsights } from './insights.ts';
 import { errorText, type CronStep } from '#lib/core/ops.ts';
@@ -109,7 +110,8 @@ async function run(trigger: 'cron' | 'admin'): Promise<CronResult> {
 			counts: {
 				...(await purgeOpsRecords()),
 				communication_log: await purgeCommunicationLog(),
-				insights: await purgeInsights()
+				insights: await purgeInsights(),
+				agent_requests: await tidyTokens()
 			}
 		};
 	});

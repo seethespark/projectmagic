@@ -22,6 +22,7 @@ const RECORDS = [
 	'setup_state',
 	'communication_log',
 	'insights_request',
+	'access_token_request',
 	'feature_event_day',
 	'deploy'
 ];

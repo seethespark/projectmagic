@@ -9,6 +9,7 @@
 	const FILE = '.projectmagic.yml';
 </script>
 
+{#snippet team()}<b>{data.agents?.team}</b>{/snippet}
 {#snippet login()}<b>{data.login}</b>{/snippet}
 {#snippet loginEmail()}<b>{data.loginEmail}</b>{/snippet}
 {#snippet handle()}<code>@{data.login}</code>{/snippet}
@@ -138,6 +139,52 @@
 					>
 				</form>
 			{/if}
+		</section>
+	{/if}
+
+	{#if data.agents}
+		<section id="agents">
+			<h2>{m.access_title()}</h2>
+			<p class="muted"><Words message={m.access_intro} parts={{ team }} /></p>
+			{#if form?.tokenDone}<p class="flash" role="status">{form.tokenDone}</p>{/if}
+			{#if form?.tokenProblem}<p class="flash error" role="alert">{say(form.tokenProblem)}</p>{/if}
+			{#if form?.token}
+				<div class="flash" role="status">
+					<p>{m.access_new_token()}</p>
+					<p><code class="wrap">{form.token}</code></p>
+					<p>{m.access_command()}</p>
+					<p>
+						<code class="wrap"
+							>{`claude mcp add --transport http projectmagic ${data.agents.url} --header "Authorization: Bearer ${form.token}"`}</code
+						>
+					</p>
+				</div>
+			{/if}
+			{#if data.agents.tokens.length}
+				<table class="data">
+					<tbody>
+						{#each data.agents.tokens as t (t.id)}
+							<tr>
+								<td><b>{t.name}</b></td>
+								<td class="muted small">
+									{m.access_expires({ date: t.expiresAt.slice(0, 10) })}
+									{t.lastUsed ? m.access_last_used({ date: t.lastUsed }) : m.access_never_used()}
+								</td>
+								<td>
+									<form method="POST" action="?/tokenRevoke">
+										<input type="hidden" name="token" value={t.id} />
+										<button class="button danger">{m.access_revoke()}</button>
+									</form>
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			{/if}
+			<form method="POST" action="?/tokenCreate" class="form">
+				<label>{m.access_name_label()} <input name="name" required maxlength="60" /></label>
+				<button class="button">{m.access_make()}</button>
+			</form>
 		</section>
 	{/if}
 

@@ -1,6 +1,7 @@
 // A tenant's people (specs/tenants.md §3.3, §6.4): members and their roles, leaving and removing,
 // invitations, and joining by GitHub access. A tenant always keeps an active admin; the service
 // checks first so it can say why, and the database refuses every other path (001_schema.sql).
+import { revokeOnLeave } from './access-tokens.ts';
 import { countEvent } from './events.ts';
 import { askErasure } from './erasure.ts';
 import { createHash } from 'node:crypto';
@@ -139,6 +140,7 @@ async function leaveTenant(
 	}
 	await tx`update project_membership set deleted_at = now() where account_id = ${userId} and deleted_at is null
 		and project_id in (select project_id from project where tenant_id = ${tenantId})`;
+	await revokeOnLeave(tx as never, tenantId, userId);
 	await tx`update tenant_membership set deleted_at = now()
 		where tenant_id = ${tenantId} and account_id = ${userId} and deleted_at is null`;
 	await tx`update account set current_tenant_id = null where account_id = ${userId} and current_tenant_id = ${tenantId}`;

@@ -13,7 +13,7 @@
 <PublicPage>
 	<article class="prose">
 		<h1>{m.ui_privacy_privacy_policy()}</h1>
-		<p class="muted">{m.ui_privacy_last_updated_22_december_2026()}</p>
+		<p class="muted">{m.ui_privacy_last_updated_23_december_2026()}</p>
 
 		<h2>{m.ui_privacy_who_we_are()}</h2>
 		<p>
@@ -172,6 +172,8 @@
 			/>
 		</p>
 
+		<p>{m.ui_privacy_what_your_agent_reads()}</p>
+
 		<h2>{m.ui_privacy_how_long_we_keep_it()}</h2>
 		<ul>
 			<li>{m.ui_privacy_repository_content_is_a_cache()}</li>
@@ -182,6 +184,7 @@
 				/>
 			</li>
 			<li>{m.ui_privacy_our_own_automated_agents_can()}</li>
+			<li>{m.ui_privacy_agent_requests_are_kept()}</li>
 			<li>{m.ui_privacy_fault_and_background_job_records()}</li>
 			<li>{m.ui_privacy_a_record_of_each_email()}</li>
 			<li>{m.ui_privacy_a_deleted_team_with_its()}</li>

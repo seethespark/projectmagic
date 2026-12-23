@@ -1,6 +1,6 @@
 # The MCP server (PM41)
 
-**Status:** approved by Nick on 2026-12-23, the data design in §4 included (`standards.md` §3). Not built yet.
+**Status:** approved by Nick on 2026-12-23, the data design in §4 included (`standards.md` §3). Built (`spec.md` §12.4).
 
 ## 1. What it is for
 
@@ -38,7 +38,7 @@ has no header at all is served as the older handshake.
 
 | | `2026-07-28` | older (`2025-03-26` to `2025-11-25`) |
 | --- | --- | --- |
-| Methods | `server/discover`, `tools/list`, `tools/call` | `initialize`, `tools/list`, `tools/call`; `notifications/initialized` is 202 |
+| Methods | `server/discover`, `tools/list`, `tools/call` | `initialize`, `ping`, `tools/list`, `tools/call`; `notifications/initialized` is 202 |
 | Headers checked against the body | `MCP-Protocol-Version`, `Mcp-Method`, and `Mcp-Name` on `tools/call` (decoded first if Base64); missing or different is 400, `-32020` | none |
 | Results | `resultType: "complete"`; `ttlMs` and `cacheScope: "private"` on `server/discover` and `tools/list` | as that revision has them; no session id is given |
 | Unknown method | 404, `-32601` | `-32601` |

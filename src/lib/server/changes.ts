@@ -7,6 +7,7 @@ import { missingSchema } from './ops.ts';
 
 /** Each logged table's key, and the kind of id it is where one is registered. */
 export const LOGGED: Record<string, { key: string; kind?: IdKind }> = {
+	access_token: { key: 'access_token_id' },
 	account: { key: 'account_id', kind: 'account' },
 	account_email: { key: 'account_id', kind: 'account' },
 	billing_customer: { key: 'tenant_id', kind: 'tenant' },
