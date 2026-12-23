@@ -64,6 +64,8 @@ function mapping(text: string): Record_ | null {
 	if (bytes(text) > MAX_YAML_BYTES) return null;
 	try {
 		const value: unknown = parse(text, {
+			// A warning would quote the file into our logs.
+			logLevel: 'error',
 			schema: 'failsafe',
 			uniqueKeys: false,
 			maxAliasCount: 100
