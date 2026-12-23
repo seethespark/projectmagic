@@ -54,8 +54,10 @@ async function taskFolderIn(
 			`/repos/${enc(r.owner)}/${enc(r.repo)}/contents/${enc(dir.name)}?ref=${enc(r.defaultBranch)}`
 		);
 		if (!ok(inside.status)) return null;
-		if (inside.body.some((e) => e.type === 'dir' && (e.name === 'tasks' || e.name === 'completed')))
-			return true;
+		// Git keeps no empty folder, so before the first task there is only the configuration.
+		const theirs = (e: { name: string; type: string }) =>
+			e.type === 'dir' ? e.name === 'tasks' || e.name === 'completed' : e.name === 'config.yml';
+		if (inside.body.some(theirs)) return true;
 	}
 	return false;
 }

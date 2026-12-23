@@ -703,8 +703,10 @@ page's lists of projects leave it out, and the New, Edit and Accept pages answer
 Where `backlog.md` has items and there is a folder too, `backlog.md` is used and the List says so. A failure to look
 for the folder then leaves out only that notice.
 
-Setting up a repository (§7) that holds `backlog.config.yml`, or a `backlog/` or `.backlog/` folder with `tasks/`
-or `completed/` in it, adds only `.projectmagic.yml`, where the team's plan has the flag.
+Setting up a repository (§7) that holds `backlog.config.yml`, or a `backlog/` or `.backlog/` folder with `tasks/`,
+`completed/` or `config.yml` in it, adds only `.projectmagic.yml`, where the team's plan has the flag. Git keeps
+no empty folder, so a configuration alone is a folder with no tasks yet, and List and Board say so. Where `AGENTS.md`
+or `CLAUDE.md` still holds the section setup added, the health panel says to remove it.
 
 **Success signal (PM97).** `backlog_md.synced`, `complete` or `partial`.
 

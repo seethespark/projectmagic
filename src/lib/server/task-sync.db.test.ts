@@ -6,6 +6,7 @@ const sql = testSql('task_sync', 4);
 vi.mock('./db.ts', () => ({ db: () => sql }));
 
 const { syncProject } = await import('./sync.ts');
+const { agentSection } = await import('#lib/core/scaffold.ts');
 const { syncTasks } = await import('./task-sync.ts');
 const { listView } = await import('./project-views.ts');
 const { loadProjectState } = await import('./project-state.ts');
@@ -324,6 +325,37 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		const s = await state();
 		expect([s.items.map((i) => i.id), s.taskFolderIgnored]).toEqual([['NW1'], false]);
 		files = folder;
+		await sync();
+	});
+
+	it('reads a folder that has no tasks yet, from either configuration', async () => {
+		const folder = files;
+		for (const config of ['backlog/config.yml', '.backlog/config.yml', 'backlog.config.yml']) {
+			files = { [config]: 'project_name: x\n' };
+			head = `empty-${config}`;
+			await sync();
+			const s = await state();
+			expect([s.readOnly, s.hasBacklog, s.items]).toEqual([true, true, []]);
+		}
+		files = folder;
+		head = 'c3d';
+		await sync();
+	});
+
+	it('says when an agent file still sends agents to backlog.md', async () => {
+		const folder = files;
+		files = {
+			...folder,
+			'AGENTS.md': `# Agents\n\n${agentSection('AB')}`,
+			'CLAUDE.md': '@AGENTS.md\n\n## Project Magic\n\nOur own notes about it.\n'
+		};
+		head = 'c3e';
+		await sync();
+		const warnings = (await state()).health.warnings.map((w) => w.message);
+		expect(warnings.filter((w) => w.includes('AGENTS.md'))).toHaveLength(1);
+		expect(warnings.filter((w) => w.includes('CLAUDE.md'))).toEqual([]);
+		files = folder;
+		head = 'c3f';
 		await sync();
 	});
 

@@ -105,7 +105,11 @@
 {#if data.switcher}<BranchSwitcher switcher={data.switcher} />{/if}
 
 {#if empty}
-	<FirstItem />
+	{#if page.data.project.readOnly}
+		<p class="muted">{m.ui_list_task_folder_empty()}</p>
+	{:else}
+		<FirstItem />
+	{/if}
 {:else}
 	<div class="tools">
 		<p class="muted small">
