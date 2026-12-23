@@ -4,6 +4,8 @@
 	import { page } from '$app/state';
 
 	let { data, form } = $props();
+	// Bound, so that what is typed before the page is ready is kept (BUG29).
+	let typed = $derived(form?.typed ?? '');
 	// Names in code, the same in every language.
 	const SETTING = 'batch_edits';
 	const FILE = '.projectmagic.yml';
@@ -90,7 +92,7 @@
 						name="email"
 						autocomplete="email"
 						maxlength="254"
-						value={form?.typed ?? ''}
+						bind:value={typed}
 						required
 					/></label
 				>

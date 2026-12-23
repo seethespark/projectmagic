@@ -10,6 +10,8 @@
 	type Result = { question?: string; html?: string; truncated?: boolean; reason?: string };
 	let restored = $state<Result | null>(null);
 	const shown = $derived<Result | null>(form ?? restored);
+	// Bound, so that what is typed before the page is ready is kept (BUG29).
+	let question = $derived(shown?.question ?? '');
 	export const snapshot = {
 		capture: (): Result | null => (shown ? { ...shown } : null),
 		restore: (v: Result | null) => (restored = v)
@@ -43,7 +45,7 @@
 		<input
 			name="q"
 			type="search"
-			value={shown?.question ?? ''}
+			bind:value={question}
 			maxlength={data.max}
 			placeholder={m.ui_ask_what_is_waiting_on_me()}
 			aria-label={m.ui_ask_question()}
