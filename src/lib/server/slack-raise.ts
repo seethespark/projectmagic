@@ -22,6 +22,7 @@ import { slackApi } from './slack.ts';
 import { tenantsOf } from './tenants.ts';
 import { membershipsOf, userById } from './users.ts';
 import { m, sayCode } from '#lib/text.ts';
+import { taskFolderProjects } from './task-sync.ts';
 
 /** The projects a person may raise an item in now, from this workspace. */
 export async function raisable(userId: string, team: string) {
@@ -38,10 +39,11 @@ export async function raisable(userId: string, team: string) {
 		).map((r) => String(r.tenant_id))
 	);
 	const teams = tenants.filter((t) => connected.has(t.id));
+	const folders = await taskFolderProjects(db());
 	const out: { value: string; label: string }[] = [];
 	for (const tenant of teams)
 		for (const project of await allProjects(tenant.id))
-			if (can(user, 'edit', { tenant, project, memberships }))
+			if (!folders.has(project.id) && can(user, 'edit', { tenant, project, memberships }))
 				out.push({
 					value: formatId('project', project.id),
 					label: teams.length > 1 ? `${tenant.name}: ${project.name}` : project.name

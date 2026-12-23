@@ -697,7 +697,10 @@ limits and what is still to build are in `specs/backlog-md.md`.
 
 In such a project no page offers New, Edit, Accept or drag. A branch named `tasks/task-12-…` (or one of our types
 with the task's id), a pull request's `Backlog: TASK-12` and a title beginning `TASK-12:` or `TASK-12 -` link to the
-task, whatever their case.
+task, whatever their case. Slack's and the epics
+page's lists of projects leave it out, and the New, Edit and Accept pages answer `item.read_only`.
+
+Where `backlog.md` has items and there is a folder too, `backlog.md` is used and the List says so.
 
 **Success signal (PM97).** `backlog_md.synced`, `complete` or `partial`.
 

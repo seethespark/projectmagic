@@ -28,6 +28,8 @@ Where a project's tasks come from a [Backlog.md](https://github.com/MrLesk/Backl
 add, edit, accept or drag here: change the tasks in the repository. Name a task in a pull request with
 `Backlog: TASK-12`, or name its branch `tasks/task-12-search`, and the two are linked.
 
+If `backlog.md` has items as well, it is used and the folder isn't, and the list says so.
+
 ## See a branch's version
 
 On List or Board, choose a **Branch** to see the items and bugs as that branch's files have them, before its pull request

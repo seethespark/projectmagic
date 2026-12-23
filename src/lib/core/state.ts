@@ -94,6 +94,8 @@ export interface InferenceInput {
 }
 
 export interface StateInput {
+	/** A task folder was found beside a `backlog.md` that has items. */
+	taskFolderIgnored?: boolean;
 	owner: string;
 	repo: string;
 	config: Config;
@@ -267,6 +269,8 @@ export interface ProjectState {
 	hasBacklog: boolean;
 	/** Items come from a Backlog.md folder (PM42): they can't be edited here. */
 	readOnly: boolean;
+	/** There is a Backlog.md folder, and `backlog.md` has items, so it is used instead (PM42). */
+	taskFolderIgnored: boolean;
 	/** False when the project opted out of models with `inference: false` (PM3, PM4). */
 	inferenceAllowed: boolean;
 	/** Whether the project allows batch edits (PM25). */
@@ -603,6 +607,7 @@ export function assembleState(raw: StateInput): ProjectState {
 		lastSyncAt: input.lastSyncAt,
 		hasBacklog: !!main?.backlog,
 		readOnly,
+		taskFolderIgnored: !!input.taskFolderIgnored,
 		inferenceAllowed: config.inference !== false,
 		batchEdits: config.batchEdits === true,
 		stallHours: config.stallHours ?? 24,

@@ -1362,6 +1362,7 @@
 	"ui_item_linked": "Linked",
 	"ui_item_inferred_from_the_branchs_name": "inferred from the branch’s name; not used for status",
 	"ui_item_where": "Where",
+	"ui_list_task_folder_unused": "backlog.md is being used here, and the repository’s Backlog.md task folder is not. To read the tasks instead, remove the items from backlog.md.",
 	"ui_list_task_folder": "These tasks come from the repository’s Backlog.md folder, so change them there.",
 	"ui_list_this_repository_has_no_backlog": "This repository has no backlog.md, so there is nothing to list. Its branches and docs are in the other tabs.",
 	"ui_list_in_the_files_order_which": "In the file’s order, which is its priority.",

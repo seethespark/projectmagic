@@ -1,7 +1,7 @@
 // Loads a project's state for the views: the refs and cached parses the sync stored, assembled by
 // the pure core. Kept in memory per instance until the project syncs again.
 import { storedFinished } from './task-finished.ts';
-import { TASKS_PATH } from './task-sync.ts';
+import { IGNORED_PATH, TASKS_PATH } from './task-sync.ts';
 import { parseConfig, type Config } from '#lib/core/config.ts';
 import type { EpicDeclaration } from '#lib/core/epics.ts';
 import type { Status } from '#lib/core/meta.ts';
@@ -269,6 +269,7 @@ export async function loadProjectState(
 
 	const input: StateInput = {
 		finished,
+		taskFolderIgnored: !!fileOf(config.main, IGNORED_PATH),
 		owner: p.owner,
 		repo: p.repo,
 		config,
