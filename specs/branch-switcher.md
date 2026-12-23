@@ -1,6 +1,6 @@
 # Seeing and changing items on a branch (PM37)
 
-A proposed design. Nothing here is built. I read "It will reply on the branch being pushed to Github" as
+A design, **decided by Nick on 2026-12-23** (below). Not built yet. I read "It will reply on the branch being pushed to Github" as
 **relies on**: only pushed branches exist for Project Magic (`spec.md` §7.1).
 
 ## Phase 1: look
@@ -46,7 +46,7 @@ A comment for an agent already reaches its branch: it is on the open pull reques
 - *Information disclosure:* a branch shows only what the project's members can already read through the tool.
 - *Denial of service:* phase 1 reads the cache only.
 
-## To decide
+## Decided (Nick, 2026-12-23)
 
-1. Build phase 1 by itself? Proposed: yes.
-2. Is phase 2 wanted, given that a comment already reaches the branch? Proposed: not until phase 1 shows a need.
+1. Phase 1 is built by itself, with the marks above.
+2. Phase 2 waits until phase 1 shows a need.
