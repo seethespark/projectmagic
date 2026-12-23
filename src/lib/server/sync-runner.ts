@@ -1,5 +1,7 @@
 // When syncs run (spec §7.4), and never two at once for a project: a request while one runs
 // marks the project to run once more when it finishes, so a burst of pushes is one or two syncs.
+import { countEvent } from './events.ts';
+import { planOf } from './plans.ts';
 import { waitUntil } from '@vercel/functions';
 import type { Config } from '#lib/core/config.ts';
 import { actAs, write } from './actor.ts';
@@ -66,9 +68,11 @@ function counted(gh: GitHubClient): { gh: GitHubClient; calls: () => number } {
 }
 
 async function runOnce(projectId: string, trigger: Trigger): Promise<SyncSummary | null> {
-	const [p] = await db()<(Row & { last_sync_at: Date | null; last_webhook_at: Date | null })[]>`
+	const [p] = await db()<
+		(Row & { last_sync_at: Date | null; last_webhook_at: Date | null; tenant_id: string })[]
+	>`
 		select p.project_id as id, p.owner, p.repo, i.github_installation_id as installation_id,
-			p.installation_id as installation_key, p.config_json, p.last_sync_at, p.last_webhook_at
+			p.installation_id as installation_key, p.tenant_id, p.config_json, p.last_sync_at, p.last_webhook_at
 		from project p join installation i on i.installation_id = p.installation_id and i.deleted_at is null
 		where p.project_id = ${projectId} and p.deleted_at is null`;
 	if (!p) return null;
@@ -90,8 +94,10 @@ async function runOnce(projectId: string, trigger: Trigger): Promise<SyncSummary
 			id: String(p.id),
 			owner: p.owner,
 			repo: p.repo,
-			config: p.config_json
+			config: p.config_json,
+			taskFolders: !!(await planOf(p.tenant_id)).flags.backlog_md
 		});
+		if (summary.taskFolder) await countEvent('backlog_md.synced', summary.taskFolder);
 		await settleEdits(c.gh, p).catch((e) => failed('edits state', { projectId, trigger }, e));
 		const after = await head();
 		// The cron found main moved, and no webhook came since the last sync: GitHub's delivery was

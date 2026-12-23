@@ -1,5 +1,6 @@
 // An edit from the app (spec §10): resolve where the backlog is, make the edit as the user,
 // record it, keep the PR's description current, remember what state the edits are in, and sync.
+import { TASKS_PATH } from './task-sync.ts';
 import { countEvent } from './events.ts';
 import { EDIT_BRANCH } from '#lib/core/branchref.ts';
 import { SpliceError, type Op } from '#lib/core/splice.ts';
@@ -96,6 +97,13 @@ const count = (op: Op) =>
 				op.op === 'add' || op.op === 'edit' || op.op === 'comment' ? op.op : 'other'
 			);
 
+/** Tasks read from a Backlog.md folder are changed in the repository, not here (PM42). */
+async function refuseTaskFolder(projectId: string): Promise<void> {
+	const [row] = await db()`select 1 from cache.branch_file
+		where project_id = ${projectId} and path = ${TASKS_PATH}`;
+	if (row) throw new WriteError(sayCode('item.read_only'));
+}
+
 export async function edit(
 	user: SessionUser,
 	project: ProjectRow,
@@ -105,6 +113,7 @@ export async function edit(
 	/** The item's source as it is now, for a refusal that comes before a batch is saved (PM70). */
 	seen: string | null = base
 ): Promise<EditResult> {
+	await refuseTaskFolder(project.id);
 	const [t, batching] = await Promise.all([target(project, file), batchPref(user.id)]);
 	const itemId = op.op === 'add' ? op.item.id : op.id;
 	const mayAccept = !user.byEmail || (await mayNow(user.id, project, 'accept'));
@@ -527,6 +536,7 @@ export async function accept(
 	by: SessionUser | null,
 	picks: { item: EditableItem & { source: string; file: string | null }; rule: string | null }[]
 ): Promise<SaveResult & { lagging: boolean; pending: boolean }> {
+	await refuseTaskFolder(project.id);
 	if (by?.byEmail && !(await mayNow(by.id, project, 'accept')))
 		throw new WriteError(sayCode('accept.ask_admin'));
 	const out = {

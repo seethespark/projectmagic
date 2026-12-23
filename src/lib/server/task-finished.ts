@@ -45,3 +45,17 @@ export async function saveFinished(
 		if (rows.length) await tx`insert into cache.task_finished ${tx(rows)} on conflict do nothing`;
 	});
 }
+
+/** Carries stored dates over to the ids their tasks have now. */
+export async function renameFinished(
+	sql: Sql,
+	projectId: string,
+	renamed: Map<string, string>
+): Promise<void> {
+	if (!renamed.size) return;
+	await sql.begin(async (tx) => {
+		for (const [from, to] of renamed)
+			await tx`update cache.task_finished set item_id = ${to}
+				where project_id = ${projectId} and item_id = ${from}`;
+	});
+}

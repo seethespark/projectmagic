@@ -131,6 +131,7 @@ export function doneView(s: ProjectState) {
 			id: d.id,
 			titleHtml: inline(s, d.title),
 			at: d.at,
+			aboutAt: d.aboutAt ?? null,
 			commit: d.commit,
 			pr: d.pr,
 			unpruned: d.unpruned

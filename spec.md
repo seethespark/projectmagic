@@ -689,6 +689,16 @@ A sync is a few GraphQL calls and a few parses, so it fits comfortably in a func
 **Viewing a branch's items (PM37, proposed).** A read-only branch switcher for List and Board is designed in
 `specs/branch-switcher.md` and not built.
 
+### 7.5 Backlog.md task folders (PM42)
+
+Where the team's plan has the `backlog_md` flag and main's `backlog.md` has no items, the sync reads the tasks in a
+[Backlog.md](https://github.com/MrLesk/Backlog.md) folder instead, and the project is read-only. The design, its
+limits and what is still to build are in `specs/backlog-md.md`.
+
+**Success signal (PM97).** `backlog_md.synced`, `complete` or `partial`.
+
+**Threats (STRIDE).** As in `specs/backlog-md.md`.
+
 ## 8. Data model
 
 Applied by `scripts/migrate.ts` (`make migrate`), which runs `migrations/*.sql` in name order, each

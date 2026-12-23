@@ -38,7 +38,11 @@
 			<li id={d.id}>
 				<a href="{base}/i/{encodeURIComponent(d.id)}"><code>{d.id}</code> {@html d.titleHtml}</a>
 				<span class="muted">
-					{ago(d.at)}{#if d.commit}
+					{d.at
+						? ago(d.at)
+						: d.aboutAt
+							? m.ui_done_about({ when: ago(d.aboutAt) })
+							: m.ui_done_no_date()}{#if d.commit}
 						· <a href="{data.repoUrl}/commit/{d.commit}"><code>{d.commit.slice(0, 7)}</code></a
 						>{/if}{#if d.pr}
 						· <a href="{data.repoUrl}/pull/{d.pr}">{m.ui_evidence_pr({ number: d.pr })}</a>{/if}

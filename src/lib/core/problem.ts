@@ -67,6 +67,7 @@ export const CODES = [
 	'access.platform_only',
 	'server.unexpected',
 	'item.not_found',
+	'item.read_only',
 	'branch.not_found',
 	'doc.not_found',
 	'file.not_on_branch',
