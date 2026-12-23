@@ -1157,7 +1157,7 @@ failed project or digest is its own problem (PM50, PM54) rather than failing its
 reported twice. Suspended installations are skipped. *Run the cron now* is on the Operations tab.
 
 ### PM42 Read other task formats
-**Status:** todo · **Size:** L · **Type:** feature · **For:** agent · **Branch:** `spec/pm42-backlog-md`
+**Status:** in progress · **Size:** L · **Type:** feature · **For:** agent · **Branch:** `spike/pm42-backlog-md`
 
 From the critical review of 2026-10-21. Moved up on 2026-12-16: a team should see value before
 adopting the conventions.
@@ -1177,6 +1177,10 @@ Inferred status (PM3) is the starting point for a repository with none.
 how ids like `TASK-12` are read, before I build it. Sonnet wrote it, so it wants an Opus review.
 
 **agent.claude.sonnet, 2026-12-23:** Decided on the PR; see `specs/backlog-md.md` §5. The spike comes first.
+
+**agent.claude.sonnet, 2026-12-23:** The spike is done (`spikes/backlog-md/RESULT.md`). It changed the design in
+three places: `tasks/` branches count, history is dated from the files, and a branch's changes are taken from the
+merge base. The read-only build is next.
 
 ### PM41 A read-only MCP server for agents
 **Status:** todo · **Size:** M · **Type:** feature · **For:** agent · **Branch:** `spec/pm41-mcp-server`
