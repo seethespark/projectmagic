@@ -8,6 +8,9 @@ const DOCS = 'https://github.com/seethespark/projectmagic/blob/main';
 /** Text in an agent file that says it already has the section, so it is not added twice. */
 export const AGENT_MARKER = '## Project Magic';
 
+/** A phrase of the section's own, to tell it from one a team wrote. */
+export const TRACKED_BY = 'This repository is tracked by [Project Magic]';
+
 /** Whether a `CLAUDE.md` imports `AGENTS.md` on a line of its own, and so already has its section (BUG22). */
 export const importsAgents = (claude: string): boolean =>
 	/^@(?:\.\/)?AGENTS\.md[ \t]*\r?$/m.test(claude);

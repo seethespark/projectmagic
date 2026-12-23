@@ -147,7 +147,11 @@
 	</p>
 {:else}
 	{#if empty}
-		<FirstItem notes={h.notes.length} />
+		{#if page.data.project.readOnly}
+			<p class="muted">{m.ui_list_task_folder_empty()}</p>
+		{:else}
+			<FirstItem notes={h.notes.length} />
+		{/if}
 	{:else}
 		<div class="tools">
 			<p class="muted small">{m.ui_list_in_the_files_order_which()}</p>
@@ -219,7 +223,7 @@
 						{d}
 					</li>{/each}
 				{#each h.warnings as w, i (i)}<li>
-						<strong>{m.ui_list_backlog_line({ line: w.line })}</strong>
+						{#if w.line}<strong>{m.ui_list_backlog_line({ line: w.line })}</strong>{/if}
 						{w.message}
 					</li>{/each}
 				{#each h.dangling as d, i (i)}<li>

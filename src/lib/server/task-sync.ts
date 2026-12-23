@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import type postgres from 'postgres';
 import * as m from '#lib/paraglide/messages.js';
+import { AGENT_MARKER, TRACKED_BY } from '#lib/core/scaffold.ts';
 import { planFinished, renamedTasks, type TaskSync } from '#lib/core/task-dating.ts';
 import { taskBacklog } from '#lib/core/task-backlog.ts';
 import {
@@ -87,15 +88,20 @@ async function listFolder(gh: GitHubClient, p: TaskProject, head: string) {
 		directories.map((d) => `${head}:${d}`),
 		'... on Tree { entries { name type oid object { ... on Tree { entries { name type oid } } } } }'
 	);
+	// Git keeps no empty folder: before the first task there is only the configuration.
+	let empty: { root: string | null; configOid: string | undefined; files: Listed[] } | null =
+		root === null ? null : { root, configOid: undefined, files: [] };
 	for (const [i, tree] of trees.entries()) {
 		const entries = tree?.entries ?? [];
 		const inside = (folder: 'tasks' | 'completed'): Listed[] =>
 			(entries.find((e) => e.name === folder && e.type === 'tree')?.object?.entries ?? [])
 				.filter((e) => e.type === 'blob' && e.name.endsWith('.md'))
 				.map((e) => ({ folder, path: `${directories[i]}/${folder}/${e.name}`, oid: e.oid }));
-		if (!entries.some((e) => e.type === 'tree' && (e.name === 'tasks' || e.name === 'completed')))
-			continue;
 		const configOid = entries.find((e) => e.name === 'config.yml' && e.type === 'blob')?.oid;
+		if (!entries.some((e) => e.type === 'tree' && (e.name === 'tasks' || e.name === 'completed'))) {
+			if (configOid) empty ??= { root, configOid, files: [] };
+			continue;
+		}
 		return {
 			root,
 			configOid,
@@ -103,11 +109,27 @@ async function listFolder(gh: GitHubClient, p: TaskProject, head: string) {
 			files: [...inside('tasks').sort(byNumber), ...inside('completed').sort(byNumber)]
 		};
 	}
-	return null;
+	return empty;
 }
 
 export async function hasTaskFolder(gh: GitHubClient, p: TaskProject, head: string) {
 	return !!(await listFolder(gh, p, head));
+}
+
+/** The agent files that still hold the section setup added before the folder was read (PM42). */
+async function agentFiles(gh: GitHubClient, p: TaskProject, head: string): Promise<string[]> {
+	const names = ['AGENTS.md', 'CLAUDE.md'];
+	const found = await objects<{ text: string | null }>(
+		gh,
+		p,
+		names.map((n) => `${head}:${n}`),
+		'... on Blob { text }'
+	);
+	// Ours by its heading and what it says of `backlog.md`: a team may write one of its own.
+	return names.filter((_, i) => {
+		const text = found[i]?.text ?? '';
+		return text.includes(`${AGENT_MARKER}\n`) && text.includes(TRACKED_BY);
+	});
 }
 
 /** The files' text by blob id, from the cache or else GitHub, until the time is up. */
@@ -228,7 +250,9 @@ export async function syncTasks(
 	}
 	const over = listed.files.length - files.length;
 	const complete = !cut && !over && !unread.length;
+	const sections = await agentFiles(gh, project, head);
 	const backlog = taskBacklog(tasks, [
+		...sections.map((file) => m.task_folder_agent_section({ file })),
 		...(cut ? [m.task_folder_cut_short({ count: cut })] : []),
 		...(over ? [m.task_folder_over_limit({ count: over })] : []),
 		...unread.slice(0, 20).map((path) => m.task_folder_unread({ path }))

@@ -250,6 +250,18 @@ describe('initialiseRepo', () => {
 			}
 		});
 
+		it('knows a folder with no tasks yet by its configuration', async () => {
+			for (const dir of ['backlog', '.backlog']) {
+				const g = fake({
+					...base,
+					[contents]: listing([[dir, 'dir']]),
+					[`${contents}/${dir}`]: listing([['config.yml', 'file']])
+				});
+				await initialiseRepo(g.gh, { ...repo, taskFolders: true });
+				expect(puts(g)).toEqual(['.projectmagic.yml']);
+			}
+		});
+
 		it('sets up as usual for a folder that only has the name, or a team without the feature', async () => {
 			const other = {
 				...base,
