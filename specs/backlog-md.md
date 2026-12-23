@@ -18,10 +18,9 @@ Project Magic's views, without adopting our conventions first. Phase 1 reads onl
 - A file is named with the prefix in lower case (`task-12 - Fix-search.md`) while the id in its YAML is
   `TASK-12`, so the id is read from the YAML. Subtasks are dotted (`TASK-12.1`).
 
-**A spike comes first,** against real repositories including a large one. It settles the exact keys, how finished
-work is dated (§3) and what reading a folder on every branch costs. It also settles whether `completed/` counts
-towards the 2,000-file limit, since finished tasks pile up there. Over the limit, live tasks are read first and the
-project's health panel says the rest were left out.
+**The spike** (`spikes/backlog-md/RESULT.md`) measured the keys, dating and the cost of branches. `completed/`
+counts towards the 2,000-file limit. Over it, `tasks/` is read first, then `completed/` from the highest id down,
+and the project's health panel says how many were left out.
 
 ## 3. What phase 1 does
 
@@ -52,15 +51,17 @@ any other to `person.<name>`. `For:` holds one value: the first person, or else 
 every assignee.
 
 **When work was finished.** Our `done` comes from the commit that removes an item. A finished task stays on main,
-so its date is, in order: the time of its last status change in `workflow_history`, where the file has one; the
-commit on main that gave it that status or moved it to `completed/`; its `updated_date`, shown as approximate.
-The pull request is the one that made that commit. "Done in 14 days", cycle time and Delivery read these.
+so on the first sync its date is, in order: `workflow_history` (the first entry of the latest unbroken run of the
+done status), `completed_date`, or `updated_date` shown as approximate; no pull request is attached. A task that
+becomes done after that is dated, and given its pull request, by the commit the sync sees. "Done in 14 days",
+cycle time and Delivery read these.
 
-**Branches.** A branch may change tasks. Main's files are stored, and for another branch only those that differ
-from main, found by listing the folder's tree.
+**Branches.** A branch may change tasks. Main's files are stored, and for another active branch only those it has
+changed since its merge base with main: where its folder's tree id differs from main's, one compare gives them.
 
 **Read-only.** Edit, Accept, New and drag on the board are not offered, and the edit routes refuse with a code.
-Branches and pull requests are matched as usual, so `Backlog: TASK-12` in a PR body works.
+Pull requests are matched as usual, so `Backlog: TASK-12` in a PR body works. Branches are too, and Backlog.md's
+own `tasks/task-12-search` counts for these projects.
 
 **Limits.** At most 2,000 task files, 64 KB each, read by blob and cached by oid as other files are. A file that
 can't be parsed is listed on the project's health panel and left out.
