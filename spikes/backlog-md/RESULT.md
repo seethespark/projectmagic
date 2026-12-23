@@ -33,6 +33,10 @@ largest is 44 KB.
 - The folder may be `backlog/`, `.backlog/` or named by `backlog_directory` in the root `backlog.config.yml`.
   `statuses`, `default_status` and `task_prefix` come from the config.
 
+- **Found in review of the parser:** 21 of the 1,051 files have `assignee: @name` or `reporter: @name` without
+  quotes, which is not valid YAML. Backlog.md has written them, so a reader must quote the name and try again.
+  The spike matched keys as text and so did not notice.
+
 ## Branch names: the spec is wrong here
 
 26 of the 40 branches are named `tasks/back-860-…`. None of our branch types is `tasks`, so "branches are
