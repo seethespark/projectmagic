@@ -2404,5 +2404,13 @@
 	"ops_configured_model": "Model",
 	"ops_configured_billing": "Billing",
 	"ops_configured_slack_app": "Slack app",
-	"ops_configured_slack_signing_secret": "Slack signing secret"
+	"ops_configured_slack_signing_secret": "Slack signing secret",
+	"branch_mark_differs": "Differs from main",
+	"branch_mark_new": "Not on main",
+	"branch_mark_shipped": "Shipped since",
+	"branch_label": "Branch",
+	"branch_showing": "You are looking at {branch}: {ahead} ahead of main, {behind} behind. It can’t be changed here.",
+	"branch_pull_request": "Pull request #{number}",
+	"branch_gone": "{branch} has gone or has no recent work, so this is main.",
+	"branch_item_back": "Show this item as main has it"
 }

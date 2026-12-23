@@ -10,12 +10,27 @@ import { listMembers } from '#lib/server/members.ts';
 import { loadDrift, loadEvents } from '#lib/server/delivery.ts';
 import { failedEdits } from '#lib/server/ops-view.ts';
 import { evidenceFor } from '#lib/core/evidence.ts';
+import { shownState } from '#lib/server/branch-view.ts';
 import { deletedItemView, doneItemView, itemView, repoUrl } from '#lib/server/project-views.ts';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { errorBody } from '#lib/text.ts';
 
-export const load: PageServerLoad = async ({ locals, params }) => {
+export const load: PageServerLoad = async ({ locals, params, url }) => {
+	// Opened from a branch (PM37): its text, to read. An item the branch lacks is main's page.
+	if (url.searchParams.has('branch')) {
+		const { state, switcher, marks } = await shownState({ locals, params, url });
+		const on = switcher.current;
+		const it = on && state.items.find((i) => i.id === params.id);
+		if (on && it)
+			return {
+				branchItem: {
+					...itemView(state, it, { drift: [], evidence: null }),
+					branch: on.name,
+					mark: marks[it.id] ?? null
+				}
+			};
+	}
 	const s = await projectState({ locals, params });
 	const it = s.items.find((i) => i.id === params.id);
 	if (!it) {

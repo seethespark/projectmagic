@@ -7,10 +7,12 @@ import {
 	assembleState,
 	type ProjectState,
 	type RefInput,
+	type StateInput,
 	type StoredBacklog,
 	type StoredPlan
 } from '#lib/core/state.ts';
 import { can } from '#lib/core/access.ts';
+import { branchState } from '#lib/core/branch-view.ts';
 import { listPending, overlayBacklog } from './batch.ts';
 import { hasCrossWaits, withCrossWaits, type Neighbour } from './cross.ts';
 import { projectsFor } from './projects.ts';
@@ -99,10 +101,16 @@ export function forgetState(projectId: string): void {
  */
 export async function loadProjectState(
 	projectId: string,
-	opts: { pending?: boolean } = {}
+	opts: { pending?: boolean; branch?: string } = {}
 ): Promise<ProjectState> {
-	const withPending = opts.pending ?? true;
-	const slot = withPending ? projectId : `${projectId}:saved`;
+	// A branch is shown as its own files have it (PM37): pending edits are main's.
+	const { branch } = opts;
+	const withPending = !branch && (opts.pending ?? true);
+	const slot = branch
+		? `${projectId}:branch:${branch}`
+		: withPending
+			? projectId
+			: `${projectId}:saved`;
 	const sql = db();
 	const [p] = await sql<ProjectRow[]>`
 		select p.project_id as id, p.owner, p.repo, i.github_installation_id as installation_id,
@@ -241,7 +249,7 @@ export async function loadProjectState(
 		};
 	});
 
-	const state = assembleState({
+	const input: StateInput = {
 		owner: p.owner,
 		repo: p.repo,
 		config,
@@ -266,7 +274,8 @@ export async function loadProjectState(
 		lastSyncAt: p.last_sync_at?.toISOString() ?? null,
 		lastError: p.last_error,
 		now: Date.now()
-	});
+	};
+	const state = branch ? branchState(input, branch) : assembleState(input);
 	cache.set(slot, { key, state });
 	return state;
 }

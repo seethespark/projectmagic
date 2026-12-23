@@ -1162,6 +1162,29 @@ project and the item, linking to both. With nothing: "Nothing in the last 14 day
 - *Elevation of privilege:* a page's form actions check their own right with `can()`, beyond the route's
   `view`: the plan's actions need `edit-files`.
 
+### 9.6 A branch's items (PM37)
+
+List and Board have a **Branch** picker: main (the default) and every active branch (§7.1) but the `projectmagic` and
+deployment branches. The choice is in the address (`?branch=feat/pm12-invoices`), and is not remembered.
+`specs/branch-switcher.md` has the reasons, and the second phase that isn't built.
+
+- Items and bugs, their statuses and the health panel come from that branch's cached files alone
+  (`core/branch-view.ts`): no pull requests, other branches, done history or proposed statuses.
+- A bar names the branch, how far it is ahead of and behind main, and its open pull request.
+- An item not the same as main's says **Differs from main**. One main lacks says **Not on main**, or **Shipped since**
+  when done history has it. Nothing is said about items the branch lacks.
+- Read only: no Add, Edit, Accept or drag. An item opened from there shows the branch's text.
+- A branch that has gone, or isn't active, shows main and says so.
+
+**Success signal (PM97).** `branch.viewed`, from List or Board.
+
+**Threats (STRIDE).**
+- *Spoofing, elevation of privilege:* the routes are `view`, as before, and nothing is written.
+- *Tampering:* the name in the address is matched against the stored branches and goes to no GitHub path.
+- *Repudiation:* nothing changes.
+- *Information disclosure:* only what a member of the project can already read through the item pages.
+- *Denial of service:* the cache only; at most one state is kept for each active branch.
+
 ## 10. Editing
 
 ### 10.1 Operations
