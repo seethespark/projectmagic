@@ -47,6 +47,9 @@ export const load: LayoutServerLoad = async ({ locals, params }) => {
 			readOnly: s.readOnly,
 			taskFolderIgnored: s.taskFolderIgnored,
 			canEdit: !s.readOnly && can(locals.user, 'edit', accessCtx(locals, project)),
+			// Backlog.md tasks can be changed and commented on, not added or ordered (PM42 §6).
+			canChangeTasks: s.readOnly && can(locals.user, 'edit', accessCtx(locals, project)),
+			canFinishTasks: s.readOnly && can(locals.user, 'accept', accessCtx(locals, project)),
 			canEditFiles: can(locals.user, 'edit-files', accessCtx(locals, project)),
 			canAccept: !s.readOnly && can(locals.user, 'accept', accessCtx(locals, project)),
 			canMerge: can(locals.user, 'merge', accessCtx(locals, project)),

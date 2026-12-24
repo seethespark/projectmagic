@@ -91,6 +91,8 @@ export interface FileChange {
 	current?(text: string): string | null;
 	/** Set when the file may not exist yet: the text to start from, and the file is then made. */
 	create?: string;
+	/** What to say when the file isn't there. */
+	gone?: string;
 }
 
 /** An edit to the backlog as a change to its file. */
@@ -219,6 +221,8 @@ export async function applyChange(
 			`${repo}/contents/${t.path.split('/').map(enc).join('/')}?ref=${EDIT_BRANCH}`
 		);
 		const missing = file.status === 404 && change.create !== undefined;
+		if (file.status === 404 && change.gone)
+			return cleanup({ kind: 'refused', detail: change.gone });
 		if (!ok(file.status) && !missing)
 			return cleanup(refusal(file.status, file.body, m.doing_read_file({ path: t.path })));
 		const text = missing

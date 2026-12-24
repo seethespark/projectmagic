@@ -173,8 +173,8 @@ The file lives in the repository, where it is versioned and the agents can see i
 stores only access settings per project: whether it is hidden, pinned (§17.6), and who its members
 are (§11). Access is about people, not the repository, so it doesn't belong in the repository.
 
-**Backlog.md task folders (PM42, proposed).** Reading them, for a repository with no `backlog.md` items, is
-designed in `specs/backlog-md.md` and not built.
+**Backlog.md task folders (PM42).** A repository with no `backlog.md` items may keep its tasks in a Backlog.md
+folder, which is read, and in part edited (§7.5, `specs/backlog-md.md`).
 
 ## 5. The conventions
 
@@ -692,15 +692,21 @@ A sync is a few GraphQL calls and a few parses, so it fits comfortably in a func
 ### 7.5 Backlog.md task folders (PM42)
 
 Where the team's plan has the `backlog_md` flag and main's `backlog.md` has no items, the sync reads the tasks in a
-[Backlog.md](https://github.com/MrLesk/Backlog.md) folder instead, and the project is read-only. The design, its
+[Backlog.md](https://github.com/MrLesk/Backlog.md) folder instead. The design, its
 limits and what is still to build are in `specs/backlog-md.md`.
+
+A task in `tasks/` can be changed (title, status, assignees, priority, labels, text), moved between Board columns and
+commented on, by the write path of §10.2–§10.3 to its own file (`specs/backlog-md.md` §6.2), always at once, never
+batched. The `projectmagic` branch is read as another branch, so a change waiting to merge is marked and the next edit
+starts from it. Adding, removing, ordering and accepting are not offered.
 
 For another active branch only the tasks it changed are read, and shown over main's (§7.4).
 
-In such a project no page offers New, Edit, Accept or drag. A branch named `tasks/task-12-…` (or one of our types
+In such a project no page offers New, Accept or reordering. A branch named `tasks/task-12-…` (or one of our types
 with the task's id), a pull request's `Backlog: TASK-12` and a title beginning `TASK-12:` or `TASK-12 -` link to the
 task, whatever their case. Slack's and the epics
-page's lists of projects leave it out, and the New, Edit and Accept pages answer `item.read_only`.
+page's lists of projects leave it out, and the New and Accept pages, and the Edit page of a finished task's file,
+answer `item.read_only`.
 
 Where `backlog.md` has items and there is a folder too, `backlog.md` is used and the List says so. A failure to look
 for the folder then leaves out only that notice.
@@ -710,7 +716,7 @@ Setting up a repository (§7) that holds `backlog.config.yml`, or a `backlog/` o
 no empty folder, so a configuration alone is a folder with no tasks yet, and List and Board say so. Where `AGENTS.md`
 or `CLAUDE.md` still holds the section setup added, the health panel says to remove it.
 
-**Success signal (PM97).** `backlog_md.synced`, `complete` or `partial`.
+**Success signal (PM97).** `backlog_md.synced`, `complete` or `partial`; `item.changed` for a change made here.
 
 **Threats (STRIDE).** As in `specs/backlog-md.md`.
 

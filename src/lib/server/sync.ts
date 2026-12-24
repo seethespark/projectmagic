@@ -38,7 +38,7 @@ type Sql = postgres.Sql;
  * rollback, or a local run on another branch sharing the database) still reads what a newer one
  * cached instead of fighting it.
  */
-export const PARSER_VERSION = 2;
+export const PARSER_VERSION = 3;
 
 const CONFIG_PATH = '.projectmagic.yml';
 
@@ -318,7 +318,8 @@ export async function syncProject(
 	if (project.taskFolders && mainRef) {
 		if (!(mainPath && (await itemsIn(mainRef.files[mainPath]))))
 			tasks = await syncTasks(gh, sql, project, mainRef.headOid, PARSER_VERSION, {
-				branches: branches.filter((b) => b.active && b !== mainRef && b.name !== EDIT_BRANCH)
+				// The edits branch is read too, so a change waiting to merge shows (PM42 §6.5).
+				branches: branches.filter((b) => (b.active || b.name === EDIT_BRANCH) && b !== mainRef)
 			});
 		// The project says when `backlog.md` wins over a folder that is there.
 		// Only a notice, so failing to look for it fails nothing else.

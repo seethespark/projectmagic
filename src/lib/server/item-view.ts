@@ -43,7 +43,9 @@ export function row(s: ProjectState, it: ItemView, withBody = false, drift: Drif
 		noMeta: !it.meta,
 		bodyHtml: withBody && !textElsewhere ? md(s, it.body) : null,
 		textElsewhere,
-		drift: drift.map((d) => ({ label: driftLabel(d), text: driftText(d) }))
+		drift: drift.map((d) => ({ label: driftLabel(d), text: driftText(d) })),
+		/** A Backlog.md task that can be changed here (PM42). */
+		editable: !!it.task
 	};
 }
 

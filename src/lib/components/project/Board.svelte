@@ -26,7 +26,9 @@
 	} = $props();
 	// Another branch's files are only looked at (PM37).
 	const on = $derived(data.switcher?.current ?? null);
-	const canEdit = $derived(page.data.project.canEdit && !on);
+	// Backlog.md tasks move between columns, and aren't ordered here (PM42).
+	const tasks = $derived(!!page.data.project.canChangeTasks);
+	const canEdit = $derived((page.data.project.canEdit || tasks) && !on);
 	const query = $derived(on ? `?branch=${encodeURIComponent(on.name)}` : '');
 	const base = $derived(page.data.project.base as string);
 	// The For filter (PM16), mirrored in the URL like the List's filters.
@@ -66,7 +68,17 @@
 	// Dropping a card into another column sets its status (PM27). In progress and in review come
 	// from branches and pull requests, so they can't be set. Blocked and built ask what they wait on.
 	let ask = $state<{ id: string; status: string; waiting: string } | null>(null);
-	function intoColumn(id: string, _from: string, to: string) {
+	let finish = $state<string | null>(null);
+	async function intoColumn(id: string, _from: string, to: string) {
+		if (tasks) {
+			if (to === 'done' && !page.data.project.canFinishTasks) {
+				moves.message = `Setting ${to} is for people who can accept items. A team admin can let you.`;
+				return;
+			}
+			if ((await setStatus(page.params.repo!, id, to, null, moves)) === 'open-criteria')
+				finish = id;
+			return;
+		}
 		if (to === 'in progress' || to === 'in review') {
 			moves.message = `${to} comes from branches and pull requests, so a card can't be dropped there.`;
 			return;
@@ -91,7 +103,7 @@
 		moves,
 		() => canEdit,
 		intoColumn,
-		() => !forPath
+		() => !forPath && !tasks
 	);
 	const totals = $derived(
 		data.columns.map((_, i) => lanes.reduce((n, l) => n + l.cells[i].length, 0))
@@ -156,6 +168,22 @@
 		>
 	</form>
 {/if}
+{#if finish}
+	<div class="ask">
+		<span>{m.ui_task_finish_card({ id: finish })}</span>
+		<button
+			type="button"
+			onclick={() => {
+				const id = finish!;
+				finish = null;
+				setStatus(page.params.repo!, id, 'done', null, moves, true);
+			}}>{m.ui_task_finish()}</button
+		>
+		<button type="button" class="secondary" onclick={() => (finish = null)}
+			>{m.ui_project_cancel()}</button
+		>
+	</div>
+{/if}
 {#if moves.message}<p class="move-error" role="alert">{moves.message}</p>{/if}
 {#if canEdit && !empty}<p class="muted small">
 		{page.data.project.canAccept ? m.ui_board_drag_accept() : m.ui_board_drag()}
@@ -197,7 +225,7 @@
 									class:busy={moves.busy === it.id}
 									href="{base}/i/{encodeURIComponent(it.id)}{query}"
 									data-id={it.id}
-									draggable={canEdit}
+									draggable={canEdit && (!tasks || it.editable)}
 								>
 									<div class="top">
 										<span class="id">{it.id}</span>{#if it.star}<span class="star">★</span>{/if}

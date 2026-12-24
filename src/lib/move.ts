@@ -41,20 +41,25 @@ export async function setStatus(
 	id: string,
 	status: string,
 	waiting: string | null,
-	state: MoveState
-): Promise<void> {
+	state: MoveState,
+	/** Finish a task with criteria unchecked (PM42). */
+	allowOpen = false
+): Promise<'open-criteria' | void> {
 	state.busy = id;
 	state.message = null;
 	try {
 		const body = new FormData();
 		body.set('status', status);
 		if (waiting !== null) body.set('waiting', waiting);
+		if (allowOpen) body.set('allowOpen', '1');
 		const res = await fetch(`/p/${repo}/i/${encodeURIComponent(id)}/edit?/status`, {
 			method: 'POST',
 			body,
 			headers: { 'x-sveltekit-action': 'true', accept: 'application/json' }
 		});
 		const result = deserialize(await res.text());
+		if (result.type === 'failure' && (result.data as { openCriteria?: boolean })?.openCriteria)
+			return 'open-criteria';
 		if (result.type === 'failure')
 			state.message = String(
 				(result.data as { message?: string })?.message ?? 'The change failed.'

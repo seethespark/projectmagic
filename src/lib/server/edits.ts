@@ -163,6 +163,26 @@ export async function editFile(
 	return perform(user, project, t, (gh, t) => applyChange(gh, t, change, base), log);
 }
 
+/**
+ * A task's file (PM42 §6): as `editFile`, but someone with no GitHub account may, as they may edit
+ * backlog.md. The caller has checked the path. The App doesn't approve or merge these unreviewed
+ * for them (spec §10.2a), since a task file is not one of the paths it may.
+ */
+export async function editFileAs(
+	user: SessionUser,
+	project: ProjectRow,
+	path: string,
+	change: FileChange,
+	base: string | null,
+	log: { op: 'edit' | 'comment'; item: string }
+): Promise<WriteResult & { lagging?: boolean }> {
+	const t = await targetAt(project, path);
+	const result = await perform(user, project, t, (gh, t) => applyChange(gh, t, change, base), log);
+	if (result.kind === 'merged' || result.kind === 'pending')
+		await countEvent('item.changed', log.op);
+	return result;
+}
+
 async function targetAt(project: ProjectRow, path: string): Promise<WriteTarget> {
 	const [row] = await db()<
 		{ config_json: Config | null }[]
@@ -631,12 +651,14 @@ export async function commentOnPrs(
 	project: ProjectRow,
 	prs: { number: number; state: string; branch: string }[],
 	item: { id: string; url: string },
-	text: string
+	text: string,
+	/** A Backlog.md task has no `Comment:` flag to speak of (PM42). */
+	task = false
 ): Promise<number> {
 	const open = prs.filter((p) => p.state === 'OPEN' && p.branch !== EDIT_BRANCH);
 	if (!open.length || user.byEmail) return 0;
 	const gh = userClient(user.id);
-	const body = `${text.trim()}\n\n— @${user.githubLogin} on [${item.id}](${item.url}) in Project Magic. It is also in the backlog, with \`Comment:\` set.`;
+	const body = `${text.trim()}\n\n— @${user.githubLogin} on [${item.id}](${item.url}) in Project Magic. ${task ? 'It is also in the task’s file.' : 'It is also in the backlog, with `Comment:` set.'}`;
 	let posted = 0;
 	for (const p of open) {
 		try {
