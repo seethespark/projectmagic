@@ -90,8 +90,9 @@ export function dragHandlers(
 		column = null;
 		document.querySelectorAll('.drop-target').forEach((x) => x.classList.remove('drop-target'));
 	};
+	// A column counts by itself: on a Board with no sections, an empty one has no other handle (PM42).
 	const target = (e: DragEvent) =>
-		(e.target as HTMLElement).closest<HTMLElement>('[data-id],[data-to]');
+		(e.target as HTMLElement).closest<HTMLElement>('[data-id],[data-to],[data-status]');
 	return {
 		ondragstart(e: DragEvent) {
 			const el = (e.target as HTMLElement).closest<HTMLElement>('[data-id]');
@@ -120,7 +121,7 @@ export function dragHandlers(
 			if (t.dataset.id === from) return;
 			const into = t.closest<HTMLElement>('[data-status]')?.dataset.status;
 			if (onColumn && col && into && into !== col) return onColumn(from, col, into);
-			if (!canReorder()) return;
+			if (!canReorder() || (!t.dataset.to && !t.dataset.id)) return;
 			const to = t.dataset.to ?? `before:${t.dataset.id}`;
 			// Show the item where it was dropped at once; the save and the reload follow.
 			optimistic?.set(from, to);

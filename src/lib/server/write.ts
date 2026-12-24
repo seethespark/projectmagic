@@ -93,6 +93,8 @@ export interface FileChange {
 	current?(text: string): string | null;
 	/** Set when the file may not exist yet: the text to start from, and the file is then made. */
 	create?: string;
+	/** With `create`: what to say when the file is there already, which is then left alone. */
+	onlyNew?: string;
 	/** What to say when the file isn't there. */
 	gone?: string;
 }
@@ -227,6 +229,7 @@ export async function applyChange(
 			return cleanup({ kind: 'refused', detail: change.gone });
 		if (!ok(file.status) && !missing)
 			return cleanup(refusal(file.status, file.body, m.doing_read_file({ path: t.path })));
+		if (!missing && change.onlyNew) return cleanup({ kind: 'refused', detail: change.onlyNew });
 		const text = missing
 			? change.create!
 			: Buffer.from(file.body.content, 'base64').toString('utf8');

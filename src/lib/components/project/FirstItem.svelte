@@ -49,6 +49,8 @@
 			</div>
 			<p class="muted small">{m.ui_first_its_items_appear_here_once()}</p>
 		</div>
+	{:else if project.canAddTasks}
+		<a class="button primary" href="{project.base}/new">{m.ui_task_add()}</a>
 	{:else}
 		<p>{m.ui_first_work_appears_here_once_someone()}</p>
 	{/if}

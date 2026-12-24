@@ -22,7 +22,7 @@ import { slackApi } from './slack.ts';
 import { tenantsOf } from './tenants.ts';
 import { membershipsOf, userById } from './users.ts';
 import { m, sayCode } from '#lib/text.ts';
-import { taskFolderProjects } from './task-sync.ts';
+import { addTask } from './task-edits.ts';
 
 /** The projects a person may raise an item in now, from this workspace. */
 export async function raisable(userId: string, team: string) {
@@ -39,11 +39,10 @@ export async function raisable(userId: string, team: string) {
 		).map((r) => String(r.tenant_id))
 	);
 	const teams = tenants.filter((t) => connected.has(t.id));
-	const folders = await taskFolderProjects(db());
 	const out: { value: string; label: string }[] = [];
 	for (const tenant of teams)
 		for (const project of await allProjects(tenant.id))
-			if (!folders.has(project.id) && can(user, 'edit', { tenant, project, memberships }))
+			if (can(user, 'edit', { tenant, project, memberships }))
 				out.push({
 					value: formatId('project', project.id),
 					label: teams.length > 1 ? `${tenant.name}: ${project.name}` : project.name
@@ -122,6 +121,48 @@ export async function raiseFromSlack(
 	const { user, project } = may;
 	const s = await loadProjectState(project.id, { pending: await edits.batching(user, project) });
 	if (!s.hasBacklog) return sayCode('slack.no_backlog', { project: project.name });
+	const link =
+		r.link && /^https:\/\/([a-z0-9-]+\.)+slack\.com\/[^\s()<>]*$/.test(r.link) ? r.link : null;
+	const by = user.byEmail ? `${writtenName(user.name)} (no GitHub account)` : `@${user.label}`;
+	const date = now.toISOString().slice(0, 10);
+	const said = (id: string, result: Awaited<ReturnType<typeof edits.edit>>) => {
+		const text = told(id, 'raised', result, origin);
+		return result.kind === 'merged' || result.kind === 'queued' || result.kind === 'pending'
+			? `${text} ${origin}/p/${project.param}/i/${encodeURIComponent(id)}`
+			: text;
+	};
+	// A Backlog.md folder takes a task instead (PM42 §6.3), with the same report as its description.
+	if (s.readOnly) {
+		const raised = raisedItem({
+			id: '',
+			title: r.title,
+			type: r.type,
+			detail: r.detail,
+			by,
+			link,
+			date,
+			inBugsFile: false
+		});
+		try {
+			const result = await addTask(
+				user,
+				project,
+				{
+					title: raised.title,
+					// What they typed can't open one of the file's sections.
+					description: (raised.body ?? '').replaceAll('<!--', '<! --'),
+					assignees: [],
+					priority: '',
+					labels: r.type === 'bug' ? ['bug'] : []
+				},
+				s.taskSetup,
+				s.usedIds
+			);
+			return said(result.id, result);
+		} catch (e) {
+			return failure(e, origin);
+		}
+	}
 	const inBugs = r.type === 'bug' && !!s.bugsFile;
 	const id = suggestId(inBugs ? s.bugPrefix : s.newIdPrefix, s.usedIds);
 	const item = raisedItem({
@@ -129,10 +170,9 @@ export async function raiseFromSlack(
 		title: r.title,
 		type: r.type,
 		detail: r.detail,
-		by: user.byEmail ? `${writtenName(user.name)} (no GitHub account)` : `@${user.label}`,
-		link:
-			r.link && /^https:\/\/([a-z0-9-]+\.)+slack\.com\/[^\s()<>]*$/.test(r.link) ? r.link : null,
-		date: now.toISOString().slice(0, 10),
+		by,
+		link,
+		date,
 		inBugsFile: inBugs
 	});
 	const op: Op = {
@@ -142,11 +182,7 @@ export async function raiseFromSlack(
 	};
 	try {
 		const result = await edits.edit(user, project, op, null, inBugs ? s.bugsFile : null);
-		const url = `${origin}/p/${project.param}/i/${encodeURIComponent(id)}`;
-		const said = told(id, 'raised', result, origin);
-		return result.kind === 'merged' || result.kind === 'queued' || result.kind === 'pending'
-			? `${said} ${url}`
-			: said;
+		return said(id, result);
 	} catch (e) {
 		return failure(e, origin);
 	}

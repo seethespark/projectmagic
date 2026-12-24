@@ -3,6 +3,8 @@
 // one database serves the run, and the stand-in's repositories last as long as the server.
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
+import postgres from 'postgres';
+import en from '../../messages/en-GB.json' with { type: 'json' };
 
 // Each has several steps that commit, merge and sync, so the usual 30 seconds isn't enough on a busy machine.
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
@@ -166,4 +168,53 @@ test('the platform admin makes an agent, which reads counts and no names', async
 	expect(said).toContain('sign_in.completed');
 	expect(said).not.toContain('ada-demo');
 	expect((await get('deploys')).status()).toBe(200);
+});
+
+test('a team with a Backlog.md folder adds a task, and finishes one on the Board', async ({
+	page
+}) => {
+	// Task folders are off until a platform admin turns the flag on.
+	const sql = postgres(process.env.DATABASE_URL!);
+	await sql`update feature_flag set enabled = true where key = 'backlog_md'`;
+	await sql.end();
+
+	await signIn(page, 'gus-e2e', 920000);
+	await page.getByLabel('Name').fill('Gus’s Allotment');
+	await page.getByRole('button', { name: 'Create team' }).click();
+	await page.waitForURL((u) => u.pathname !== '/welcome');
+	await page.goto('/tenant/installations');
+	await page.getByRole('button', { name: 'Install on a GitHub account' }).click();
+	await expect(page.getByText('1 repository is ready.')).toBeVisible({ timeout: 20_000 });
+
+	await page.goto('/p/tray/new', { waitUntil: 'networkidle' });
+	await page.getByRole('textbox', { name: 'Title' }).fill('Net the brassicas');
+	await page.getByRole('textbox', { name: 'Description' }).fill('Before the pigeons do.');
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await page.waitForURL(/\/p\/tray\/i\/TASK-2/, { timeout: 20_000 });
+	await expect(page.getByRole('heading', { name: /Net the brassicas/ })).toBeVisible();
+
+	await page.goto('/p/tray/i/TASK-2/edit', { waitUntil: 'networkidle' });
+	await page.getByRole('textbox', { name: 'Title' }).fill('Net all the brassicas');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await page.waitForURL(/\/p\/tray\/i\/TASK-2(\?|$)/, { timeout: 20_000 });
+	await expect(page.getByRole('heading', { name: /Net all the brassicas/ })).toBeVisible();
+
+	// A drop on Done asks about the unchecked criterion first.
+	await page.goto('/p/tray/board', { waitUntil: 'networkidle' });
+	const done = page.locator('.cell[data-status="done"]');
+	// The events a drag sends, as the mouse's own don't start one in every headless browser. A column
+	// takes a drop only if it cancels `dragover`, and Done here holds no card to drop beside.
+	const held = await page.evaluateHandle(() => new DataTransfer());
+	await page.locator('[data-id="TASK-1"]').dispatchEvent('dragstart', { dataTransfer: held });
+	const taken = await done.evaluate(
+		(cell, dataTransfer) =>
+			!cell.dispatchEvent(
+				new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer })
+			),
+		held
+	);
+	expect(taken).toBe(true);
+	await done.dispatchEvent('drop', { dataTransfer: held });
+	await page.getByRole('button', { name: en.ui_task_finish, exact: true }).click();
+	await expect(done.locator('[data-id="TASK-1"]')).toBeVisible({ timeout: 20_000 });
 });

@@ -698,14 +698,17 @@ limits and what is still to build are in `specs/backlog-md.md`.
 A task in `tasks/` can be changed (title, status, assignees, priority, labels, text), moved between Board columns and
 commented on, by the write path of §10.2–§10.3 to its own file (`specs/backlog-md.md` §6.2), always at once, never
 batched. The `projectmagic` branch is read as another branch, so a change waiting to merge is marked and the next edit
-starts from it. Adding, removing, ordering and accepting are not offered.
+starts from it. Removing, ordering and accepting are not offered.
+
+A task is added from the New page or Slack's raise, as a new file in `tasks/` with the team's next number and default
+status (`specs/backlog-md.md` §6.3). It never overwrites a file.
 
 For another active branch only the tasks it changed are read, and shown over main's (§7.4).
 
-In such a project no page offers New, Accept or reordering. A branch named `tasks/task-12-…` (or one of our types
+In such a project no page offers Accept or reordering, and a new task has no section or position. A branch named `tasks/task-12-…` (or one of our types
 with the task's id), a pull request's `Backlog: TASK-12` and a title beginning `TASK-12:` or `TASK-12 -` link to the
-task, whatever their case. Slack's and the epics
-page's lists of projects leave it out, and the New and Accept pages, and the Edit page of a finished task's file,
+task, whatever their case. The epics
+page's list of projects leaves it out, and the Accept page, and the Edit page of a finished task's file,
 answer `item.read_only`.
 
 Where `backlog.md` has items and there is a folder too, `backlog.md` is used and the List says so. A failure to look

@@ -193,7 +193,7 @@ export async function editFileAs(
 	path: string,
 	change: FileChange,
 	base: string | null,
-	log: { op: 'edit' | 'comment'; item: string }
+	log: { op: 'add' | 'edit' | 'comment'; item: string }
 ): Promise<WriteResult & { lagging?: boolean }> {
 	const t = await targetAt(project, path);
 	const result = await perform(user, project, t, (gh, t) => applyChange(gh, t, change, base), log);

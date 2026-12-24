@@ -38,7 +38,7 @@ type Sql = postgres.Sql;
  * rollback, or a local run on another branch sharing the database) still reads what a newer one
  * cached instead of fighting it.
  */
-export const PARSER_VERSION = 3;
+export const PARSER_VERSION = 4;
 
 const CONFIG_PATH = '.projectmagic.yml';
 

@@ -27,7 +27,10 @@ Where a project reads its tasks from a Backlog.md folder, you can change a task'
 labels and text, drag it between columns on the *Board*, and comment on it. Each change is committed to the task's own
 file. The statuses are your team's. If the file changed while you had it open, you see both changes and choose.
 
-Add, remove and order tasks in the repository. Finished tasks in the `completed` folder can't be changed here.
+To add a task, choose **Add item** on the *List*, or raise it from Slack. It gets the next number and your default
+status, in a new file in `tasks/`.
+
+Remove and order tasks in the repository. Finished tasks in the `completed` folder can't be changed here.
 
 ## Leave a comment for an agent
 

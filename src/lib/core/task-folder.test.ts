@@ -22,7 +22,8 @@ describe('parseTaskFolderConfig', () => {
 			directories: ['backlog', '.backlog'],
 			statuses,
 			defaultStatus: 'To Do',
-			prefix: 'task'
+			prefix: 'task',
+			padded: 0
 		});
 	});
 

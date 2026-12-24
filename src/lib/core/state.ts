@@ -1,6 +1,7 @@
 // A project's state for the views (spec §9), assembled from the cached parses of every active
 // branch: each item's derived status and where it came from, its links, the plan, the branches,
 // what is done, and the health panel. Pure: the server loader passes the rows in.
+import type { TaskSetup } from './task-add.ts';
 import type { TaskInfo } from './task-edit.ts';
 import { isHere, refString } from './crossref.ts';
 import {
@@ -49,6 +50,8 @@ export interface StoredBacklog extends Omit<Backlog, 'items'> {
 	taskFolder?: boolean;
 	/** The team's own statuses, in order, for a task folder. */
 	taskStatuses?: string[];
+	/** Where a new task goes (PM42 §6.3). */
+	taskSetup?: TaskSetup;
 }
 
 export interface StoredPlan {
@@ -274,6 +277,7 @@ export interface ProjectState {
 	/** Items come from a Backlog.md folder (PM42): they can't be edited here. */
 	readOnly: boolean;
 	taskStatuses: string[];
+	taskSetup: TaskSetup | null;
 	/** There is a Backlog.md folder, and `backlog.md` has items, so it is used instead (PM42). */
 	taskFolderIgnored: boolean;
 	/** False when the project opted out of models with `inference: false` (PM3, PM4). */
@@ -620,6 +624,7 @@ export function assembleState(raw: StateInput): ProjectState {
 		hasBacklog: !!main?.backlog,
 		readOnly,
 		taskStatuses: main?.backlog?.taskStatuses ?? [],
+		taskSetup: main?.backlog?.taskSetup ?? null,
 		taskFolderIgnored: !!input.taskFolderIgnored,
 		inferenceAllowed: config.inference !== false,
 		batchEdits: config.batchEdits === true,
