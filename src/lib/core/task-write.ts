@@ -113,6 +113,7 @@ const list = (v: unknown): string[] =>
 
 // Only the names Backlog.md uses: any other HTML comment is the writer's own.
 const MARKER = /<!--\s*((?:SECTION:[A-Z0-9_]+|AC|DOD|COMMENTS?):(?:BEGIN|END))\s*-->/gi;
+const MARKER_LINE = new RegExp(`^${MARKER.source}$`, 'i');
 const markers = (body: string) => [...body.matchAll(MARKER)].map((m) => m[1].toUpperCase()).join();
 
 /** Whether acceptance criteria or Definition of Done items are unchecked. */
@@ -121,10 +122,17 @@ export const hasOpenCriteria = (body: string): boolean =>
 		/^\s*[-*] \[ \]/m.test(m[2])
 	);
 
-/** The lines, with those of fenced code blocks blanked, so nothing in one is taken for structure. */
+/**
+ * The lines, with those of fenced code blocks blanked, so no heading in one is taken for structure.
+ * A section marker on its own line ends a fence left open, as a marked section owns its text.
+ */
 function unfenced(lines: string[]): string[] {
 	let fence = '';
 	return lines.map((line) => {
+		if (MARKER_LINE.test(line.trim())) {
+			fence = '';
+			return line;
+		}
 		const mark = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
 		if (!fence) {
 			fence = mark ?? '';

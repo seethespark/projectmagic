@@ -243,3 +243,24 @@ describe('writeTask, from the review of #236', () => {
 		expect(write({ body }).ok).toBe(true);
 	});
 });
+
+describe('writeTask and a code fence left open', () => {
+	const comment = (text: string, from: string) =>
+		done(write({ comment: { author: 'a', text } }, from));
+
+	it.each(['see:\n```\nlog', 'see:\n~~~\nlog'])('keeps one comments section after %j', (open) => {
+		const two = comment('second', comment(open, source));
+		expect(two.match(/^## Comments$/gm)).toHaveLength(1);
+		expect(two.indexOf('second')).toBeGreaterThan(two.indexOf('log'));
+		// A fence in a later comment must not close the open one across the end marker.
+		const three = comment('third', comment('```\nx\n```', two));
+		expect(three.match(/^## Comments$/gm)).toHaveLength(1);
+	});
+
+	it('ends an open fence at a section marker', () => {
+		const notes = `${source}\n## Implementation Notes\n\n<!-- SECTION:NOTES:BEGIN -->\n\`\`\`\nlog\n<!-- SECTION:NOTES:END -->\n\n## Final Summary\n\nf\n`;
+		const out = comment('c', notes);
+		expect(out.indexOf('## Comments')).toBeGreaterThan(out.indexOf('SECTION:NOTES:END'));
+		expect(out.indexOf('## Comments')).toBeLessThan(out.indexOf('## Final Summary'));
+	});
+});
