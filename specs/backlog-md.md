@@ -184,7 +184,8 @@ access, a pull request merged at once unless `auto_merge` is false. An edit chan
   (theirs and mine, **Save mine** or reopen). A Board drop has no base and applies to the file as it is.
 - **Only what was edited changes.** A changed YAML key has its own lines replaced, written as Backlog.md would
   write them; a new key goes at the end of the YAML. Every other byte, the line endings included, is kept. A file we
-  can only read by quoting a bare `@name` is patched the same way, its other lines untouched.
+  can only read by quoting a bare `@name` is patched the same way, its other lines untouched. A file that mixes
+  line endings is refused.
 - **The check before writing** is on the whole YAML mapping, not on our parsed task, which drops keys it doesn't use.
   The mapping is read before and after: only the keys this edit names may differ, none may appear or go unless named,
   and each named key must hold exactly the intended value. The text under the YAML must likewise be the old text, or
@@ -207,13 +208,14 @@ access, a pull request merged at once unless `auto_merge` is false. An edit chan
 - **Text** is the markdown under the YAML. It is refused if it drops or repeats one of the file's `<!-- … -->`
   section markers, since Backlog.md finds its sections by them.
 - **Comments** go where Backlog.md keeps them: a `## Comments` section between `<!-- COMMENTS:BEGIN -->` and
-  `<!-- COMMENTS:END -->`, each as `author:`, `created:`, then the text between two `---` lines. A comment with a line
+  `<!-- COMMENTS:END -->`, each as `author:`, `created:`, then the text between two `---` lines. A file holding the
+  older `COMMENT:BEGIN` blocks takes no comment, since Backlog.md would not show ours. A comment with a line
   of `---`, or a `<!-- COMMENT` marker, is refused, as Backlog.md refuses it. A new section goes after the
   implementation notes, or else the plan, or else where Backlog.md puts it next (before the final summary; after the
   Definition of Done, the acceptance criteria or the description), or else at the end. We add no `Comment:` flag or
   `For:` change: their format has no place for the first. The comment is still posted to the task's open pull requests.
 - **Ids never change.** The title can. Backlog.md renames the file to match; we don't, so the old name stays until
-  Backlog.md next saves the task.
+  the title is next changed there.
 
 ### 6.3 Adding (slice B)
 
@@ -221,7 +223,7 @@ The id is the team's `task_prefix` in capitals, then one more than the highest n
 `completed/`, `archive/tasks/`, `drafts/` and every active branch read, padded to `zero_padded_ids`. The file is
 `tasks/<prefix in lower case>-<n> - <name>.md`, where `<name>` is the title as Backlog.md's `sanitizeFilename` makes
 it: `<>:"/\|?*` become `-`; `'(),!@#$%^&+=[]{};` are dropped; spaces become `-`, runs of `-` become one and those at
-the ends go; nothing left is `untitled`. It is cut to fit the file system's 255 bytes. The file has `id`, `title`, `status` (`default_status`),
+the ends go; nothing left is `untitled`. Backlog.md doesn't shorten a long name; we cut ours to 200 bytes, so that the file can be made. The file has `id`, `title`, `status` (`default_status`),
 `assignee`, `created_date`, `updated_date`, `labels`, `dependencies` and a `workflow_history` of one entry (`at`,
 `status`), and the text under `## Description` with its
 markers. A file of that name is never overwritten; if main has gained that id meanwhile, the next one is taken.
@@ -249,6 +251,10 @@ The formats above were read from Backlog.md's source on 2026-12-24. Each slice i
 reading it back with our parser, including titles, labels and assignees holding newlines, quotes, `: `, `#` and
 `---`, which must change no other key; slice A also runs `backlog task view` on an edited copy of a real file, once, by
 hand, and records the result here.
+
+The writer (`core/task-write.ts`) was run on 2026-12-24 over the 1,068 task files of Backlog.md's own repository, with
+a new title, status, label, assignee and comment on each: none was refused. That checks our reading of the result, not
+the tool's.
 
 **Success signal (PM97).** `item.changed`, as for any edit.
 
