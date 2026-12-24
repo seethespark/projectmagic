@@ -186,3 +186,60 @@ describe('writeTask', () => {
 			expect(write({ comment: { author: 'a', text } })).toEqual({ ok: false, reason: 'comment' });
 	});
 });
+
+describe('writeTask, from the review of #236', () => {
+	const ticked = source.replace('- [ ] #1 Fast', '- [x] #1 Fast');
+
+	it('looks for open criteria in the text being saved', () => {
+		const body = read(ticked).body;
+		expect(write({ status: 'Done', body }).ok).toBe(true);
+		expect(write({ status: 'Done', body: read(source).body }, ticked)).toEqual({
+			ok: false,
+			reason: 'open-criteria'
+		});
+	});
+
+	it('refuses, rather than throws, on a quoted history key or an impossible date', () => {
+		const quoted = source.replace(
+			'custom: keep   # me',
+			'"workflow_history":\n  - at: x\n    status: To Do'
+		);
+		expect(write({ status: 'In Progress' }, quoted).ok).toBe(false);
+		const late = source.replace(
+			'custom: keep   # me',
+			"field_updated_at:\n  content: '+275760-09-13T00:00:00.000Z'"
+		);
+		expect(write({ title: 'x' }, late)).toEqual({ ok: false, reason: 'value' });
+	});
+
+	it('refuses a file with mixed line endings', () => {
+		const mixed = source.replace('Search is slow.\n', 'Search is slow.\r\n');
+		expect(write({ title: 'x' }, mixed)).toEqual({ ok: false, reason: 'line-endings' });
+	});
+
+	it('refuses a comment where older comment blocks would hide it', () => {
+		const old = `${source}\n## Comments\n\n<!-- COMMENTS:BEGIN -->\n<!-- COMMENT:BEGIN -->\nauthor: a\n\nhello\n<!-- COMMENT:END -->\n<!-- COMMENTS:END -->\n`;
+		expect(write({ comment: { author: 'a', text: 'c' } }, old)).toEqual({
+			ok: false,
+			reason: 'old-comments'
+		});
+	});
+
+	it('does not put a comment inside a code block', () => {
+		const fenced = `${source}\n## Implementation Notes\n\n\`\`\`md\n## Not a heading\n\`\`\`\n\n## Final Summary\n\nf\n`;
+		const out = done(write({ comment: { author: 'a', text: 'c' } }, fenced));
+		expect(out).toContain('```md\n## Not a heading\n```\n\n## Comments');
+	});
+
+	it('treats an empty history or stamp key as none', () => {
+		const empty = source.replace('custom: keep   # me', 'workflow_history:\nfield_updated_at:');
+		const out = done(write({ status: 'In Progress' }, empty));
+		expect(yamlOf(out).workflow_history).toHaveLength(1);
+		expect(yamlOf(out).field_updated_at.status).toBe(now.toISOString());
+	});
+
+	it('lets an ordinary HTML comment into the text', () => {
+		const body = `${read(source).body}\n<!-- TODO -->`;
+		expect(write({ body }).ok).toBe(true);
+	});
+});

@@ -29,6 +29,8 @@ export type TaskWrite =
 				| 'value'
 				| 'markers'
 				| 'comment'
+				| 'old-comments'
+				| 'line-endings'
 				| 'open-criteria'
 				| 'check';
 	  };
@@ -109,7 +111,8 @@ const canonical = (v: unknown): string =>
 const list = (v: unknown): string[] =>
 	(Array.isArray(v) ? v : v ? [v] : []).map(String).filter(Boolean);
 
-const MARKER = /<!--\s*([A-Z][A-Z0-9_:]*)\s*-->/gi;
+// Only the names Backlog.md uses: any other HTML comment is the writer's own.
+const MARKER = /<!--\s*((?:SECTION:[A-Z0-9_]+|AC|DOD|COMMENTS?):(?:BEGIN|END))\s*-->/gi;
 const markers = (body: string) => [...body.matchAll(MARKER)].map((m) => m[1].toUpperCase()).join();
 
 /** Whether acceptance criteria or Definition of Done items are unchecked. */
@@ -117,6 +120,20 @@ export const hasOpenCriteria = (body: string): boolean =>
 	[...body.matchAll(/<!--\s*(AC|DOD):BEGIN\s*-->([\s\S]*?)<!--\s*\1:END\s*-->/g)].some((m) =>
 		/^\s*[-*] \[ \]/m.test(m[2])
 	);
+
+/** The lines, with those of fenced code blocks blanked, so nothing in one is taken for structure. */
+function unfenced(lines: string[]): string[] {
+	let fence = '';
+	return lines.map((line) => {
+		const mark = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
+		if (!fence) {
+			fence = mark ?? '';
+			return mark ? '' : line;
+		}
+		if (mark && mark.startsWith(fence) && line.trim() === mark) fence = '';
+		return '';
+	});
+}
 
 /** Where a section ends: after its closing marker if it has one, or else before the next heading. */
 function sectionEnd(lines: string[], title: string): number | null {
@@ -143,13 +160,18 @@ function commented(body: string, comment: { author: string; text: string }, at: 
 		refuse('comment');
 	const block = [`author: ${author}`, `created: ${at}`, '', '---', '', text, '', '---'];
 	const lines = body ? body.split('\n') : [];
-	const end = lines.map((l) => l.trim()).lastIndexOf('<!-- COMMENTS:END -->');
+	const seen = unfenced(lines);
+	const end = seen.map((l) => l.trim()).lastIndexOf('<!-- COMMENTS:END -->');
 	if (end >= 0) {
+		const start = seen.map((l) => l.trim()).lastIndexOf('<!-- COMMENTS:BEGIN -->', end);
+		// Where a section holds the older blocks, Backlog.md reads only those.
+		if (lines.slice(start + 1, end).some((l) => l.includes('<!-- COMMENT:BEGIN -->')))
+			refuse('old-comments');
 		lines.splice(end, 0, '', ...block);
 		return lines.join('\n');
 	}
-	const after = (title: string) => sectionEnd(lines, title);
-	const summary = lines.findIndex((l) => l.trim().toLowerCase() === '## final summary');
+	const after = (title: string) => sectionEnd(seen, title);
+	const summary = seen.findIndex((l) => l.trim().toLowerCase() === '## final summary');
 	const point =
 		after('Implementation Notes') ??
 		after('Implementation Plan') ??
@@ -172,6 +194,7 @@ function rewrite(
 	if (size(source) > MAX_TASK_BYTES) refuse('size');
 	const bom = source.startsWith('\ufeff') ? '\ufeff' : '';
 	const eol = source.includes('\r\n') ? '\r\n' : '\n';
+	if (eol === '\r\n' && /(^|[^\r])\n/.test(source)) refuse('line-endings');
 	const text = source.slice(bom.length).replaceAll('\r\n', '\n');
 	const front = text.match(FRONT_MATTER) ?? refuse('front-matter');
 	const yaml = front[1];
@@ -210,22 +233,17 @@ function rewrite(
 	if (moved) {
 		const status = change.status!;
 		if (!ctx.statuses.includes(status)) refuse('value');
-		const last = ctx.statuses[ctx.statuses.length - 1].toLowerCase();
-		if (
-			status.toLowerCase() === last &&
-			oldStatus.toLowerCase() !== last &&
-			!ctx.allowOpen &&
-			hasOpenCriteria(oldBody)
-		)
-			refuse('open-criteria');
 		setText('status', status);
 		stamped.push('status');
 
-		const history = before.workflow_history ?? [];
+		const history = before.workflow_history || [];
 		if (!Array.isArray(history)) refuse('yaml');
 		const entry = { at: second, ...(oldStatus ? { from: oldStatus } : {}), status };
 		const old = parts.find((p) => p.key === 'workflow_history');
-		const kept = (history as unknown[]).length ? old!.lines : ['workflow_history:'];
+		// A key written some other way, quoted say, has no lines to add to.
+		const kept = [
+			...((history as unknown[]).length ? (old?.lines ?? refuse('yaml')) : ['workflow_history:'])
+		];
 		const indent =
 			kept.map((l) => l.match(/^([ \t]*)- /)?.[1]).find((i) => i !== undefined) ?? '  ';
 		while (kept[kept.length - 1]?.trim() === '') kept.pop();
@@ -266,6 +284,16 @@ function rewrite(
 			body = next;
 		}
 	}
+	// Asked of the text being saved, so ticking the last box and finishing works in one go.
+	const last = ctx.statuses[ctx.statuses.length - 1]?.toLowerCase();
+	if (
+		moved &&
+		change.status!.toLowerCase() === last &&
+		oldStatus.toLowerCase() !== last &&
+		!ctx.allowOpen &&
+		hasOpenCriteria(body)
+	)
+		refuse('open-criteria');
 	if (change.comment) body = commented(body, change.comment, second);
 	if (body !== oldBody && !stamped.includes('content')) stamped.push('content');
 
@@ -273,12 +301,14 @@ function rewrite(
 
 	setText('updated_date', second);
 	if (stamped.length) {
-		const was = (before.field_updated_at ?? {}) as Mapping;
+		const was = (before.field_updated_at || {}) as Mapping;
 		if (typeof was !== 'object' || Array.isArray(was)) refuse('yaml');
 		const now: Mapping = { ...was };
 		for (const field of stamped) {
 			const last = Date.parse(String(was[field] ?? '')) || 0;
-			now[field] = new Date(Math.max(ctx.now.getTime(), last + 1)).toISOString();
+			const stamp = new Date(Math.max(ctx.now.getTime(), last + 1));
+			if (Number.isNaN(stamp.getTime())) refuse('value');
+			now[field] = stamp.toISOString();
 		}
 		set('field_updated_at', now, [
 			'field_updated_at:',

@@ -184,7 +184,8 @@ access, a pull request merged at once unless `auto_merge` is false. An edit chan
   (theirs and mine, **Save mine** or reopen). A Board drop has no base and applies to the file as it is.
 - **Only what was edited changes.** A changed YAML key has its own lines replaced, written as Backlog.md would
   write them; a new key goes at the end of the YAML. Every other byte, the line endings included, is kept. A file we
-  can only read by quoting a bare `@name` is patched the same way, its other lines untouched.
+  can only read by quoting a bare `@name` is patched the same way, its other lines untouched. A file that mixes
+  line endings is refused.
 - **The check before writing** is on the whole YAML mapping, not on our parsed task, which drops keys it doesn't use.
   The mapping is read before and after: only the keys this edit names may differ, none may appear or go unless named,
   and each named key must hold exactly the intended value. The text under the YAML must likewise be the old text, or
@@ -207,13 +208,14 @@ access, a pull request merged at once unless `auto_merge` is false. An edit chan
 - **Text** is the markdown under the YAML. It is refused if it drops or repeats one of the file's `<!-- … -->`
   section markers, since Backlog.md finds its sections by them.
 - **Comments** go where Backlog.md keeps them: a `## Comments` section between `<!-- COMMENTS:BEGIN -->` and
-  `<!-- COMMENTS:END -->`, each as `author:`, `created:`, then the text between two `---` lines. A comment with a line
+  `<!-- COMMENTS:END -->`, each as `author:`, `created:`, then the text between two `---` lines. A file holding the
+  older `COMMENT:BEGIN` blocks takes no comment, since Backlog.md would not show ours. A comment with a line
   of `---`, or a `<!-- COMMENT` marker, is refused, as Backlog.md refuses it. A new section goes after the
   implementation notes, or else the plan, or else where Backlog.md puts it next (before the final summary; after the
   Definition of Done, the acceptance criteria or the description), or else at the end. We add no `Comment:` flag or
   `For:` change: their format has no place for the first. The comment is still posted to the task's open pull requests.
 - **Ids never change.** The title can. Backlog.md renames the file to match; we don't, so the old name stays until
-  Backlog.md next saves the task.
+  the title is next changed there.
 
 ### 6.3 Adding (slice B)
 
