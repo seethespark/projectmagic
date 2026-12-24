@@ -52,6 +52,8 @@ export type WriteResult =
 	| { kind: 'refused'; detail: string };
 
 export class WriteError extends Error {}
+/** A change that stops to ask the person something: nothing is written, and nothing failed. */
+export class Question extends Error {}
 
 interface Ref {
 	object: { sha: string };
@@ -238,10 +240,9 @@ export async function applyChange(
 		try {
 			next = change.apply(text);
 		} catch (e) {
-			if (e instanceof SpliceError) {
-				await cleanup({ kind: 'unchanged' });
-				throw new WriteError(e.message);
-			}
+			// Nothing is committed, so a branch made for this goes again (§10.2).
+			await cleanup({ kind: 'unchanged' });
+			if (e instanceof SpliceError) throw new WriteError(e.message);
 			throw e;
 		}
 		if (next === text) return cleanup({ kind: 'unchanged' });

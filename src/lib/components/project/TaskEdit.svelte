@@ -106,7 +106,8 @@
 	<label
 		>{m.ui_task_text()}<textarea name="body" rows="20" bind:value={values.body}></textarea></label
 	>
-	{#if form?.openCriteria}
+	<!-- Only while finishing is what's chosen, so it never holds up another save. -->
+	{#if form?.openCriteria && values.status === opened.statuses.at(-1)}
 		<label class="check"
 			><input
 				type="checkbox"

@@ -2464,6 +2464,7 @@
 	"ui_task_comment_added": "The comment is added to the task’s file in the repository.",
 	"ui_task_finish_card": "{id} has unchecked acceptance criteria or Definition of Done items. Move it to done anyway?",
 	"ui_task_finish": "Move to done",
+	"ui_task_board_drag": "Drag a card to another column to change its status. It can’t go to a column your team has no status for.",
 	"error_item_read_only": "That can’t be done to a Backlog.md task here. Change its file in the repository.",
 	"task_folder_repeated_id": "Two task files have the id {id}. Only the first is shown.",
 	"task_folder_agent_section": "{file} has a Project Magic section, which tells agents to work in backlog.md. These tasks are in a Backlog.md folder, so remove the section.",

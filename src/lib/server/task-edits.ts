@@ -8,12 +8,11 @@ import { writeTask, type TaskChange, type TaskWrite } from '#lib/core/task-write
 import { SpliceError } from '#lib/core/splice.ts';
 import { sayCode } from '#lib/text.ts';
 import { problem } from '#lib/core/problem.ts';
-import { db } from './db.ts';
 import { planOf } from './plans.ts';
 import { syncInBackground } from './sync-runner.ts';
-import { editFileAs } from './edits.ts';
+import { blobText, editFileAs } from './edits.ts';
 import { mayNow } from './approve-edits.ts';
-import { WriteError, type WriteResult } from './write.ts';
+import { Question, WriteError, type WriteResult } from './write.ts';
 import type { SessionUser } from './users.ts';
 import type { ProjectRow } from './projects.ts';
 
@@ -54,7 +53,7 @@ const REFUSALS = {
 	check: 'task.not_saved'
 } as const satisfies Record<Extract<TaskWrite, { ok: false }>['reason'], string>;
 
-class OpenCriteria extends Error {}
+class OpenCriteria extends Question {}
 
 export async function editTask(
 	user: SessionUser,
@@ -96,14 +95,16 @@ export async function editTask(
 			edit.base,
 			{ op: edit.change.comment ? 'comment' : 'edit', item: edit.id }
 		);
+		// A file that has gone comes back as a refusal: our copy is behind (§6.2).
+		if (result.kind === 'refused' && result.detail === sayCode('task.moved'))
+			syncInBackground(project.id, 'edit');
 		if (result.kind !== 'conflict') return result;
-		const [was] = await db()<{ text: string }[]>`
-			select text from cache.blob_text where oid = ${edit.base!}`;
+		const was = await blobText(user, project, edit.base!);
 		const mine = writeTask(theirs!, edit.change, { ...ctx, allowOpen: true });
 		return {
 			kind: 'changed',
 			blob: blobOid(theirs!),
-			was: was?.text ?? null,
+			was,
 			theirs: theirs!,
 			mine: mine.ok ? mine.text : null
 		};

@@ -25,6 +25,7 @@ import {
 	applyChange,
 	backlogChange,
 	prBody,
+	Question,
 	WriteError,
 	type FileChange,
 	type WriteResult,
@@ -164,6 +165,24 @@ export async function editFile(
 }
 
 /**
+ * A blob's text as this project's repository holds it, or null. Never from the cache, which every
+ * team shares, as the id comes from a browser (PM42).
+ */
+export async function blobText(
+	user: SessionUser,
+	project: ProjectRow,
+	oid: string
+): Promise<string | null> {
+	if (!/^[0-9a-f]{40}$/.test(oid)) return null;
+	const gh = user.byEmail ? installationClient(project.installationId) : userClient(user.id);
+	const res = await gh.send<{ content: string }>(
+		'GET',
+		`/repos/${project.owner}/${project.repo}/git/blobs/${oid}`
+	);
+	return res.status === 200 ? Buffer.from(res.body.content, 'base64').toString('utf8') : null;
+}
+
+/**
  * A task's file (PM42 §6): as `editFile`, but someone with no GitHub account may, as they may edit
  * backlog.md. The caller has checked the path. The App doesn't approve or merge these unreviewed
  * for them (spec §10.2a), since a task file is not one of the paths it may.
@@ -263,7 +282,7 @@ async function perform(
 			approver: user ? await approverFor(project, people) : null
 		});
 	} catch (e) {
-		await failed(String(e));
+		if (!(e instanceof Question)) await failed(String(e));
 		throw e;
 	}
 

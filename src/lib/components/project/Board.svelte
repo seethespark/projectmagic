@@ -186,7 +186,11 @@
 {/if}
 {#if moves.message}<p class="move-error" role="alert">{moves.message}</p>{/if}
 {#if canEdit && !empty}<p class="muted small">
-		{page.data.project.canAccept ? m.ui_board_drag_accept() : m.ui_board_drag()}
+		{tasks
+			? m.ui_task_board_drag()
+			: page.data.project.canAccept
+				? m.ui_board_drag_accept()
+				: m.ui_board_drag()}
 	</p>{/if}
 {#if !empty || data.shipped.length}
 	<div

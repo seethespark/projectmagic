@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { columnStatus, openedValues, taskChange, taskValues, type TaskInfo } from './task-edit.ts';
 import { editablePath, taskBacklog } from './task-backlog.ts';
-import { parseTaskFile } from './task-folder.ts';
+import { parseTaskFile, parseTaskFolderConfig } from './task-folder.ts';
 
 const info: TaskInfo = {
 	path: 'backlog/tasks/task-1 - A.md',
@@ -40,6 +40,11 @@ describe('task editing values', () => {
 		expect(columnStatus('done', statuses)).toBe('Shipped');
 		expect(columnStatus('blocked', statuses)).toBeNull();
 		expect(columnStatus('built', ['Built', 'Done'])).toBeNull();
+	});
+
+	it('lists each of a team’s statuses once', () => {
+		const config = parseTaskFolderConfig('statuses: [To Do, To Do, Done]\n', null);
+		expect(config.statuses).toEqual(['To Do', 'Done']);
 	});
 
 	it('offers only live task files', () => {

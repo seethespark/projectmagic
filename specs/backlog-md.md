@@ -262,7 +262,9 @@ by the writer (title, status, priority, label, assignee and comment): it showed 
 history entry and the comment.
 
 As built in slice A: the App neither approves nor merges a change to a task file for someone with no GitHub account, so
-theirs waits for a person to merge it.
+theirs waits on the edits pull request for someone who can merge it. All pending edits share that pull request
+(spec §10.2), so the next edit by someone with an account merges both, on that account's rights, as with a pending
+change to `backlog.md`.
 
 **Success signal (PM97).** `item.changed`, as for any edit.
 

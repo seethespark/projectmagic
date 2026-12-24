@@ -336,6 +336,13 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		const puts: { path: string; text: string; sha: string; message: string }[] = [];
 		writer = (async (method: string, path: string, body?: Record<string, string>) => {
 			const at = path.match(/\/contents\/([^?]+)/)?.[1];
+			const blob = path.match(/\/git\/blobs\/(\w+)$/)?.[1];
+			if (blob) {
+				const text = blobs.get(blob);
+				return text === undefined
+					? { status: 404, body: {} }
+					: { status: 200, body: { content: Buffer.from(text).toString('base64') } };
+			}
 			if (method === 'GET' && at) {
 				const file = decodeURIComponent(at);
 				const text = files[file];
@@ -431,12 +438,50 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		expect(puts[0].text).toMatch(/author: ana\ncreated: [0-9TZ:-]+\n\n---\n\nLook again\n\n---/);
 	});
 
+	it('never shows a cached file that isn’t in this repository', async () => {
+		writing();
+		const theirs = 'a'.repeat(40);
+		await sql!`insert into cache.blob_text (oid, text) values (${theirs}, 'another team’s secret')`;
+		const { values } = await opened('BACK-2');
+		const failed = await editPage.actions.save(
+			await post('BACK-2', { ...values, was: JSON.stringify(values), base: theirs, title: 'Mine' })
+		);
+		expect(failed).toMatchObject({ status: 409, data: { conflict: { theirs: null } } });
+		expect(JSON.stringify(failed)).not.toContain('secret');
+	});
+
+	it('asks about open criteria, leaving no branch and no failed edit', async () => {
+		const folder = files;
+		files = {
+			...files,
+			[path]: `${files[path]}\n<!-- AC:BEGIN -->\n- [ ] #1 Fast\n<!-- AC:END -->\n`
+		};
+		writing();
+		const calls: string[] = [];
+		const inner = writer;
+		writer = ((method: string, url: string, body?: unknown) => {
+			calls.push(`${method} ${url.split('/').slice(4).join('/')}`);
+			return inner(method as never, url, body as never);
+		}) as GitHubClient['send'];
+		const failures = () => sql!`select 1 from edit_attempt where error is not null`;
+		const before = (await failures()).length;
+		expect(await editPage.actions.status(await post('BACK-2', { status: 'done' }))).toMatchObject({
+			status: 409,
+			data: { openCriteria: true }
+		});
+		expect(calls).toContain('DELETE git/refs/heads/projectmagic');
+		expect((await failures()).length).toBe(before);
+		files = folder;
+	});
+
 	it('refuses a file that now holds another task, and asks for a sync', async () => {
 		const puts = writing();
 		const folder = files;
 		files = { ...files, [path]: files[path].replace('id: BACK-2', 'id: BACK-8') };
 		const failed = await editPage.actions.comment(await post('BACK-2', { text: 'x' }));
 		expect(failed).toMatchObject({ status: 400 });
+		expect(asked).toHaveBeenCalled();
+		asked.mockClear();
 		delete files[path];
 		expect(await editPage.actions.comment(await post('BACK-2', { text: 'x' }))).toMatchObject({
 			status: 403

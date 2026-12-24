@@ -109,7 +109,7 @@ export function parseTaskFolderConfig(
 	const named = text(rootKeys.backlog_directory);
 	const directory = named ? inside(named) : null;
 	const statuses = Array.isArray(keys.statuses) ? list(keys.statuses) : [];
-	const known = statuses.length ? statuses : DEFAULT_STATUSES;
+	const known = statuses.length ? [...new Set(statuses)] : DEFAULT_STATUSES;
 	return {
 		directories: directory ? [directory] : ['backlog', '.backlog'],
 		statuses: known,
