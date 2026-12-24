@@ -1,11 +1,12 @@
 # Backlog.md task folders (PM42)
 
-**Status:** phase 1 (read-only, §1–§5) is built. Phase 2 (editing, §6) is designed and not built.
+**Status:** phase 1 (read-only, §1–§5) is built. Of phase 2 (editing, §6), slice A (change and comment) is built;
+adding and removing are designed and not built.
 
 ## 1. What it is for
 
 A team using [Backlog.md](https://github.com/MrLesk/Backlog.md) connects its repository and sees its tasks in
-Project Magic's views, without adopting our conventions first. Phase 1 reads only.
+Project Magic's views, without adopting our conventions first. Phase 1 reads only; phase 2 is §6.
 
 ## 2. The format
 
@@ -255,6 +256,15 @@ hand, and records the result here.
 The writer (`core/task-write.ts`) was run on 2026-12-24 over the 1,068 task files of Backlog.md's own repository, with
 a new title, status, label, assignee and comment on each: none was refused. That checks our reading of the result, not
 the tool's.
+
+`backlog task view` of Backlog.md 2.0.6 was run by hand on 2026-12-24 over a copy of one of its own task files, edited
+by the writer (title, status, priority, label, assignee and comment): it showed every value as written, with the
+history entry and the comment.
+
+As built in slice A: the App neither approves nor merges a change to a task file for someone with no GitHub account, so
+theirs waits on the edits pull request for someone who can merge it. All pending edits share that pull request
+(spec §10.2), so the next edit by someone with an account merges both, on that account's rights, as with a pending
+change to `backlog.md`.
 
 **Success signal (PM97).** `item.changed`, as for any edit.
 

@@ -52,6 +52,8 @@ export type WriteResult =
 	| { kind: 'refused'; detail: string };
 
 export class WriteError extends Error {}
+/** A change that stops to ask the person something: nothing is written, and nothing failed. */
+export class Question extends Error {}
 
 interface Ref {
 	object: { sha: string };
@@ -91,6 +93,8 @@ export interface FileChange {
 	current?(text: string): string | null;
 	/** Set when the file may not exist yet: the text to start from, and the file is then made. */
 	create?: string;
+	/** What to say when the file isn't there. */
+	gone?: string;
 }
 
 /** An edit to the backlog as a change to its file. */
@@ -219,6 +223,8 @@ export async function applyChange(
 			`${repo}/contents/${t.path.split('/').map(enc).join('/')}?ref=${EDIT_BRANCH}`
 		);
 		const missing = file.status === 404 && change.create !== undefined;
+		if (file.status === 404 && change.gone)
+			return cleanup({ kind: 'refused', detail: change.gone });
 		if (!ok(file.status) && !missing)
 			return cleanup(refusal(file.status, file.body, m.doing_read_file({ path: t.path })));
 		const text = missing
@@ -234,10 +240,9 @@ export async function applyChange(
 		try {
 			next = change.apply(text);
 		} catch (e) {
-			if (e instanceof SpliceError) {
-				await cleanup({ kind: 'unchanged' });
-				throw new WriteError(e.message);
-			}
+			// Nothing is committed, so a branch made for this goes again (§10.2).
+			await cleanup({ kind: 'unchanged' });
+			if (e instanceof SpliceError) throw new WriteError(e.message);
 			throw e;
 		}
 		if (next === text) return cleanup({ kind: 'unchanged' });

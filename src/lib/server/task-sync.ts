@@ -165,7 +165,7 @@ export interface TaskBranch {
 	committedAt: string;
 }
 
-type Changed = { folder: 'tasks' | 'completed'; oid: string }[];
+type Changed = { folder: 'tasks' | 'completed'; oid: string; path?: string }[];
 
 /** The task files a branch has changed since it left main, by one compare. */
 async function changedBy(
@@ -186,7 +186,7 @@ async function changedBy(
 				f.filename.startsWith(`${dir}/${x}/`)
 			);
 			return folder && f.status !== 'removed' && f.filename.endsWith('.md')
-				? [{ folder, oid: f.sha }]
+				? [{ folder, oid: f.sha, path: f.filename }]
 				: [];
 		})
 		.slice(0, MAX_BRANCH_FILES);
@@ -221,7 +221,7 @@ async function branchChanges(
 	const differing = newest.flatMap((branch, i) => {
 		const tree = trees[i];
 		return tree && signature(tree.entries ?? []) !== listed.signature
-			? [{ branch, key: `changed:${p.id}:${branch.headOid}:${branch.ahead}:${listed.dir}` }]
+			? [{ branch, key: `changed2:${p.id}:${branch.headOid}:${branch.ahead}:${listed.dir}` }]
 			: [];
 	});
 	if (!differing.length) return { changes, unread: 0 };
@@ -372,7 +372,7 @@ export async function syncTasks(
 		(listed.configOid && read.get(listed.configOid)) || null
 	);
 
-	const tasks: (TaskFile & { path: string })[] = [];
+	const tasks: (TaskFile & { path: string; blob: string })[] = [];
 	const unread: string[] = [];
 	let cut = 0;
 	const outOfTime = limit();
@@ -383,7 +383,7 @@ export async function syncTasks(
 			continue;
 		}
 		const r = parseTaskFile(source, { folder: f.folder, statuses: config.statuses });
-		if (r.ok) tasks.push({ ...r.task, path: f.path });
+		if (r.ok) tasks.push({ ...r.task, path: f.path, blob: f.oid });
 		else unread.push(f.path);
 	}
 	const over = listed.files.length - files.length;
@@ -461,7 +461,7 @@ export async function syncTasks(
 				source === undefined
 					? null
 					: parseTaskFile(source, { folder: f.folder, statuses: config.statuses });
-			return r?.ok ? [r.task] : [];
+			return r?.ok ? [{ ...r.task, path: f.path, blob: f.oid }] : [];
 		});
 		if (changed.length)
 			changedOids.set(name, await storeParse(sql, taskBacklog(changed, [], tasks), parserVersion));
@@ -476,6 +476,7 @@ export async function syncTasks(
 		...unread.slice(0, 20).map((path) => m.task_folder_unread({ path }))
 	]);
 
+	backlog.taskStatuses = config.statuses;
 	const oid = await storeParse(sql, backlog, parserVersion);
 
 	// What was not reached keeps what the last sync knew of it.

@@ -270,6 +270,7 @@ export function itemView(
 		diffs: it.differs
 			.filter((d) => linked.has(d.branch))
 			.map((d) => ({ branch: d.branch, lines: diffLines(it.source, d.source) })),
+		editable: !!it.task,
 		olderCopies: it.differs
 			.filter((d) => !linked.has(d.branch) && !deploy.has(d.branch))
 			.map((d) => d.branch)

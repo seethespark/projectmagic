@@ -25,6 +25,7 @@ import {
 	applyChange,
 	backlogChange,
 	prBody,
+	Question,
 	WriteError,
 	type FileChange,
 	type WriteResult,
@@ -163,6 +164,44 @@ export async function editFile(
 	return perform(user, project, t, (gh, t) => applyChange(gh, t, change, base), log);
 }
 
+/**
+ * A blob's text as this project's repository holds it, or null. Never from the cache, which every
+ * team shares, as the id comes from a browser (PM42).
+ */
+export async function blobText(
+	user: SessionUser,
+	project: ProjectRow,
+	oid: string
+): Promise<string | null> {
+	if (!/^[0-9a-f]{40}$/.test(oid)) return null;
+	const gh = user.byEmail ? installationClient(project.installationId) : userClient(user.id);
+	const res = await gh.send<{ content: string }>(
+		'GET',
+		`/repos/${project.owner}/${project.repo}/git/blobs/${oid}`
+	);
+	return res.status === 200 ? Buffer.from(res.body.content, 'base64').toString('utf8') : null;
+}
+
+/**
+ * A task's file (PM42 §6): as `editFile`, but someone with no GitHub account may, as they may edit
+ * backlog.md. The caller has checked the path. The App doesn't approve or merge these unreviewed
+ * for them (spec §10.2a), since a task file is not one of the paths it may.
+ */
+export async function editFileAs(
+	user: SessionUser,
+	project: ProjectRow,
+	path: string,
+	change: FileChange,
+	base: string | null,
+	log: { op: 'edit' | 'comment'; item: string }
+): Promise<WriteResult & { lagging?: boolean }> {
+	const t = await targetAt(project, path);
+	const result = await perform(user, project, t, (gh, t) => applyChange(gh, t, change, base), log);
+	if (result.kind === 'merged' || result.kind === 'pending')
+		await countEvent('item.changed', log.op);
+	return result;
+}
+
 async function targetAt(project: ProjectRow, path: string): Promise<WriteTarget> {
 	const [row] = await db()<
 		{ config_json: Config | null }[]
@@ -243,7 +282,7 @@ async function perform(
 			approver: user ? await approverFor(project, people) : null
 		});
 	} catch (e) {
-		await failed(String(e));
+		if (!(e instanceof Question)) await failed(String(e));
 		throw e;
 	}
 
@@ -631,12 +670,14 @@ export async function commentOnPrs(
 	project: ProjectRow,
 	prs: { number: number; state: string; branch: string }[],
 	item: { id: string; url: string },
-	text: string
+	text: string,
+	/** A Backlog.md task has no `Comment:` flag to speak of (PM42). */
+	task = false
 ): Promise<number> {
 	const open = prs.filter((p) => p.state === 'OPEN' && p.branch !== EDIT_BRANCH);
 	if (!open.length || user.byEmail) return 0;
 	const gh = userClient(user.id);
-	const body = `${text.trim()}\n\n— @${user.githubLogin} on [${item.id}](${item.url}) in Project Magic. It is also in the backlog, with \`Comment:\` set.`;
+	const body = `${text.trim()}\n\n— @${user.githubLogin} on [${item.id}](${item.url}) in Project Magic. ${task ? 'It is also in the task’s file.' : 'It is also in the backlog, with `Comment:` set.'}`;
 	let posted = 0;
 	for (const p of open) {
 		try {

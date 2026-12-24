@@ -1,6 +1,7 @@
 // A project's state for the views (spec §9), assembled from the cached parses of every active
 // branch: each item's derived status and where it came from, its links, the plan, the branches,
 // what is done, and the health panel. Pure: the server loader passes the rows in.
+import type { TaskInfo } from './task-edit.ts';
 import { isHere, refString } from './crossref.ts';
 import {
 	parseBacklog,
@@ -46,6 +47,8 @@ export interface StoredBacklog extends Omit<Backlog, 'items'> {
 	preambleText?: string;
 	/** Read from a Backlog.md folder (PM42): read-only. */
 	taskFolder?: boolean;
+	/** The team's own statuses, in order, for a task folder. */
+	taskStatuses?: string[];
 }
 
 export interface StoredPlan {
@@ -188,6 +191,7 @@ export interface ItemView {
 	hints: string[];
 	/** Other branches' copies that differ from main's, for the item view's diffs. */
 	differs: { branch: string; source: string }[];
+	task: TaskInfo | null;
 	/** A model's guess for an item with no meta line (PM3): shown as inferred, never used for status. */
 	inferred: { status: Status; waiting: string | null; model: string } | null;
 	/** Changed in the open Project Magic edits PR (§10.3). */
@@ -269,6 +273,7 @@ export interface ProjectState {
 	hasBacklog: boolean;
 	/** Items come from a Backlog.md folder (PM42): they can't be edited here. */
 	readOnly: boolean;
+	taskStatuses: string[];
 	/** There is a Backlog.md folder, and `backlog.md` has items, so it is used instead (PM42). */
 	taskFolderIgnored: boolean;
 	/** False when the project opted out of models with `inference: false` (PM3, PM4). */
@@ -471,7 +476,14 @@ export function assembleState(raw: StateInput): ProjectState {
 				guess && guess.source === it.source
 					? { status: guess.status, waiting: guess.waiting, model: guess.model }
 					: null,
-			pending: !!edits?.active && (editCopy?.source ?? null) !== it.source,
+			// A task folder's edits branch holds only the tasks it changed.
+			pending:
+				!!edits?.active &&
+				(main?.backlog?.taskFolder
+					? !!editCopy && editCopy.source !== it.source
+					: (editCopy?.source ?? null) !== it.source),
+			// A further edit starts from the file as the edits branch has it.
+			task: (edits?.active ? editCopy?.task : undefined) ?? it.task ?? null,
 			inferredBranches: inferredOf(it.id)
 		};
 	});
@@ -607,6 +619,7 @@ export function assembleState(raw: StateInput): ProjectState {
 		lastSyncAt: input.lastSyncAt,
 		hasBacklog: !!main?.backlog,
 		readOnly,
+		taskStatuses: main?.backlog?.taskStatuses ?? [],
 		taskFolderIgnored: !!input.taskFolderIgnored,
 		inferenceAllowed: config.inference !== false,
 		batchEdits: config.batchEdits === true,

@@ -1,6 +1,7 @@
 // `backlog.md` (spec §5.1): a preamble, `##` sections, and `###` headings that are items when
 // their first token is an id and notes otherwise. Every part keeps its exact source range, so
 // splice.ts can rewrite one item and leave every other byte alone.
+import type { TaskInfo } from './task-edit.ts';
 import type { Heading, RootContent } from 'mdast';
 import { endOf, lineIndex, parseMarkdown, plain, startOf } from './markdown.ts';
 import { idKind, parseMeta, type IdKind, type Meta } from './meta.ts';
@@ -37,6 +38,8 @@ interface Entry extends Range {
 export type Note = Entry;
 
 export interface Item extends Entry {
+	/** Set for a task in a Backlog.md folder that can be changed here (PM42). */
+	task?: TaskInfo;
 	id: string;
 	idKind: IdKind;
 	/** On the cut line: a `★` in the heading. */

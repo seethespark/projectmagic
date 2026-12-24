@@ -22,6 +22,9 @@
 	const openPrs = $derived(
 		(data.item?.prs ?? []).filter((p) => p.state === 'OPEN' && p.branch !== 'projectmagic')
 	);
+	// A Backlog.md task takes a change or a comment here, and nothing else (PM42).
+	const task = $derived(!!page.data.project.canChangeTasks && !!data.item?.editable);
+	const canChange = $derived(page.data.project.canEdit || task);
 	// A comment for the agents (PM32). The action is the edit page's, so its answer is read here.
 	let comment = $state('');
 	let commenting = $state(false);
@@ -159,9 +162,8 @@
 			</p>
 			<div class="title-row">
 				<h2>{@html it.titleHtml}</h2>
-				{#if page.data.project.canEdit}<a
-						class="button"
-						href="{base}/i/{encodeURIComponent(it.id)}/edit">{m.ui_project_edit()}</a
+				{#if canChange}<a class="button" href="{base}/i/{encodeURIComponent(it.id)}/edit"
+						>{m.ui_project_edit()}</a
 					>{/if}
 			</div>
 			{#if it.found || it.raised}<p class="muted small">
@@ -207,7 +209,7 @@
 			{/if}
 			<div class="prose">{@html it.bodyHtml}</div>
 
-			{#if page.data.project.canEdit}
+			{#if canChange}
 				<form
 					method="POST"
 					action="{editUrl}?/comment"
@@ -226,13 +228,17 @@
 					{#snippet agent()}<code>{m.ui_item_agent()}</code>{/snippet}
 					{#snippet login()}<code>@{page.data.user?.login ?? 'nickwhiteley'}</code>{/snippet}
 					<p class="muted small">
-						<Words
-							message={it.status === 'built' || it.status === 'done'
-								? m.ui_item_comment_added_back
-								: m.ui_item_comment_added}
-							parts={{ key }}
-							values={{ id: it.id }}
-						/>
+						{#if task}
+							{m.ui_task_comment_added()}
+						{:else}
+							<Words
+								message={it.status === 'built' || it.status === 'done'
+									? m.ui_item_comment_added_back
+									: m.ui_item_comment_added}
+								parts={{ key }}
+								values={{ id: it.id }}
+							/>
+						{/if}
 						{#if openPrs.length}
 							{m.ui_item_also_posted({
 								prs: new Intl.ListFormat(getLocale()).format(
@@ -243,13 +249,15 @@
 					</p>
 					{#if commentError}<p class="error small" role="alert">{commentError}</p>{/if}
 					<div class="comment-actions">
-						<label class="small"
-							>{m.ui_filter_for()}
-							<select name="for" bind:value={forValue}>
-								<option value="">{m.ui_filter_anyone()}</option>
-								{#each forOptions as a (a)}<option value={a}>{a}</option>{/each}
-							</select>
-						</label>
+						{#if !task}
+							<label class="small"
+								>{m.ui_filter_for()}
+								<select name="for" bind:value={forValue}>
+									<option value="">{m.ui_filter_anyone()}</option>
+									{#each forOptions as a (a)}<option value={a}>{a}</option>{/each}
+								</select>
+							</label>
+						{/if}
 						<button class="button" disabled={commenting || !comment.trim()} aria-busy={commenting}
 							>{commenting ? m.ui_item_commenting() : m.ui_item_comment_button()}</button
 						>

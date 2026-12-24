@@ -5,6 +5,17 @@ import { writtenName } from '#lib/core/by-email.ts';
 import { bugsPosition } from '#lib/core/bugs.ts';
 import { checkId, splice, type Op, type Position } from '#lib/core/splice.ts';
 import { editChange, formValues, statusChange } from '#lib/core/edit-form.ts';
+import {
+	columnStatus,
+	openedValues,
+	taskChange,
+	taskValues,
+	type TaskInfo,
+	type TaskValues
+} from '#lib/core/task-edit.ts';
+import { diffLines } from '#lib/core/diff.ts';
+import { editTask } from '#lib/server/task-edits.ts';
+import type { ProjectState } from '#lib/core/state.ts';
 import { updateMeta, type Status } from '#lib/core/meta.ts';
 import { edits } from '#lib/server/edits.ts';
 import { asMessage, conflictDiffs, respond, safeBack } from '#lib/server/edit-actions.ts';
@@ -37,9 +48,15 @@ const accepting = (it: { status: string }, status: string) =>
 export const load: PageServerLoad = async ({ locals, params }) => {
 	void params.repo; // a dependency, so moving between projects re-runs this load
 	const { s, it } = await context(locals, params.id);
-	if (s.readOnly) error(403, errorBody('item.read_only'));
+	if (s.readOnly) {
+		if (!it.task) error(403, errorBody('item.read_only'));
+		return {
+			task: { values: taskValues(it.task), base: it.task.blob, statuses: s.taskStatuses }
+		};
+	}
 	const values = formValues(it);
 	return {
+		task: null,
 		values,
 		base: it.source,
 		assignees: assigneesInUse(s),
@@ -61,12 +78,105 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	};
 };
 
+/** A Board column's status, written as the team's own (PM42 §6.2). */
+async function taskStatus(
+	locals: App.Locals,
+	s: ProjectState,
+	it: { id: string; task: TaskInfo },
+	form: FormData
+) {
+	const status = columnStatus(String(form.get('status') ?? ''), s.taskStatuses);
+	if (!status) return fail(400, { message: sayCode('task.no_status'), reauth: false });
+	try {
+		const result = await editTask(locals.user!, locals.project!, {
+			id: it.id,
+			path: it.task.path,
+			base: null,
+			change: { status },
+			allowOpen: form.get('allowOpen') === '1',
+			statuses: s.taskStatuses
+		});
+		if (result.kind === 'open-criteria')
+			return fail(409, {
+				message: sayCode('task.open_criteria'),
+				openCriteria: true,
+				reauth: false
+			});
+		// Only a form's save has a base to differ from.
+		if (result.kind === 'changed') throw new Error('A change with no base conflicted');
+		return respond(result, safeBack(form.get('back'), `/p/${locals.project!.param}/board`));
+	} catch (e) {
+		return asMessage(e);
+	}
+}
+
+/** Saving a Backlog.md task's form (PM42 §6). Only what the person changed is written. */
+async function saveTask(
+	locals: App.Locals,
+	s: ProjectState,
+	it: { id: string; task: TaskInfo },
+	form: FormData,
+	done: string
+) {
+	const read = (k: string) => String(form.get(k) ?? '');
+	const values: TaskValues = {
+		title: read('title'),
+		status: read('status'),
+		assignees: read('assignees'),
+		priority: read('priority'),
+		labels: read('labels'),
+		body: read('body')
+	};
+	// What the form opened with, so another person's change to an untouched field is kept.
+	const opened = openedValues(read('was')) ?? taskValues(it.task);
+	const base = read('base');
+	const back = { taskForm: { values, base } };
+	try {
+		const result = await editTask(locals.user!, locals.project!, {
+			id: it.id,
+			path: it.task.path,
+			base,
+			change: taskChange(opened, values),
+			allowOpen: form.get('allowOpen') === '1',
+			statuses: s.taskStatuses
+		});
+		if (result.kind === 'open-criteria')
+			return fail(409, {
+				...back,
+				message: sayCode('task.open_criteria'),
+				openCriteria: true,
+				reauth: false
+			});
+		if (result.kind === 'changed')
+			return fail(409, {
+				// Keep mine resubmits against what is there now.
+				taskForm: { values, base: result.blob },
+				conflict: {
+					theirs: result.was === null ? null : diffLines(result.was, result.theirs),
+					mine: result.mine === null ? null : diffLines(result.theirs, result.mine)
+				}
+			});
+		return respond(result, done, back);
+	} catch (e) {
+		return asMessage(e, back);
+	}
+}
+
 export const actions: Actions = {
 	save: async ({ locals, params, request }) => {
 		const form = await request.formData();
+		const found = await context(locals, params.id);
+		if (found.it.task && found.s.readOnly)
+			return saveTask(
+				locals,
+				found.s,
+				{ id: found.it.id, task: found.it.task },
+				form,
+				`/p/${params.repo}/i/${encodeURIComponent(found.it.id)}`
+			);
 		const v = readItemForm(form);
 		const base = readBase(form);
-		const { s, it } = await context(locals, params.id);
+		const { s, it } = found;
 		const bad = problems(v) ?? (v.id !== it.id ? checkId(v.id, s.usedIds) : null);
 		if (bad) return fail(400, { values: v, base, message: bad, reauth: false });
 
@@ -150,6 +260,9 @@ export const actions: Actions = {
 	// the waiting reason. `back` is where to go afterwards.
 	status: async ({ locals, params, request }) => {
 		const form = await request.formData();
+		const found = await context(locals, params.id);
+		if (found.it.task && found.s.readOnly)
+			return taskStatus(locals, found.s, { id: found.it.id, task: found.it.task }, form);
 		const status = String(form.get('status') ?? '') as Status;
 		if (!['todo', 'blocked', 'built', 'done'].includes(status))
 			return fail(400, {
@@ -157,7 +270,7 @@ export const actions: Actions = {
 				reauth: false
 			});
 		const waiting = form.get('waiting');
-		const { it } = await context(locals, params.id);
+		const { it } = found;
 		const change = statusChange(it, status, waiting === null ? undefined : String(waiting).trim());
 		try {
 			const result = await edits.edit(
@@ -195,7 +308,39 @@ export const actions: Actions = {
 		const assignee = raw === null ? undefined : String(raw).trim();
 		const bad = assignee ? assigneeProblem(assignee) : null;
 		if (bad) return fail(400, { comment: text, message: say(bad), reauth: false });
-		const { it } = await context(locals, params.id);
+		const { s, it } = await context(locals, params.id);
+		if (it.task && s.readOnly) {
+			const user = locals.user!;
+			try {
+				const result = await editTask(user, locals.project!, {
+					id: it.id,
+					path: it.task.path,
+					base: null,
+					change: {
+						comment: {
+							author: user.byEmail ? writtenName(user.name) : user.githubLogin!,
+							text
+						}
+					},
+					allowOpen: false,
+					statuses: s.taskStatuses
+				});
+				if (result.kind === 'open-criteria' || result.kind === 'changed')
+					throw new Error('A comment neither finishes a task nor has a base');
+				if (result.kind !== 'conflict' && result.kind !== 'blocked' && result.kind !== 'refused')
+					await edits.commentOnPrs(
+						user,
+						locals.project!,
+						it.prs,
+						{ id: it.id, url: `${url.origin}${back}` },
+						quoteAgentMentions(text),
+						true
+					);
+				return respond(result, back, { comment: text });
+			} catch (e) {
+				return asMessage(e, { comment: text });
+			}
+		}
 		const op: Op = {
 			op: 'comment',
 			id: it.id,

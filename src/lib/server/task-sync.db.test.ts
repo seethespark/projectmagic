@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GitHubClient } from './github-client.ts';
 import { freshSchema, testSql } from './test-database.ts';
@@ -5,6 +6,31 @@ import { freshSchema, testSql } from './test-database.ts';
 const { GitHubError } = await import('./github-client.ts');
 const sql = testSql('task_sync', 4);
 vi.mock('./db.ts', () => ({ db: () => sql }));
+// Writes go to the fake below, and the test syncs for itself.
+let writer: GitHubClient['send'] = async () => {
+	throw new Error('nothing is written');
+};
+vi.mock('./user-token.ts', async (actual) => ({
+	...(await actual<typeof import('./user-token.ts')>()),
+	userClient: () => ({ send: (...a: Parameters<GitHubClient['send']>) => writer(...a) })
+}));
+let reading = true;
+vi.mock('./plans.ts', async (actual) => {
+	const real = await actual<typeof import('./plans.ts')>();
+	return {
+		...real,
+		planOf: async (id: string) => {
+			const plan = await real.planOf(id);
+			return { ...plan, flags: { ...plan.flags, backlog_md: reading } };
+		}
+	};
+});
+const asked = vi.fn();
+vi.mock('./sync-runner.ts', async (actual) => ({
+	...(await actual<typeof import('./sync-runner.ts')>()),
+	syncUntil: async () => true,
+	syncInBackground: asked
+}));
 
 const { syncProject } = await import('./sync.ts');
 const { agentSection } = await import('#lib/core/scaffold.ts');
@@ -29,15 +55,22 @@ const task = (id: string, status: string, extra = '') =>
 /** A repository as GitHub would answer for it: files by path, at one head. */
 let head = 'c1';
 let files: Record<string, string> = {};
-const oid = (text: string) => `b${Buffer.from(text).toString('base64url')}`;
+/** Git's own blob id, remembered so a blob can be asked for by it. */
+const blobs = new Map<string, string>();
+const oid = (text: string) => {
+	const id = createHash('sha1')
+		.update(`blob ${Buffer.byteLength(text)}\0${text}`)
+		.digest('hex');
+	blobs.set(id, text);
+	return id;
+};
 /** Branches besides main, each with its own files. */
 let others: Record<string, { head: string; files: Record<string, string> }> = {};
 const filesAt = (rev: string) => Object.values(others).find((o) => o.head === rev)?.files ?? files;
 
 function object(expression: string) {
 	if (!expression.includes(':')) {
-		if (expression.startsWith('b'))
-			return { text: Buffer.from(expression.slice(1), 'base64url').toString() };
+		if (blobs.has(expression)) return { text: blobs.get(expression)! };
 		return { associatedPullRequests: { nodes: [{ number: 7 }] } };
 	}
 	const path = expression.slice(expression.indexOf(':') + 1);
@@ -116,8 +149,8 @@ const gh: GitHubClient = {
 			next: null
 		};
 	},
-	async send() {
-		throw new Error('nothing is written');
+	async send(...a) {
+		return writer(...a);
 	}
 };
 
@@ -210,7 +243,7 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		const row = { id: project, owner: 'acme', repo: 'r' } as never;
 		await expect(
 			edit({ id: 'x' } as never, row, { op: 'remove', id: 'T-2' }, null)
-		).rejects.toThrow(/Backlog\.md folder/);
+		).rejects.toThrow(/Backlog\.md task/);
 	});
 
 	it('says which files it could not read', async () => {
@@ -290,8 +323,202 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		expect(await epicsPage.load(await event())).toMatchObject({ addTo: [] });
 		const refused = { status: 403, body: { code: 'item.read_only' } };
 		await expect(newPage.load(await event())).rejects.toMatchObject(refused);
-		await expect(editPage.load(await event({ id: 'BACK-2' }))).rejects.toMatchObject(refused);
+		// A task's own form is offered (§6); a finished task's file isn't changed.
+		expect(await editPage.load(await event({ id: 'BACK-2' }))).toMatchObject({
+			task: { values: { status: 'In Progress' }, statuses: ['To Do', 'In Progress', 'Done'] }
+		});
+		await expect(editPage.load(await event({ id: 'BACK-3' }))).rejects.toMatchObject(refused);
 		await expect(acceptPage.load(await event())).rejects.toMatchObject(refused);
+	});
+
+	/** GitHub's side of the write path, for one edit merged at once. */
+	function writing() {
+		const puts: { path: string; text: string; sha: string; message: string }[] = [];
+		writer = (async (method: string, path: string, body?: Record<string, string>) => {
+			const at = path.match(/\/contents\/([^?]+)/)?.[1];
+			const blob = path.match(/\/git\/blobs\/(\w+)$/)?.[1];
+			if (blob) {
+				const text = blobs.get(blob);
+				return text === undefined
+					? { status: 404, body: {} }
+					: { status: 200, body: { content: Buffer.from(text).toString('base64') } };
+			}
+			if (method === 'GET' && at) {
+				const file = decodeURIComponent(at);
+				const text = files[file];
+				return text === undefined
+					? { status: 404, body: {} }
+					: {
+							status: 200,
+							body: { sha: oid(text), content: Buffer.from(text).toString('base64') }
+						};
+			}
+			if (method === 'PUT' && at) {
+				const text = Buffer.from(body!.content, 'base64').toString();
+				puts.push({ path: decodeURIComponent(at), text, sha: body!.sha, message: body!.message });
+				return { status: 200, body: { commit: { sha: 'e1' } } };
+			}
+			if (path.endsWith('/git/ref/heads/main'))
+				return { status: 200, body: { object: { sha: head } } };
+			if (path.endsWith('/git/ref/heads/projectmagic')) return { status: 404, body: {} };
+			if (method === 'GET' && path.includes('/pulls?')) return { status: 200, body: [] };
+			if (path.endsWith('/merge')) return { status: 200, body: { sha: 'm1' } };
+			return { status: method === 'DELETE' ? 204 : 201, body: { number: 9 } };
+		}) as GitHubClient['send'];
+		return puts;
+	}
+	const post = async (id: string, fields: Record<string, string>) => {
+		const given = (await event({ id })) as unknown as Record<string, unknown>;
+		const body = new FormData();
+		for (const [k, v] of Object.entries(fields)) body.set(k, v);
+		return { ...given, request: new Request('https://x.test', { method: 'POST', body }) } as never;
+	};
+	const ran = async (run: () => unknown) => {
+		try {
+			return await run();
+		} catch (e) {
+			return e; // a redirect
+		}
+	};
+	const saved = (id: string) => ({ status: 303, location: expect.stringContaining(`/i/${id}`) });
+	const opened = async (id: string) =>
+		(
+			(await editPage.load(await event({ id }))) as {
+				task: { values: Record<string, string>; base: string };
+			}
+		).task;
+	const path = 'backlog/tasks/back-2 - b.md';
+
+	it('saves a task’s form to its file alone, writing only what changed', async () => {
+		const puts = writing();
+		const { values, base } = await opened('BACK-2');
+		const done = await ran(async () =>
+			editPage.actions.save(
+				await post('BACK-2', { ...values, was: JSON.stringify(values), base, title: 'Renamed' })
+			)
+		);
+		expect(done).toMatchObject(saved('BACK-2'));
+		expect(puts).toHaveLength(1);
+		expect(puts[0]).toMatchObject({ path, sha: base, message: 'Backlog: edit BACK-2' });
+		expect(puts[0].text).toContain('title: Renamed\nstatus: In Progress\n');
+	});
+
+	it('shows what changed underneath, and writes nothing', async () => {
+		const puts = writing();
+		const { values, base } = await opened('BACK-2');
+		const folder = files;
+		files = { ...files, [path]: files[path].replace('status: In Progress', 'status: Blocked') };
+		const failed = await editPage.actions.save(
+			await post('BACK-2', { ...values, was: JSON.stringify(values), base, title: 'Mine' })
+		);
+		expect(failed).toMatchObject({ status: 409, data: { taskForm: { base: oid(files[path]) } } });
+		const { conflict } = (failed as unknown as { data: { conflict: Record<string, unknown[]> } })
+			.data;
+		expect(conflict.mine).toContainEqual({ kind: 'add', text: 'title: Mine' });
+		expect(conflict.theirs).toContainEqual({ kind: 'add', text: 'status: Blocked' });
+		expect(puts).toEqual([]);
+		files = folder;
+	});
+
+	it('writes a Board column as the team’s status', async () => {
+		const puts = writing();
+		await ran(async () => editPage.actions.status(await post('BACK-2', { status: 'todo' })));
+		expect(puts[0].text).toContain('status: To Do\n');
+		expect(puts[0].text).toContain('workflow_history:');
+		expect(await editPage.actions.status(await post('BACK-2', { status: 'built' }))).toMatchObject({
+			status: 400
+		});
+		expect(puts).toHaveLength(1);
+	});
+
+	it('adds a comment to the task’s file', async () => {
+		const puts = writing();
+		await ran(async () => editPage.actions.comment(await post('BACK-2', { text: 'Look again' })));
+		expect(puts[0].message).toBe('Backlog: comment BACK-2');
+		expect(puts[0].text).toMatch(/author: ana\ncreated: [0-9TZ:-]+\n\n---\n\nLook again\n\n---/);
+	});
+
+	it('never shows a cached file that isn’t in this repository', async () => {
+		writing();
+		const theirs = 'a'.repeat(40);
+		await sql!`insert into cache.blob_text (oid, text) values (${theirs}, 'another team’s secret')`;
+		const { values } = await opened('BACK-2');
+		const failed = await editPage.actions.save(
+			await post('BACK-2', { ...values, was: JSON.stringify(values), base: theirs, title: 'Mine' })
+		);
+		expect(failed).toMatchObject({ status: 409, data: { conflict: { theirs: null } } });
+		expect(JSON.stringify(failed)).not.toContain('secret');
+	});
+
+	it('asks about open criteria, leaving no branch and no failed edit', async () => {
+		const folder = files;
+		files = {
+			...files,
+			[path]: `${files[path]}\n<!-- AC:BEGIN -->\n- [ ] #1 Fast\n<!-- AC:END -->\n`
+		};
+		writing();
+		const calls: string[] = [];
+		const inner = writer;
+		writer = ((method: string, url: string, body?: unknown) => {
+			calls.push(`${method} ${url.split('/').slice(4).join('/')}`);
+			return inner(method as never, url, body as never);
+		}) as GitHubClient['send'];
+		const failures = () => sql!`select 1 from edit_attempt where error is not null`;
+		const before = (await failures()).length;
+		expect(await editPage.actions.status(await post('BACK-2', { status: 'done' }))).toMatchObject({
+			status: 409,
+			data: { openCriteria: true }
+		});
+		expect(calls).toContain('DELETE git/refs/heads/projectmagic');
+		expect((await failures()).length).toBe(before);
+		files = folder;
+	});
+
+	it('refuses a file that now holds another task, and asks for a sync', async () => {
+		const puts = writing();
+		const folder = files;
+		files = { ...files, [path]: files[path].replace('id: BACK-2', 'id: BACK-8') };
+		const failed = await editPage.actions.comment(await post('BACK-2', { text: 'x' }));
+		expect(failed).toMatchObject({ status: 400 });
+		expect(asked).toHaveBeenCalled();
+		asked.mockClear();
+		delete files[path];
+		expect(await editPage.actions.comment(await post('BACK-2', { text: 'x' }))).toMatchObject({
+			status: 403
+		});
+		expect(asked).toHaveBeenCalled();
+		expect(puts).toEqual([]);
+		files = folder;
+	});
+
+	it('writes nothing where the plan no longer reads task folders', async () => {
+		const puts = writing();
+		reading = false;
+		expect(await editPage.actions.comment(await post('BACK-2', { text: 'x' }))).toMatchObject({
+			status: 400
+		});
+		expect(puts).toEqual([]);
+		reading = true;
+	});
+
+	it('shows a change waiting on the edits branch, and edits from it', async () => {
+		const folder = files;
+		const waiting = files[path].replace('title: Task BACK-2', 'title: Waiting to merge');
+		others = { projectmagic: { head: 'pm1', files: { ...folder, [path]: waiting } } };
+		head = 'c4';
+		await sync();
+		const s = await state();
+		const two = s.items.find((i) => i.id === 'BACK-2')!;
+		expect([two.pending, two.title, two.task!.title]).toEqual([
+			true,
+			'Task BACK-2',
+			'Waiting to merge'
+		]);
+		expect(two.task!.blob).toBe(oid(waiting));
+		expect(s.items.filter((i) => i.pending).map((i) => i.id)).toEqual(['BACK-2']);
+		others = {};
+		head = 'c4b';
+		await sync();
 	});
 
 	it('is not offered from another project’s epics page', async () => {

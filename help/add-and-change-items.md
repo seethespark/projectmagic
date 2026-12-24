@@ -21,6 +21,14 @@ priority. On the *Board*, drag an item to another column to change its status.
 
 You need to be an *editor* on the project. See [what each role can do](people.md#what-each-role-can-do).
 
+## Backlog.md tasks
+
+Where a project reads its tasks from a Backlog.md folder, you can change a task's title, status, assignees, priority,
+labels and text, drag it between columns on the *Board*, and comment on it. Each change is committed to the task's own
+file. The statuses are your team's. If the file changed while you had it open, you see both changes and choose.
+
+Add, remove and order tasks in the repository. Finished tasks in the `completed` folder can't be changed here.
+
 ## Leave a comment for an agent
 
 Write in **Comment for the agents** on the item's page, and choose **Comment**. It is added to the item, where the
