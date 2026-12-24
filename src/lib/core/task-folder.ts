@@ -52,7 +52,7 @@ export const MAX_YAML_BYTES = 16 * 1024;
 /** Longer than any login or folder is. Trimming a longer run of one character takes too long. */
 const MAX_NAME = 200;
 const DEFAULT_STATUSES = ['To Do', 'In Progress', 'Done'];
-const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(\r?\n|$)/;
+export const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(\r?\n|$)/;
 
 type Record_ = Record<string, unknown>;
 
@@ -77,7 +77,7 @@ function mapping(text: string): Record_ | null {
 }
 
 /** Backlog.md has written `assignee: @name` without the quotes YAML asks for. */
-const BARE_NAME = /^([ \t]*(?:assignee:|reporter:|-)[ \t]+)(@[^\s'"#,[\]{}]+)([ \t\r]*)$/gm;
+export const BARE_NAME = /^([ \t]*(?:assignee:|reporter:|-)[ \t]+)(@[^\s'"#,[\]{}]+)([ \t\r]*)$/gm;
 
 const frontMatter = (text: string) => mapping(text) ?? mapping(text.replace(BARE_NAME, "$1'$2'$3"));
 

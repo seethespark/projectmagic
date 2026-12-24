@@ -221,7 +221,7 @@ The id is the team's `task_prefix` in capitals, then one more than the highest n
 `completed/`, `archive/tasks/`, `drafts/` and every active branch read, padded to `zero_padded_ids`. The file is
 `tasks/<prefix in lower case>-<n> - <name>.md`, where `<name>` is the title as Backlog.md's `sanitizeFilename` makes
 it: `<>:"/\|?*` become `-`; `'(),!@#$%^&+=[]{};` are dropped; spaces become `-`, runs of `-` become one and those at
-the ends go; nothing left is `untitled`. It is cut to fit the file system's 255 bytes. The file has `id`, `title`, `status` (`default_status`),
+the ends go; nothing left is `untitled`. Backlog.md doesn't shorten a long name; we cut ours to 200 bytes, so that the file can be made. The file has `id`, `title`, `status` (`default_status`),
 `assignee`, `created_date`, `updated_date`, `labels`, `dependencies` and a `workflow_history` of one entry (`at`,
 `status`), and the text under `## Description` with its
 markers. A file of that name is never overwritten; if main has gained that id meanwhile, the next one is taken.
@@ -249,6 +249,10 @@ The formats above were read from Backlog.md's source on 2026-12-24. Each slice i
 reading it back with our parser, including titles, labels and assignees holding newlines, quotes, `: `, `#` and
 `---`, which must change no other key; slice A also runs `backlog task view` on an edited copy of a real file, once, by
 hand, and records the result here.
+
+The writer (`core/task-write.ts`) was run on 2026-12-24 over the 1,068 task files of Backlog.md's own repository, with
+a new title, status, label, assignee and comment on each: none was refused. That checks our reading of the result, not
+the tool's.
 
 **Success signal (PM97).** `item.changed`, as for any edit.
 
