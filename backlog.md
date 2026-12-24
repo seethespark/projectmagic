@@ -1157,7 +1157,7 @@ failed project or digest is its own problem (PM50, PM54) rather than failing its
 reported twice. Suspended installations are skipped. *Run the cron now* is on the Operations tab.
 
 ### PM42 Read other task formats
-**Status:** in progress · **Size:** L · **Type:** feature · **For:** agent · **Branch:** `feat/pm42-task-sync`
+**Status:** in progress · **Size:** L · **Type:** feature · **For:** agent · **Branch:** `spec/pm42-task-editing`
 
 From the critical review of 2026-10-21. Moved up on 2026-12-16: a team should see value before
 adopting the conventions.

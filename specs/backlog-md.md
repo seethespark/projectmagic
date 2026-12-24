@@ -1,6 +1,6 @@
-# Reading Backlog.md task folders (PM42, phase 1)
+# Backlog.md task folders (PM42)
 
-**Status:** design agreed (§5 decided by Nick, 2026-12-23); the read-only build is next.
+**Status:** phase 1 (read-only, §1–§5) is built. Phase 2 (editing, §6) is designed and not built.
 
 ## 1. What it is for
 
@@ -154,3 +154,92 @@ tested with the new form there and in PR bodies, `<repo>:<id>` references and it
 - *Information disclosure:* the same project permission covers these items as any other.
 - *Denial of service:* the file count and size limits above; YAML is parsed with aliases limited.
 - *Elevation of privilege:* none; edit routes refuse these projects.
+
+## 6. Phase 2: editing
+
+Nick asked for this design on 2026-12-24, to be built once its review is happy. Where it says *refused*, nothing is
+written and the reason is shown.
+
+### 6.1 What can be changed, in three slices
+
+| Slice | Operations |
+| --- | --- |
+| A | change a task's status, title, assignees, priority, labels and text (the item form, and the Board's drop); comment on it |
+| B | add a task, from the New page and Slack's raise |
+| C | remove a task, as Backlog.md's *archive* does |
+
+Not offered: moving and reordering (their `ordinal`), changing an id or dependencies, batch edits, Accept (their
+tasks have no `built`), plan tasks and epics. Where one of these has a control, it stays hidden or refused as now.
+
+### 6.2 How an edit is written
+
+The same path as for `backlog.md` (`spec.md` §10.2–§10.3): the `projectmagic` branch, the person's own GitHub
+access, a pull request merged at once unless `auto_merge` is false. An edit changes one task file.
+
+- **Which file.** Each stored item keeps its file's path and blob id. The browser sends only the task id. The path
+  is read from our copy and must still be `<folder>/tasks/<name>.md` holding that id; if not, the edit is refused
+  and a sync asked for. A task in `completed/` is not editable. A folder under `.github/` or `.claude/`, or any path
+  `steering()` names, is never written.
+- **Conflicts.** The form remembers the file's blob id. If the file has changed since, it is the usual conflict
+  (theirs and mine, **Save mine** or reopen). A Board drop has no base and applies to the file as it is.
+- **Only what was edited changes.** A changed YAML key has its own lines replaced, written as Backlog.md would
+  write them; a new key goes at the end of the YAML. Every other byte, the line endings included, is kept. The
+  result is parsed again and must equal the old task plus the change, or the edit is refused. A file we can only
+  read by quoting a bare `@name` is patched the same way, its other lines untouched.
+- **Dates.** `updated_date` is set (`YYYY-MM-DD HH:mm`, UTC) on every edit. A status change also appends to
+  `workflow_history` (`at` as `YYYY-MM-DDTHH:mm:ssZ`, `status`) **where the file already has it**, so the finished
+  date in §3 doesn't read a stale history.
+- **Status** is chosen from the team's own list and written as they spell it. A Board column writes their status of
+  that name (§3's table; Done is their last one). A column they have no status for refuses the drop.
+- **Assignees** are edited as the list they are, not as our `For:`.
+- **Text** is the markdown under the YAML. It is refused if it drops or repeats one of the file's `<!-- … -->`
+  section markers, since Backlog.md finds its sections by them.
+- **Comments** go where Backlog.md keeps them: a `## Comments` section between `<!-- COMMENTS:BEGIN -->` and
+  `<!-- COMMENTS:END -->`, each as `author:`, `created:`, then the text between two `---` lines. A line of `---` in
+  the text is escaped, and a comment holding one of those markers is refused. We add no `Comment:` flag or `For:`
+  change: their format has no place for the first. The comment is still posted to the task's open pull requests.
+- **Ids never change.** The title can; the file keeps its name, as we don't rename files.
+
+### 6.3 Adding (slice B)
+
+The id is the team's `task_prefix` in capitals, then one more than the highest number with it in `tasks/`,
+`completed/`, `archive/tasks/`, `drafts/` and every active branch read, padded to `zero_padded_ids`. The file is
+`tasks/<prefix in lower case>-<n> - <title, spaces as dashes>.md`, with `id`, `title`, `status` (`default_status`),
+`assignee`, `created_date`, `updated_date`, `labels` and `dependencies`, and the text under `## Description` with its
+markers. A file of that name is never overwritten; if main has gained that id meanwhile, the next one is taken.
+
+### 6.4 Removing (slice C)
+
+A move to `archive/tasks/` (`completed/` for a done task), as `backlog task archive` does: one commit that adds the
+new path and removes the old, made with GitHub's tree API.
+
+### 6.5 What else changes
+
+- **Pending edits.** With `auto_merge` off, or a merge refused, the `projectmagic` branch's tasks are read as
+  another branch's are (§3), so the task shows as pending.
+- **`readOnly`** stops meaning "a task folder": the project says which operations it offers, and every action and
+  route checks that, not only the page. Branch views stay read-only.
+- **The App approving its own edits** (`spec.md` §10.2a) does not cover task files: where main wants a review, the
+  pull request waits for a person.
+- **People with no GitHub account** edit as they do a `backlog.md`, within the same `can()` checks.
+- **Flag, help and specs.** The same `backlog_md` flag. Help and `spec.md` §10 change with each slice.
+- **Schema.** No new table or column; the stored parse gains fields and its parser version rises.
+
+### 6.6 Not yet checked
+
+The formats above were read from Backlog.md's source on 2026-12-24. Each slice is tested by writing a file and
+reading it back with our parser; slice A also runs `backlog task view` on an edited copy of a real file, once, by
+hand, and records the result here.
+
+**Success signal (PM97).** `item.changed`, as for any edit.
+
+**Threats (STRIDE).**
+- *Spoofing:* none new; edits are made as the signed-in person, as in `spec.md` §10.
+- *Tampering:* the browser names a task id, never a path; one file under `<folder>/tasks/` is written, against the
+  blob it was read from. The reparse check stops an input (a title with a newline, a label with YAML in it) adding
+  keys.
+- *Repudiation:* every edit is in `edit_attempt` and the commit.
+- *Information disclosure:* only the project's own task files are read.
+- *Denial of service:* the 64 KB file limit holds for what we write; adding reads file names, not every file.
+- *Elevation of privilege:* the folder comes from the repository's config, so paths that steer agents or workflows
+  are refused whatever it says.
