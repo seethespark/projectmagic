@@ -183,29 +183,47 @@ access, a pull request merged at once unless `auto_merge` is false. An edit chan
 - **Conflicts.** The form remembers the file's blob id. If the file has changed since, it is the usual conflict
   (theirs and mine, **Save mine** or reopen). A Board drop has no base and applies to the file as it is.
 - **Only what was edited changes.** A changed YAML key has its own lines replaced, written as Backlog.md would
-  write them; a new key goes at the end of the YAML. Every other byte, the line endings included, is kept. The
-  result is parsed again and must equal the old task plus the change, or the edit is refused. A file we can only
-  read by quoting a bare `@name` is patched the same way, its other lines untouched.
-- **Dates.** `updated_date` is set (`YYYY-MM-DD HH:mm`, UTC) on every edit. A status change also appends to
-  `workflow_history` (`at` as `YYYY-MM-DDTHH:mm:ssZ`, `status`) **where the file already has it**, so the finished
-  date in §3 doesn't read a stale history.
+  write them; a new key goes at the end of the YAML. Every other byte, the line endings included, is kept. A file we
+  can only read by quoting a bare `@name` is patched the same way, its other lines untouched.
+- **The check before writing** is on the whole YAML mapping, not on our parsed task, which drops keys it doesn't use.
+  The mapping is read before and after: only the keys this edit names may differ, none may appear or go unless named,
+  and each named key must hold exactly the intended value. The text under the YAML must likewise be the old text, or
+  exactly the intended one. A file with a repeated top-level key is refused.
+- **`onStatusChange` is never written.** Backlog.md runs it with `sh -c` when the task's status next changes. No
+  operation may add, change or remove it, a new task never has it, and the check above refuses a result where it
+  differs.
+- **Dates.** `updated_date` is set on every edit, as `YYYY-MM-DDTHH:mm:ssZ`; so are `created_date` and a comment's
+  `created:`. Older forms already in a file are left as they are.
+- **History.** A status change appends `at`, `from` and `status` to `workflow_history`, starting the list if the file
+  has none, as Backlog.md does.
+- **Field stamps.** A change to the status, assignees or labels, or to the text, stamps `status`, `assignee`,
+  `labels` or `content` under `field_updated_at`, which Backlog.md uses to decide which branch's copy wins. The stamp
+  is ISO 8601 with milliseconds, and later than the one it replaces.
+- **Finishing with open criteria.** A move to the last status while acceptance criteria or Definition of Done items
+  are unchecked asks first, on the form and on a Board drop, as Backlog.md does. Going on leaves them unchecked.
 - **Status** is chosen from the team's own list and written as they spell it. A Board column writes their status of
   that name (§3's table; Done is their last one). A column they have no status for refuses the drop.
 - **Assignees** are edited as the list they are, not as our `For:`.
 - **Text** is the markdown under the YAML. It is refused if it drops or repeats one of the file's `<!-- … -->`
   section markers, since Backlog.md finds its sections by them.
 - **Comments** go where Backlog.md keeps them: a `## Comments` section between `<!-- COMMENTS:BEGIN -->` and
-  `<!-- COMMENTS:END -->`, each as `author:`, `created:`, then the text between two `---` lines. A line of `---` in
-  the text is escaped, and a comment holding one of those markers is refused. We add no `Comment:` flag or `For:`
-  change: their format has no place for the first. The comment is still posted to the task's open pull requests.
-- **Ids never change.** The title can; the file keeps its name, as we don't rename files.
+  `<!-- COMMENTS:END -->`, each as `author:`, `created:`, then the text between two `---` lines. A comment with a line
+  of `---`, or a `<!-- COMMENT` marker, is refused, as Backlog.md refuses it. A new section goes after the
+  implementation notes, or else the plan, or else where Backlog.md puts it next (before the final summary; after the
+  Definition of Done, the acceptance criteria or the description), or else at the end. We add no `Comment:` flag or
+  `For:` change: their format has no place for the first. The comment is still posted to the task's open pull requests.
+- **Ids never change.** The title can. Backlog.md renames the file to match; we don't, so the old name stays until
+  Backlog.md next saves the task.
 
 ### 6.3 Adding (slice B)
 
 The id is the team's `task_prefix` in capitals, then one more than the highest number with it in `tasks/`,
 `completed/`, `archive/tasks/`, `drafts/` and every active branch read, padded to `zero_padded_ids`. The file is
-`tasks/<prefix in lower case>-<n> - <title, spaces as dashes>.md`, with `id`, `title`, `status` (`default_status`),
-`assignee`, `created_date`, `updated_date`, `labels` and `dependencies`, and the text under `## Description` with its
+`tasks/<prefix in lower case>-<n> - <name>.md`, where `<name>` is the title as Backlog.md's `sanitizeFilename` makes
+it: `<>:"/\|?*` become `-`; `'(),!@#$%^&+=[]{};` are dropped; spaces become `-`, runs of `-` become one and those at
+the ends go; nothing left is `untitled`. It is cut to fit the file system's 255 bytes. The file has `id`, `title`, `status` (`default_status`),
+`assignee`, `created_date`, `updated_date`, `labels`, `dependencies` and a `workflow_history` of one entry (`at`,
+`status`), and the text under `## Description` with its
 markers. A file of that name is never overwritten; if main has gained that id meanwhile, the next one is taken.
 
 ### 6.4 Removing (slice C)
@@ -228,7 +246,8 @@ new path and removes the old, made with GitHub's tree API.
 ### 6.6 Not yet checked
 
 The formats above were read from Backlog.md's source on 2026-12-24. Each slice is tested by writing a file and
-reading it back with our parser; slice A also runs `backlog task view` on an edited copy of a real file, once, by
+reading it back with our parser, including titles, labels and assignees holding newlines, quotes, `: `, `#` and
+`---`, which must change no other key; slice A also runs `backlog task view` on an edited copy of a real file, once, by
 hand, and records the result here.
 
 **Success signal (PM97).** `item.changed`, as for any edit.
@@ -236,8 +255,8 @@ hand, and records the result here.
 **Threats (STRIDE).**
 - *Spoofing:* none new; edits are made as the signed-in person, as in `spec.md` §10.
 - *Tampering:* the browser names a task id, never a path; one file under `<folder>/tasks/` is written, against the
-  blob it was read from. The reparse check stops an input (a title with a newline, a label with YAML in it) adding
-  keys.
+  blob it was read from. The whole-mapping check (§6.2) stops an input (a title with a newline, a label with YAML in
+  it) adding or changing a key; above all `onStatusChange`, which would run a command on a teammate's computer.
 - *Repudiation:* every edit is in `edit_attempt` and the commit.
 - *Information disclosure:* only the project's own task files are read.
 - *Denial of service:* the 64 KB file limit holds for what we write; adding reads file names, not every file.
