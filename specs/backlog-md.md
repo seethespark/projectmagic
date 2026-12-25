@@ -1,7 +1,7 @@
 # Backlog.md task folders (PM42)
 
-**Status:** phase 1 (read-only, §1–§5) is built. Of phase 2 (editing, §6), slice A (change and comment) is built;
-adding and removing are designed and not built.
+**Status:** phase 1 (read-only, §1–§5) is built. Of phase 2 (editing, §6), slices A (change and comment) and B
+(add) are built; removing is designed and not built.
 
 ## 1. What it is for
 
@@ -228,6 +228,13 @@ the ends go; nothing left is `untitled`. Backlog.md doesn't shorten a long name;
 `assignee`, `created_date`, `updated_date`, `labels`, `dependencies` and a `workflow_history` of one entry (`at`,
 `status`), and the text under `## Description` with its
 markers. A file of that name is never overwritten; if main has gained that id meanwhile, the next one is taken.
+
+As built: the numbers are read from the file names on main and on the `projectmagic` branch at the moment of adding,
+and from every id already read from a branch. Nothing locks between that and the commit, so two adds at the same
+moment can give two files one number, as two branches can with Backlog.md itself; the List then says an id is repeated.
+`assignee`, `labels` and `priority` are what the form was given, and `dependencies` is empty. A prefix that isn't one
+to ten letters is refused. From Slack, the description is the report (who raised it, and what they typed, quoted, with
+`<!--` broken so it opens no section), and a bug gets the label `bug`.
 
 ### 6.4 Removing (slice C)
 

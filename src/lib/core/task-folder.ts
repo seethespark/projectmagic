@@ -10,6 +10,8 @@ export interface TaskFolderConfig {
 	statuses: string[];
 	defaultStatus: string;
 	prefix: string;
+	/** `zero_padded_ids`: the fewest digits in an id's number, 0 for none. */
+	padded: number;
 }
 
 export interface TaskFile {
@@ -114,7 +116,8 @@ export function parseTaskFolderConfig(
 		directories: directory ? [directory] : ['backlog', '.backlog'],
 		statuses: known,
 		defaultStatus: text(keys.default_status) ?? known[0],
-		prefix: text(keys.task_prefix) ?? 'task'
+		prefix: text(keys.task_prefix) ?? 'task',
+		padded: /^([1-9]|10)$/.test(text(keys.zero_padded_ids) ?? '') ? Number(keys.zero_padded_ids) : 0
 	};
 }
 

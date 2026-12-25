@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import type postgres from 'postgres';
 import * as m from '#lib/paraglide/messages.js';
 import { AGENT_MARKER, TRACKED_BY } from '#lib/core/scaffold.ts';
+import { ID_FOLDERS } from '#lib/core/task-add.ts';
 import { planFinished, renamedTasks, type TaskSync } from '#lib/core/task-dating.ts';
 import { taskBacklog } from '#lib/core/task-backlog.ts';
 import {
@@ -308,6 +309,22 @@ async function lastCommit(gh: GitHubClient, p: TaskProject, head: string, path: 
 	};
 }
 
+/** The file names in a task folder's id folders at each ref, for a new task's number (§6.3). */
+export async function taskFileNames(
+	gh: GitHubClient,
+	p: TaskProject,
+	refs: string[],
+	dir: string
+): Promise<string[]> {
+	const trees = await objects<{ entries?: { name: string }[] }>(
+		gh,
+		p,
+		refs.flatMap((ref) => ID_FOLDERS.map((f) => `${ref}:${dir}/${f}`)),
+		'... on Tree { entries { name } }'
+	);
+	return trees.flatMap((t) => (t?.entries ?? []).map((e) => e.name));
+}
+
 /** Files a task folder's backlog as a parse, under an id of its own content. */
 async function storeParse(sql: Sql, backlog: StoredBacklog, parserVersion: number) {
 	const json = JSON.stringify(backlog);
@@ -477,6 +494,12 @@ export async function syncTasks(
 	]);
 
 	backlog.taskStatuses = config.statuses;
+	backlog.taskSetup = {
+		dir: listed.dir ?? config.directories[0],
+		prefix: config.prefix,
+		padded: config.padded,
+		status: config.defaultStatus
+	};
 	const oid = await storeParse(sql, backlog, parserVersion);
 
 	// What was not reached keeps what the last sync knew of it.
@@ -497,11 +520,4 @@ export async function syncTasks(
 export async function dropTasksParse(sql: Sql, oid: string): Promise<void> {
 	await sql`delete from cache.blob_parse where oid = ${oid} and kind = 'backlog'
 		and not exists (select 1 from cache.branch_file where oid = ${oid})`;
-}
-
-/** The projects whose tasks are read from a folder, so nothing here writes to them. */
-export async function taskFolderProjects(sql: Sql): Promise<Set<string>> {
-	const rows = await sql<{ project_id: string }[]>`
-		select project_id from cache.branch_file where path = ${TASKS_PATH}`;
-	return new Set(rows.map((r) => String(r.project_id)));
 }

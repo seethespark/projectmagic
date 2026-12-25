@@ -25,6 +25,8 @@
 	// Another branch's files are only looked at (PM37).
 	const on = $derived(data.switcher?.current ?? null);
 	const canEdit = $derived(page.data.project.canEdit && !on);
+	// A Backlog.md folder takes new tasks, though nothing else here (PM42).
+	const canAdd = $derived(canEdit || (page.data.project.canAddTasks && !on));
 	const base = $derived(page.data.project.base as string);
 	// Filters live in the page and are mirrored in the URL, so a filtered list can be shared.
 	let status = $state(page.url.searchParams.get('status') ?? '');
@@ -199,12 +201,14 @@
 					onchange={(v) => filter('for', v)}
 				/>
 			</FilterBar>
-			{#if canEdit}
+			{#if canAdd}
 				<a class="button" href="{base}/new"
 					><span class="wide">{m.ui_list_add()} </span><span class="narrow"
 						>+
 					</span>{m.ui_list_item()}</a
 				>
+			{/if}
+			{#if canEdit}
 				<a class="button" href="{base}/new?bug=1"
 					><span class="wide">{m.ui_list_add()} </span><span class="narrow"
 						>+

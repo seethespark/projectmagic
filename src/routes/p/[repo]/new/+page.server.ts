@@ -1,3 +1,5 @@
+import { newTask, type NewTaskValues } from '#lib/core/task-edit.ts';
+import { addTask } from '#lib/server/task-edits.ts';
 import { bugsPosition } from '#lib/core/bugs.ts';
 import { checkId, suggestId, type Op, type Position } from '#lib/core/splice.ts';
 import { DEFAULT_TYPE, updateMeta } from '#lib/core/meta.ts';
@@ -16,7 +18,11 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	void params.repo; // a dependency, so moving between projects re-runs this load
 	const s = await projectState({ locals, params });
 	if (!s.hasBacklog) error(404, errorBody('project.no_backlog'));
-	if (s.readOnly) error(403, errorBody('item.read_only'));
+	// Tasks from a Backlog.md folder have a form of their own (PM42 §6.3).
+	if (s.readOnly) {
+		if (!s.taskSetup) error(403, errorBody('item.read_only'));
+		return { task: true as const };
+	}
 	// `?bug=1` starts a bug in the bugs file, with its own prefix (PM29).
 	// Without a bugs file the bug goes in the backlog, with `Type: bug`.
 	const bugs = url.searchParams.get('bug') === '1';
@@ -42,6 +48,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const hasSection = s.sections.some((x) => !x.file);
 	const listed = s.sections.map((x) => ({ index: x.index, title: x.titleText }));
 	return {
+		task: null,
 		values,
 		suggested,
 		bugs,
@@ -64,12 +71,34 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 export const actions: Actions = {
 	default: async ({ locals, params, request }) => {
 		const form = await request.formData();
-		const v = readItemForm(form);
-		const section = Number(form.get('section'));
-		const at = form.get('at') === 'start' ? ('start' as const) : ('end' as const);
 		const s = await loadProjectState(locals.project!.id, {
 			pending: await edits.batching(locals.user!, locals.project!)
 		});
+		if (s.readOnly) {
+			const field = (name: string) => String(form.get(name) ?? '');
+			const task: NewTaskValues = {
+				title: field('title'),
+				description: field('description'),
+				assignees: field('assignees'),
+				priority: field('priority'),
+				labels: field('labels')
+			};
+			try {
+				const result = await addTask(
+					locals.user!,
+					locals.project!,
+					newTask(task),
+					s.taskSetup,
+					s.usedIds
+				);
+				return respond(result, `/p/${params.repo}/i/${encodeURIComponent(result.id)}`, { task });
+			} catch (e) {
+				return asMessage(e, { task });
+			}
+		}
+		const v = readItemForm(form);
+		const section = Number(form.get('section'));
+		const at = form.get('at') === 'start' ? ('start' as const) : ('end' as const);
 		const bad = problems(v) ?? checkId(v.id, s.usedIds);
 		if (bad) return fail(400, { values: v, message: bad, reauth: false });
 		// A name in the Epic field starts a new epic (PM1): declare it, then use its id.

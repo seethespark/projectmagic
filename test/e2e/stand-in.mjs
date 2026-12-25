@@ -11,12 +11,14 @@ import { dirname } from 'node:path';
 const PEOPLE = {
 	'ada-demo': { id: 900001, name: 'Ada Admin' },
 	'bo-demo': { id: 900002, name: 'Bo Editor' },
-	'fay-e2e': { id: 910001, name: 'Fay Founder' }
+	'fay-e2e': { id: 910001, name: 'Fay Founder' },
+	'gus-e2e': { id: 920001, name: 'Gus Grower' }
 };
 /** The seed's installation (src/lib/server/seed.ts), and one Fay makes on her own account. */
 const INSTALLATIONS = [
 	{ id: 900000, login: 'acme-demo', accountId: 900010, type: 'Organization', owner: 'ada-demo' },
-	{ id: 910000, login: 'fay-e2e', accountId: 910001, type: 'User', owner: 'fay-e2e' }
+	{ id: 910000, login: 'fay-e2e', accountId: 910001, type: 'User', owner: 'fay-e2e' },
+	{ id: 920000, login: 'gus-e2e', accountId: 920001, type: 'User', owner: 'gus-e2e' }
 ];
 /** Where the emails it was given to send are written, for the tests to read. */
 const MAIL = process.env.E2E_MAIL;
@@ -107,8 +109,34 @@ const REPOS = [
 		'README.md': '# Kiln\n',
 		'backlog.md':
 			'# Backlog\n\n## Now\n\n### KI1 Glaze recipes\n**Status:** built · **Size:** S\n\nKeep each glaze with its firing temperature.\n'
+	}),
+	// Tasks in a Backlog.md folder (PM42).
+	new Repo(920100, 'gus-e2e', 'tray', {
+		'backlog/config.yml': 'statuses: ["To Do", "In Progress", "Done"]\n',
+		'backlog/tasks/task-1 - Sow-beans.md':
+			"---\nid: TASK-1\ntitle: Sow beans\nstatus: To Do\nassignee: []\ncreated_date: '2026-10-01'\nlabels: []\ndependencies: []\n---\n\n## Acceptance Criteria\n<!-- AC:BEGIN -->\n- [ ] #1 Soaked overnight\n<!-- AC:END -->\n"
 	})
 ];
+
+/** A folder at a commit as GraphQL gives a tree, or null. Its id changes with anything under it. */
+function tree(files, dir, deep = true) {
+	const under = Object.keys(files).filter((f) => f.startsWith(`${dir}/`));
+	if (!under.length) return null;
+	const names = new Set(under.map((f) => f.slice(dir.length + 1).split('/')[0]));
+	return {
+		entries: [...names].map((name) => {
+			const path = `${dir}/${name}`;
+			if (files[path] !== undefined) return { name, type: 'blob', oid: blobOid(files[path]) };
+			const inside = Object.entries(files).filter(([f]) => f.startsWith(`${path}/`));
+			return {
+				name,
+				type: 'tree',
+				oid: blobOid(JSON.stringify(inside)),
+				object: deep ? tree(files, path, false) : null
+			};
+		})
+	};
+}
 const repoOf = (owner, name) => REPOS.find((r) => r.owner === owner && r.name === name);
 const reposOf = (login) => REPOS.filter((r) => r.owner === login);
 
@@ -174,7 +202,8 @@ function graphql({ query, variables }) {
 		/(\w+): object\((oid|expression): ("[^"]*")\)/g
 	)) {
 		const v = JSON.parse(value);
-		if (by === 'oid') {
+		// A blob may be asked for by its id either way.
+		if (by === 'oid' || !v.includes(':')) {
 			const text = repo.blobs.get(v);
 			out[alias] = repo.commits.has(v)
 				? { associatedPullRequests: { nodes: [] } }
@@ -183,8 +212,9 @@ function graphql({ query, variables }) {
 					: { text };
 		} else {
 			const [sha, path] = [v.slice(0, v.indexOf(':')), v.slice(v.indexOf(':') + 1)];
-			const text = repo.at(sha)?.files[path];
-			out[alias] = text === undefined ? null : { oid: blobOid(text) };
+			const files = repo.at(sha)?.files ?? {};
+			const text = files[path];
+			out[alias] = text === undefined ? tree(files, path) : { oid: blobOid(text), text };
 		}
 	}
 	return Object.keys(out).length

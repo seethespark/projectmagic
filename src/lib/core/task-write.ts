@@ -338,6 +338,76 @@ function rewrite(
 	return bom + out.replaceAll('\n', eol);
 }
 
+export interface NewTask {
+	id: string;
+	title: string;
+	status: string;
+	assignees: string[];
+	labels: string[];
+	priority: string;
+	description: string;
+}
+
+const yamlList = (key: string, values: string[]) =>
+	values.length ? [`${key}:`, ...values.map((v) => `  - ${scalar(v)}`)] : [`${key}: []`];
+
+function created(t: NewTask, now: Date): string {
+	const title = t.title.trim() || refuse('value');
+	const second = now.toISOString().slice(0, 19) + 'Z';
+	const clean = (values: string[]) => values.map((v) => v.trim()).filter(Boolean);
+	const [assignee, labels, priority] = [clean(t.assignees), clean(t.labels), t.priority.trim()];
+	const description = t.description.replace(/\r\n?/g, '\n').trim();
+	if (markers(description)) refuse('markers');
+	const expected: Mapping = {
+		id: t.id,
+		title,
+		status: t.status,
+		assignee,
+		created_date: second,
+		updated_date: second,
+		labels,
+		dependencies: [],
+		...(priority ? { priority } : {}),
+		workflow_history: [{ at: second, status: t.status }]
+	};
+	const yaml = [
+		`id: ${scalar(t.id)}`,
+		`title: ${scalar(title)}`,
+		`status: ${scalar(t.status)}`,
+		...yamlList('assignee', assignee),
+		`created_date: ${scalar(second)}`,
+		`updated_date: ${scalar(second)}`,
+		...yamlList('labels', labels),
+		'dependencies: []',
+		...(priority ? [`priority: ${scalar(priority)}`] : []),
+		'workflow_history:',
+		`  - at: ${scalar(second)}`,
+		`    status: ${scalar(t.status)}`
+	].join('\n');
+	const body = [
+		'## Description',
+		'',
+		'<!-- SECTION:DESCRIPTION:BEGIN -->',
+		...(description ? [description] : []),
+		'<!-- SECTION:DESCRIPTION:END -->'
+	].join('\n');
+	const out = `---\n${yaml}\n---\n\n${body}\n`;
+	const after = out.match(FRONT_MATTER) ?? refuse('check');
+	if (canonical(mapping(after[1])) !== canonical(expected)) refuse('check');
+	if (size(out) > MAX_TASK_BYTES || size(after[1]) > MAX_YAML_BYTES) refuse('size');
+	return out;
+}
+
+/** A new task's file, checked as an edit is: it holds what was asked for and no other key. */
+export function writeNewTask(t: NewTask, now: Date): TaskWrite {
+	try {
+		return { ok: true, text: created(t, now) };
+	} catch (e) {
+		if (e instanceof Refused) return { ok: false, reason: e.reason };
+		throw e;
+	}
+}
+
 /** The file with the change made, unchanged if nothing differs, or why it can't be. */
 export function writeTask(
 	source: string,

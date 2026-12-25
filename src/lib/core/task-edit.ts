@@ -36,6 +36,23 @@ export const taskValues = (t: TaskInfo): TaskValues => ({
 	body: t.body
 });
 
+export interface NewTaskValues {
+	title: string;
+	description: string;
+	assignees: string;
+	priority: string;
+	labels: string;
+}
+
+/** A new task's form as what its file takes. */
+export const newTask = (v: NewTaskValues) => ({
+	title: unix(v.title),
+	description: unix(v.description),
+	assignees: lines(v.assignees),
+	priority: unix(v.priority),
+	labels: lines(v.labels)
+});
+
 /** The values a form says it opened with, or null if it doesn't say. */
 export function openedValues(json: string): TaskValues | null {
 	try {

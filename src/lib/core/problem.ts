@@ -79,6 +79,8 @@ export const CODES = [
 	'task.old_comments',
 	'task.open_criteria',
 	'task.not_saved',
+	'task.prefix',
+	'task.exists',
 	'branch.not_found',
 	'doc.not_found',
 	'file.not_on_branch',

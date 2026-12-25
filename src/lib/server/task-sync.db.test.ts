@@ -25,6 +25,13 @@ vi.mock('./plans.ts', async (actual) => {
 		}
 	};
 });
+vi.mock('./github-app.ts', async (actual) => ({
+	...(await actual<typeof import('./github-app.ts')>()),
+	installationClient: () => ({
+		...gh,
+		send: (...a: Parameters<GitHubClient['send']>) => writer(...a)
+	})
+}));
 const asked = vi.fn();
 vi.mock('./sync-runner.ts', async (actual) => ({
 	...(await actual<typeof import('./sync-runner.ts')>()),
@@ -39,10 +46,11 @@ const { syncTasks } = await import('./task-sync.ts');
 const { PARSER_VERSION } = await import('./sync.ts');
 const { loadProjectState } = await import('./project-state.ts');
 const { edit } = await import('./edits.ts');
-const { raisable } = await import('./slack-raise.ts');
+const { raisable, raiseFromSlack } = await import('./slack-raise.ts');
 const { userById } = await import('./users.ts');
 const { tenantsOf } = await import('./tenants.ts');
 const { allProjects } = await import('./projects.ts');
+const { formatId } = await import('#lib/core/ids.ts');
 const layout = await import('../../routes/p/[repo]/+layout.server.ts');
 const epicsPage = await import('../../routes/p/[repo]/epics/+page.server.ts');
 const newPage = await import('../../routes/p/[repo]/new/+page.server.ts');
@@ -302,7 +310,7 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 			and not exists (select 1 from cache.branch_file f where f.oid = ${read!.oid})`;
 	});
 
-	it('is not offered for raising, adding, editing or accepting', async () => {
+	it('offers adding, raising and editing, and no accepting', async () => {
 		const [u] = await sql!`
 			insert into account (github_id, github_login, refresh_token_enc)
 			values (1, 'ana', 'x') returning account_id as id`;
@@ -312,17 +320,18 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		await sql!`insert into slack_installation (tenant_id, slack_team_id, slack_team_name, bot_token_enc, origin)
 			select tenant_id, 'T0', 'Acme', 'x', 'https://x.test' from project`;
 		await state();
-		expect(await raisable(user, 'T0')).toEqual([]);
+		expect(await raisable(user, 'T0')).toHaveLength(1);
 		const shell = (await layout.load(await event())) as { project: Record<string, unknown> };
 		expect(shell.project).toMatchObject({
 			readOnly: true,
 			canEdit: false,
+			canAddTasks: true,
 			canAccept: false,
 			taskFolderIgnored: false
 		});
 		expect(await epicsPage.load(await event())).toMatchObject({ addTo: [] });
 		const refused = { status: 403, body: { code: 'item.read_only' } };
-		await expect(newPage.load(await event())).rejects.toMatchObject(refused);
+		expect(await newPage.load(await event())).toEqual({ task: true });
 		// A task's own form is offered (§6); a finished task's file isn't changed.
 		expect(await editPage.load(await event({ id: 'BACK-2' }))).toMatchObject({
 			task: { values: { status: 'In Progress' }, statuses: ['To Do', 'In Progress', 'Done'] }
@@ -472,6 +481,59 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		expect(calls).toContain('DELETE git/refs/heads/projectmagic');
 		expect((await failures()).length).toBe(before);
 		files = folder;
+	});
+
+	const added = async (fields: Record<string, string>) =>
+		ran(async () => newPage.actions.default(await post('', fields)));
+
+	it('adds a task with the next number, from main, the edits branch and every branch read', async () => {
+		// Numbers held by files we don't show count too.
+		files = { ...files, 'backlog/archive/tasks/back-40 - old.md': task('BACK-40', 'Done') };
+		files = { ...files, 'backlog/config.yml': 'task_prefix: back\n' };
+		await sync();
+		const puts = writing();
+		const done = await added({ title: 'New: thing', description: 'Why', assignees: 'ann\n@bo' });
+		expect(done).toMatchObject(saved('BACK-41'));
+		expect(puts).toHaveLength(1);
+		expect(puts[0]).toMatchObject({
+			path: 'backlog/tasks/back-41 - New-thing.md',
+			sha: undefined,
+			message: 'Backlog: add BACK-41'
+		});
+		expect(puts[0].text).toContain("title: 'New: thing'\nstatus: To Do\n");
+		expect(puts[0].text).toContain("assignee:\n  - ann\n  - '@bo'\n");
+	});
+
+	it('never overwrites a file, and takes no empty title', async () => {
+		const puts = writing();
+		const inner = writer;
+		writer = ((method: string, url: string, body?: unknown) =>
+			method === 'GET' && url.includes('/contents/')
+				? Promise.resolve({ status: 200, body: { sha: 'x', content: '' } })
+				: inner(method as never, url, body as never)) as GitHubClient['send'];
+		expect(await added({ title: 'Taken' })).toMatchObject({ status: 403 });
+		expect(await added({ title: ' ' })).toMatchObject({ status: 400 });
+		expect(puts).toEqual([]);
+	});
+
+	it('raises a task from Slack, a bug labelled, with nothing that opens a section', async () => {
+		const puts = writing();
+		const said = await raiseFromSlack(
+			user,
+			'T0',
+			{
+				project: formatId('project', project),
+				type: 'bug',
+				title: 'It breaks',
+				detail: 'See <!-- AC:BEGIN --> here',
+				link: null
+			},
+			'https://x.test'
+		);
+		expect(said).toContain('https://x.test/p/r/i/BACK-');
+		expect(puts[0].path).toMatch(/^backlog\/tasks\/back-\d+ - It-breaks\.md$/);
+		expect(puts[0].text).toContain('labels:\n  - bug\n');
+		expect(puts[0].text).toContain('> See <! -- AC:BEGIN --> here');
 	});
 
 	it('refuses a file that now holds another task, and asks for a sync', async () => {

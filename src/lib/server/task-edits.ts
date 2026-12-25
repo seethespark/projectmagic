@@ -4,7 +4,25 @@ import { createHash } from 'node:crypto';
 import { columnStatus } from '#lib/core/task-edit.ts';
 import { editablePath } from '#lib/core/task-backlog.ts';
 import { parseTaskFile } from '#lib/core/task-folder.ts';
-import { writeTask, type TaskChange, type TaskWrite } from '#lib/core/task-write.ts';
+import {
+	writeNewTask,
+	writeTask,
+	type NewTask,
+	type TaskChange,
+	type TaskWrite
+} from '#lib/core/task-write.ts';
+import {
+	newTaskId,
+	newTaskPath,
+	nextTaskNumber,
+	usablePrefix,
+	type TaskSetup
+} from '#lib/core/task-add.ts';
+import { EDIT_BRANCH } from '#lib/core/branchref.ts';
+import { parseConfig } from '#lib/core/config.ts';
+import { installationClient } from './github-app.ts';
+import { taskFileNames } from './task-sync.ts';
+import { db } from './db.ts';
 import { SpliceError } from '#lib/core/splice.ts';
 import { sayCode } from '#lib/text.ts';
 import { problem } from '#lib/core/problem.ts';
@@ -115,4 +133,51 @@ export async function editTask(
 			syncInBackground(project.id, 'edit');
 		throw e;
 	}
+}
+
+/**
+ * Adds a task (§6.3). The number comes from the folder's file names on main and on the edits branch
+ * as they are now, and every id already read from a branch. Two adds at the same moment can still
+ * take one number, in two files, as two branches can with Backlog.md itself.
+ */
+export async function addTask(
+	user: SessionUser,
+	project: ProjectRow,
+	task: Omit<NewTask, 'id' | 'status'>,
+	setup: TaskSetup | null,
+	usedIds: string[]
+): Promise<WriteResult & { id: string; lagging?: boolean }> {
+	if (!setup || !(await planOf(project.tenantId)).flags.backlog_md)
+		throw new WriteError(sayCode('item.read_only'));
+	if (!usablePrefix(setup.prefix)) throw new WriteError(sayCode('task.prefix'));
+	const [row] = await db()<{ main: string | null }[]>`
+		select config_json->>'main' as main from project where project_id = ${project.id}`;
+	const main =
+		row?.main ?? parseConfig(null, { name: project.repo, defaultBranch: 'main' }).config.main;
+	const names = await taskFileNames(
+		installationClient(project.installationId),
+		project,
+		[main, EDIT_BRANCH],
+		setup.dir
+	);
+	const id = newTaskId(setup, nextTaskNumber(setup.prefix, names, usedIds));
+	const path = newTaskPath(setup, id, task.title);
+	// A folder that steers agents or workflows is never written, whatever their config says.
+	if (!editablePath(path)) throw new WriteError(sayCode('item.read_only'));
+	const made = writeNewTask({ ...task, id, status: setup.status }, new Date());
+	if (!made.ok) throw new WriteError(sayCode(REFUSALS[made.reason]));
+	const result = await editFileAs(
+		user,
+		project,
+		path,
+		{
+			create: '',
+			onlyNew: sayCode('task.exists'),
+			apply: () => made.text,
+			describe: () => `Backlog: add ${id}`
+		},
+		null,
+		{ op: 'add', item: id }
+	);
+	return { ...result, id };
 }
