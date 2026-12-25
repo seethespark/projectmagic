@@ -81,6 +81,7 @@ export const CODES = [
 	'task.not_saved',
 	'task.prefix',
 	'task.exists',
+	'task.archived_already',
 	'branch.not_found',
 	'doc.not_found',
 	'file.not_on_branch',

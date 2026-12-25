@@ -536,6 +536,74 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		expect(puts[0].text).toContain('> See <! -- AC:BEGIN --> here');
 	});
 
+	/** As `writing`, with the Git data API a move goes through. */
+	function moving(refuseFirst = false) {
+		writing();
+		const commits: { message?: string; tree?: unknown[]; forced?: boolean }[] = [];
+		const inner = writer;
+		let branch = false;
+		let refuse = refuseFirst;
+		writer = (async (method: string, url: string, body?: Record<string, unknown>) => {
+			if (url.endsWith('/git/refs') && method === 'POST') branch = true;
+			if (url.endsWith('/git/ref/heads/projectmagic') && branch)
+				return { status: 200, body: { object: { sha: head } } };
+			if (url.includes('/git/commits/')) return { status: 200, body: { tree: { sha: 'tree0' } } };
+			if (url.endsWith('/git/trees')) {
+				commits.push({ tree: body!.tree as unknown[] });
+				return { status: 201, body: { sha: 'tree1' } };
+			}
+			if (url.endsWith('/git/commits')) {
+				commits.at(-1)!.message = body!.message as string;
+				return { status: 201, body: { sha: 'e2' } };
+			}
+			if (url.endsWith('/git/refs/heads/projectmagic') && method === 'PATCH') {
+				commits.at(-1)!.forced = body!.force as boolean;
+				const status = refuse ? 422 : 200;
+				refuse = false;
+				return { status, body: {} };
+			}
+			return inner(method as never, url, body);
+		}) as GitHubClient['send'];
+		return commits;
+	}
+	const remove = async (id: string, base: string) =>
+		ran(async () => editPage.actions.remove(await post(id, { confirm: 'yes', base })));
+
+	it('archives an open task in one commit, again if the branch moved', async () => {
+		const commits = moving(true);
+		const { base } = await opened('BACK-2');
+		expect(await remove('BACK-2', base)).toMatchObject({ status: 303, location: '/p/r' });
+		const file = { mode: '100644', type: 'blob' };
+		expect(commits).toHaveLength(2);
+		expect(commits[1]).toEqual({
+			message: 'Backlog: remove BACK-2',
+			tree: [
+				{ path: 'backlog/archive/tasks/back-2 - b.md', ...file, sha: base },
+				{ path, ...file, sha: null }
+			],
+			forced: false
+		});
+	});
+
+	it('moves a done task to completed, and nothing that changed since or is there already', async () => {
+		const folder = files;
+		files = { ...files, [path]: files[path].replace('status: In Progress', 'status: Done') };
+		let commits = moving();
+		expect(await remove('BACK-2', oid(files[path]))).toMatchObject({ status: 303 });
+		expect(commits[0].tree).toContainEqual(
+			expect.objectContaining({ path: 'backlog/completed/back-2 - b.md' })
+		);
+
+		commits = moving();
+		expect(await remove('BACK-2', 'a'.repeat(40))).toMatchObject({ status: 403 });
+		expect(commits).toEqual([]);
+		files = { ...files, 'backlog/completed/back-2 - b.md': 'x' };
+		commits = moving();
+		expect(await remove('BACK-2', oid(files[path]))).toMatchObject({ status: 403 });
+		expect(commits).toEqual([]);
+		files = folder;
+	});
+
 	it('refuses a file that now holds another task, and asks for a sync', async () => {
 		const puts = writing();
 		const folder = files;

@@ -97,6 +97,9 @@ export interface FileChange {
 	onlyNew?: string;
 	/** What to say when the file isn't there. */
 	gone?: string;
+	/** Set to move the file, its bytes unchanged, rather than rewrite it: where to, from the text.
+	 * `apply` is then not used. `taken` says why when a file is there already. */
+	move?: { to(text: string): string; taken: string };
 }
 
 /** An edit to the backlog as a change to its file. */
@@ -220,9 +223,16 @@ export async function applyChange(
 	let message: string;
 	let baseOid: string;
 	for (let attempt = 0; ; attempt++) {
+		// A move reads and builds on one commit, so a change made meanwhile is never dropped.
+		let at: string = EDIT_BRANCH;
+		if (change.move) {
+			const head = await gh.send<Ref>('GET', `${repo}/git/ref/heads/${EDIT_BRANCH}`);
+			if (!ok(head.status)) return cleanup(refusal(head.status, head.body, m.doing_read_branch()));
+			at = head.body.object.sha;
+		}
 		const file = await gh.send<Contents>(
 			'GET',
-			`${repo}/contents/${t.path.split('/').map(enc).join('/')}?ref=${EDIT_BRANCH}`
+			`${repo}/contents/${t.path.split('/').map(enc).join('/')}?ref=${at}`
 		);
 		const missing = file.status === 404 && change.create !== undefined;
 		if (file.status === 404 && change.gone)
@@ -241,16 +251,39 @@ export async function applyChange(
 		}
 		let next: string;
 		try {
-			next = change.apply(text);
+			next = change.move ? change.move.to(text) : change.apply(text);
 		} catch (e) {
 			// Nothing is committed, so a branch made for this goes again (§10.2).
 			await cleanup({ kind: 'unchanged' });
 			if (e instanceof SpliceError) throw new WriteError(e.message);
 			throw e;
 		}
-		if (next === text) return cleanup({ kind: 'unchanged' });
+		if (!change.move && next === text) return cleanup({ kind: 'unchanged' });
 		message = change.describe(text);
 		if (t.forSomeone) message = plainMessage(message);
+
+		if (change.move) {
+			const there = await gh.send(
+				'GET',
+				`${repo}/contents/${next.split('/').map(enc).join('/')}?ref=${at}`
+			);
+			if (there.status !== 404)
+				return cleanup(
+					ok(there.status)
+						? { kind: 'refused', detail: change.move.taken }
+						: refusal(there.status, there.body, m.doing_read_file({ path: next }))
+				);
+			const said = t.forSomeone ? `${message}\n\n${t.forSomeone.note()}` : message;
+			const moved = await moveFile(gh, repo, at, t.path, next, baseOid, said);
+			if ('sha' in moved) {
+				commit = moved.sha;
+				await t.wrote?.(commit);
+				break;
+			}
+			// The branch moved on: read it again.
+			if (moved.status === 422 && attempt < 2) continue;
+			return cleanup(refusal(moved.status, moved.body, m.doing_commit({ path: t.path })));
+		}
 
 		const put = await gh.send<{ commit: { sha: string } }>(
 			'PUT',
@@ -330,6 +363,41 @@ export async function applyChange(
 		};
 	}
 	return { kind: 'pending', commit, pr: pr.number, message, baseOid, reason: 'auto_merge is off' };
+}
+
+/** One commit on the edits branch that moves a blob, from the head it was read at (PM42 §6.4). */
+async function moveFile(
+	gh: GitHubClient,
+	repo: string,
+	head: string,
+	from: string,
+	to: string,
+	blob: string,
+	message: string
+): Promise<{ sha: string } | { status: number; body: unknown }> {
+	const parent = await gh.send<{ tree: { sha: string } }>('GET', `${repo}/git/commits/${head}`);
+	if (!ok(parent.status)) return parent;
+	const file = { mode: '100644', type: 'blob' };
+	const tree = await gh.send<{ sha: string }>('POST', `${repo}/git/trees`, {
+		base_tree: parent.body.tree.sha,
+		tree: [
+			{ path: to, ...file, sha: blob },
+			{ path: from, ...file, sha: null }
+		]
+	});
+	if (!ok(tree.status)) return tree;
+	const made = await gh.send<{ sha: string }>('POST', `${repo}/git/commits`, {
+		message,
+		tree: tree.body.sha,
+		parents: [head]
+	});
+	if (!ok(made.status)) return made;
+	// Not forced: refused if the branch has moved since `head`.
+	const ref = await gh.send('PATCH', `${repo}/git/refs/heads/${EDIT_BRANCH}`, {
+		sha: made.body.sha,
+		force: false
+	});
+	return ok(ref.status) ? { sha: made.body.sha } : ref;
 }
 
 /** The PR's body: the edits it holds, newest last (§10.3 step 5). */

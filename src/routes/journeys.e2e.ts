@@ -170,7 +170,7 @@ test('the platform admin makes an agent, which reads counts and no names', async
 	expect((await get('deploys')).status()).toBe(200);
 });
 
-test('a team with a Backlog.md folder adds a task, and finishes one on the Board', async ({
+test('a team with a Backlog.md folder adds a task, finishes one on the Board and removes one', async ({
 	page
 }) => {
 	// Task folders are off until a platform admin turns the flag on.
@@ -217,4 +217,12 @@ test('a team with a Backlog.md folder adds a task, and finishes one on the Board
 	await done.dispatchEvent('drop', { dataTransfer: held });
 	await page.getByRole('button', { name: en.ui_task_finish, exact: true }).click();
 	await expect(done.locator('[data-id="TASK-1"]')).toBeVisible({ timeout: 20_000 });
+
+	// Removing an open task moves its file to the archive, which isn't read.
+	await page.goto('/p/tray/i/TASK-2/edit', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Remove TASK-2' }).click();
+	await page.getByRole('checkbox', { name: en.project_mean_it }).check();
+	await page.getByRole('button', { name: 'Remove TASK-2' }).click();
+	await page.waitForURL(/\/p\/tray(\?|$)/, { timeout: 20_000 });
+	await expect(page.getByText('Net all the brassicas')).toHaveCount(0);
 });

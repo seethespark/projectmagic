@@ -14,7 +14,7 @@ import {
 	type TaskValues
 } from '#lib/core/task-edit.ts';
 import { diffLines } from '#lib/core/diff.ts';
-import { editTask } from '#lib/server/task-edits.ts';
+import { editTask, removeTask } from '#lib/server/task-edits.ts';
 import type { ProjectState } from '#lib/core/state.ts';
 import { updateMeta, type Status } from '#lib/core/meta.ts';
 import { edits } from '#lib/server/edits.ts';
@@ -388,7 +388,20 @@ export const actions: Actions = {
 		if (form.get('confirm') !== 'yes')
 			return fail(400, { message: sayCode('form.tick_to_confirm'), reauth: false });
 		const mode = form.get('mode');
-		const { it } = await context(locals, params.id);
+		const { s, it } = await context(locals, params.id);
+		if (it.task && s.readOnly) {
+			try {
+				const result = await removeTask(locals.user!, locals.project!, {
+					id: it.id,
+					path: it.task.path,
+					base: String(form.get('base') ?? ''),
+					statuses: s.taskStatuses
+				});
+				return respond(result, `/p/${params.repo}`);
+			} catch (e) {
+				return asMessage(e);
+			}
+		}
 		const op: Op =
 			mode === 'done'
 				? {

@@ -32,6 +32,7 @@ class Repo {
 	commits = new Map();
 	refs = new Map();
 	pulls = [];
+	trees = new Map();
 	blobs = new Map();
 	constructor(id, owner, name, files) {
 		Object.assign(this, { id, owner, name });
@@ -238,6 +239,22 @@ function repository(repo, method, path, query, body) {
 	}
 	if ((m = path.match(/^\/git\/ref\/heads\/(.+)$/)) && method === 'GET')
 		return repo.refs.has(m[1]) ? json(200, { object: { sha: repo.refs.get(m[1]) } }) : missing();
+	// The Git data API, for a move in one commit. A tree is held until a commit names it.
+	if ((m = path.match(/^\/git\/commits\/(\w+)$/)) && method === 'GET')
+		return repo.commits.has(m[1]) ? json(200, { tree: { sha: m[1] } }) : missing();
+	if (path === '/git/trees' && method === 'POST') {
+		const files = { ...repo.commits.get(body.base_tree).files };
+		for (const f of body.tree)
+			if (f.sha === null) delete files[f.path];
+			else files[f.path] = repo.blobs.get(f.sha);
+		const sha = `tree${repo.trees.size}`;
+		repo.trees.set(sha, files);
+		return json(201, { sha });
+	}
+	if (path === '/git/commits' && method === 'POST')
+		return json(201, {
+			sha: repo.commit(body.parents, repo.trees.get(body.tree), body.message)
+		});
 	if (path === '/git/refs' && method === 'POST') {
 		const name = body.ref.replace('refs/heads/', '');
 		if (repo.refs.has(name)) return json(422, { message: 'Reference already exists' });
@@ -246,7 +263,13 @@ function repository(repo, method, path, query, body) {
 	}
 	if ((m = path.match(/^\/git\/refs\/heads\/(.+)$/))) {
 		if (method === 'DELETE') return repo.refs.delete(m[1]) ? json(204) : missing();
-		if (method === 'PATCH') return repo.refs.set(m[1], body.sha) && json(200, {});
+		if (method === 'PATCH') {
+			if (!body.force && !repo.ancestors(body.sha).has(repo.refs.get(m[1])))
+				return json(422, { message: 'Update is not a fast forward' });
+			repo.refs.set(m[1], body.sha);
+			for (const p of repo.pulls) if (p.state === 'open' && p.branch === m[1]) p.head = body.sha;
+			return json(200, {});
+		}
 	}
 	if ((m = path.match(/^\/compare\/(.+)\.\.\.(.+)$/))) return json(200, repo.compare(m[1], m[2]));
 	if (path === '/contents' && method === 'GET')

@@ -193,12 +193,12 @@ export async function editFileAs(
 	path: string,
 	change: FileChange,
 	base: string | null,
-	log: { op: 'add' | 'edit' | 'comment'; item: string }
+	log: { op: 'add' | 'edit' | 'comment' | 'remove'; item: string }
 ): Promise<WriteResult & { lagging?: boolean }> {
 	const t = await targetAt(project, path);
 	const result = await perform(user, project, t, (gh, t) => applyChange(gh, t, change, base), log);
 	if (result.kind === 'merged' || result.kind === 'pending')
-		await countEvent('item.changed', log.op);
+		await countEvent('item.changed', log.op === 'remove' ? 'other' : log.op);
 	return result;
 }
 

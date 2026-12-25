@@ -15,6 +15,7 @@ import {
 	newTaskId,
 	newTaskPath,
 	nextTaskNumber,
+	removedPath,
 	usablePrefix,
 	type TaskSetup
 } from '#lib/core/task-add.ts';
@@ -180,4 +181,44 @@ export async function addTask(
 		{ op: 'add', item: id }
 	);
 	return { ...result, id };
+}
+
+/**
+ * Removes a task as Backlog.md's archive does (§6.4): its file moves, unchanged, to `completed/`
+ * when done and `archive/tasks/` otherwise. `base` is the blob the person was looking at.
+ */
+export async function removeTask(
+	user: SessionUser,
+	project: ProjectRow,
+	task: { id: string; path: string; base: string; statuses: string[] }
+): Promise<WriteResult & { lagging?: boolean }> {
+	if (!editablePath(task.path) || !(await planOf(project.tenantId)).flags.backlog_md)
+		throw new WriteError(sayCode('item.read_only'));
+	const result = await editFileAs(
+		user,
+		project,
+		task.path,
+		{
+			gone: sayCode('task.moved'),
+			current: blobOid,
+			apply: (text) => text,
+			move: {
+				taken: sayCode('task.archived_already'),
+				to: (text) => {
+					const read = parseTaskFile(text, { folder: 'tasks', statuses: task.statuses });
+					if (!read.ok) throw new SpliceError(problem('task.unreadable'));
+					if (read.task.id !== task.id) throw new SpliceError(problem('task.moved'));
+					return removedPath(task.path, read.task.done);
+				}
+			},
+			describe: () => `Backlog: remove ${task.id}`
+		},
+		task.base,
+		{ op: 'remove', item: task.id }
+	);
+	// Changed or gone since they looked: nothing moved, and our copy is behind.
+	const gone = result.kind === 'refused' && result.detail === sayCode('task.moved');
+	if (result.kind !== 'conflict' && !gone) return result;
+	syncInBackground(project.id, 'edit');
+	return { kind: 'refused', detail: sayCode('task.moved') };
 }

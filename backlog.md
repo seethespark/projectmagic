@@ -1156,8 +1156,15 @@ far it got; `syncNow()` returns `failed`; a run with a failed step answers 500 f
 failed project or digest is its own problem (PM50, PM54) rather than failing its step, so nothing is
 reported twice. Suspended installations are skipped. *Run the cron now* is on the Operations tab.
 
+### PM103 A task waiting to merge can't be opened
+**Status:** todo · **Size:** S · **Type:** feature · **For:** agent
+
+In a Backlog.md project, a task added while its pull request waits (`auto_merge: false`, a required review, or someone
+with no GitHub account) isn't in the List, and its page is a 404 once the "just added" message has gone. A `backlog.md`
+item does the same, but here every add by someone with no GitHub account waits. From the review of PR #238.
+
 ### PM42 Read other task formats
-**Status:** in progress · **Size:** L · **Type:** feature · **For:** agent · **Branch:** `feat/pm42-task-add`
+**Status:** in progress · **Size:** L · **Type:** feature · **For:** agent · **Branch:** `feat/pm42-task-remove`
 
 From the critical review of 2026-10-21. Moved up on 2026-12-16: a team should see value before
 adopting the conventions.

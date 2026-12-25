@@ -1,7 +1,7 @@
 # Backlog.md task folders (PM42)
 
-**Status:** phase 1 (read-only, §1–§5) is built. Of phase 2 (editing, §6), slices A (change and comment) and B
-(add) are built; removing is designed and not built.
+**Status:** phase 1 (read-only, §1–§5) and the three slices of phase 2 (editing, §6: change and comment, add, remove)
+are built.
 
 ## 1. What it is for
 
@@ -227,7 +227,7 @@ it: `<>:"/\|?*` become `-`; `'(),!@#$%^&+=[]{};` are dropped; spaces become `-`,
 the ends go; nothing left is `untitled`. Backlog.md doesn't shorten a long name; we cut ours to 200 bytes, so that the file can be made. The file has `id`, `title`, `status` (`default_status`),
 `assignee`, `created_date`, `updated_date`, `labels`, `dependencies` and a `workflow_history` of one entry (`at`,
 `status`), and the text under `## Description` with its
-markers. A file of that name is never overwritten; if main has gained that id meanwhile, the next one is taken.
+markers. A file of that name is never overwritten.
 
 As built: the numbers are read from the file names on main and on the `projectmagic` branch at the moment of adding,
 and from every id already read from a branch. Nothing locks between that and the commit, so two adds at the same
@@ -240,6 +240,10 @@ to ten letters is refused. From Slack, the description is the report (who raised
 
 A move to `archive/tasks/` (`completed/` for a done task), as `backlog task archive` does: one commit that adds the
 new path and removes the old, made with GitHub's tree API.
+
+As built: only a task in `tasks/` can be removed, from its edit form, and only if its file is still the one the form
+opened. The bytes are moved unchanged. The commit is built on the branch's head and the branch is moved without force, so
+a change made meanwhile is read again rather than lost. A file of that name at the destination refuses the move.
 
 ### 6.5 What else changes
 
@@ -272,6 +276,10 @@ As built in slice A: the App neither approves nor merges a change to a task file
 theirs waits on the edits pull request for someone who can merge it. All pending edits share that pull request
 (spec §10.2), so the next edit by someone with an account merges both, on that account's rights, as with a pending
 change to `backlog.md`.
+
+The reviewer of slice B ran `backlog task view` and `backlog task list`, from Backlog.md's source (`d0ccdd5`), on a task
+made by `writeNewTask` (every value shown, the padded id and a title with `'`, `#` and `/` included), and its parser over
+6,984 hostile new tasks that the writer accepted: each value came back as given and no file had `onStatusChange`.
 
 **Success signal (PM97).** `item.changed`, as for any edit.
 

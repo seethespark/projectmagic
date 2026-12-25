@@ -3,6 +3,7 @@ import {
 	newTaskId,
 	newTaskPath,
 	nextTaskNumber,
+	removedPath,
 	usablePrefix,
 	type TaskSetup
 } from './task-add.ts';
@@ -93,5 +94,14 @@ describe('a new task’s file', () => {
 		expect(made.text).toContain('assignee: []\n');
 		expect(made.text).toContain('labels: []\n');
 		expect(made.text).not.toContain('priority');
+	});
+});
+
+describe('where a removed task goes', () => {
+	it('is archive/tasks/, or completed/ once done', () => {
+		expect(removedPath('backlog/tasks/t-1 - tasks.md', false)).toBe(
+			'backlog/archive/tasks/t-1 - tasks.md'
+		);
+		expect(removedPath('tasks/tasks/t-1 - a.md', true)).toBe('tasks/completed/t-1 - a.md');
 	});
 });
