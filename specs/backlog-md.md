@@ -242,7 +242,7 @@ A move to `archive/tasks/` (`completed/` for a done task), as `backlog task arch
 new path and removes the old, made with GitHub's tree API.
 
 As built: only a task in `tasks/` can be removed, from its edit form, and only if its file is still the one the form
-opened. The bytes are moved unchanged. The commit is built on the branch's head and the branch is moved without force, so
+opened; one changed since says so and links the form again. The bytes are moved unchanged. The commit is built on the branch's head and the branch is moved without force, so
 a change made meanwhile is read again rather than lost. A file of that name at the destination refuses the move.
 
 ### 6.5 What else changes

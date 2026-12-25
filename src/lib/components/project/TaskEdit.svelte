@@ -17,6 +17,7 @@
 			taskForm?: { values: TaskValues; base: string };
 			conflict?: { theirs?: DiffLine[] | null; mine?: DiffLine[] | null };
 			openCriteria?: boolean;
+			changed?: boolean;
 			message?: string;
 		} | null;
 	} = $props();
@@ -50,7 +51,12 @@
 
 <h2><Words message={m.project_edit_heading} parts={{ name: idName }} /></h2>
 
-{#if form?.message}<p class="error" role="alert">{form.message}</p>{/if}
+{#if form?.message}
+	<p class="error" role="alert">
+		{form.message}
+		{#if form.changed}{@render reopenLink()}{/if}
+	</p>
+{/if}
 
 {#if form?.conflict}
 	<section role="alert">

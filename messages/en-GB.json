@@ -2445,6 +2445,7 @@
 	"error_task_prefix": "Your Backlog.md task_prefix isn’t one to ten letters, so add the task in the repository.",
 	"error_task_exists": "A task file of that name is there already, so nothing was saved. Try again in a moment.",
 	"error_task_archived_already": "A file of that name is archived already, so nothing was moved. Remove the task in the repository.",
+	"error_task_changed": "This task has changed since you opened it, so it wasn’t removed. Reopen the form to see it as it is now.",
 	"error_task_moved": "This task’s file has moved or changed id. It is being read again, so try once more in a moment.",
 	"error_task_unreadable": "This task’s file can’t be rewritten safely, so change it in the repository. Its YAML may repeat a key or be written in a way we don’t read.",
 	"error_task_too_large": "The task would be too large to read. Shorten it, or change it in the repository.",

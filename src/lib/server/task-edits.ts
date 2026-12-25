@@ -194,13 +194,17 @@ export async function removeTask(
 ): Promise<WriteResult & { lagging?: boolean }> {
 	if (!editablePath(task.path) || !(await planOf(project.tenantId)).flags.backlog_md)
 		throw new WriteError(sayCode('item.read_only'));
+	let theirs = '';
 	const result = await editFileAs(
 		user,
 		project,
 		task.path,
 		{
 			gone: sayCode('task.moved'),
-			current: blobOid,
+			current: (text) => {
+				theirs = text;
+				return blobOid(text);
+			},
 			apply: (text) => text,
 			move: {
 				taken: sayCode('task.archived_already'),
@@ -220,5 +224,8 @@ export async function removeTask(
 	const gone = result.kind === 'refused' && result.detail === sayCode('task.moved');
 	if (result.kind !== 'conflict' && !gone) return result;
 	syncInBackground(project.id, 'edit');
-	return { kind: 'refused', detail: sayCode('task.moved') };
+	// Still this task, only edited: trying again can't work, the form has to be opened again.
+	const read = gone ? null : parseTaskFile(theirs, { folder: 'tasks', statuses: task.statuses });
+	const code = read?.ok && read.task.id === task.id ? 'task.changed' : 'task.moved';
+	return { kind: 'refused', detail: sayCode(code) };
 }

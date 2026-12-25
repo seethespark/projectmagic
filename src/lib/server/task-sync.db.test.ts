@@ -1,3 +1,4 @@
+import { sayCode } from '#lib/text.ts';
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GitHubClient } from './github-client.ts';
@@ -595,7 +596,27 @@ describe.skipIf(!sql)('a Backlog.md task folder', () => {
 		);
 
 		commits = moving();
-		expect(await remove('BACK-2', 'a'.repeat(40))).toMatchObject({ status: 403 });
+		// Changed since the form opened: say so, and offer the form again (not "try once more").
+		expect(await remove('BACK-2', 'a'.repeat(40))).toMatchObject({
+			status: 409,
+			data: { changed: true, message: sayCode('task.changed') }
+		});
+		expect(commits).toEqual([]);
+		const kept = files[path];
+		delete files[path];
+		commits = moving();
+		expect(await remove('BACK-2', oid(kept))).toMatchObject({
+			status: 403,
+			data: { message: sayCode('task.moved') }
+		});
+		expect(commits).toEqual([]);
+		files = { ...files, [path]: kept.replace('id: BACK-2', 'id: BACK-8') };
+		commits = moving();
+		expect(await remove('BACK-2', oid(kept))).toMatchObject({
+			status: 403,
+			data: { message: sayCode('task.moved') }
+		});
+		files = { ...files, [path]: kept };
 		expect(commits).toEqual([]);
 		files = { ...files, 'backlog/completed/back-2 - b.md': 'x' };
 		commits = moving();

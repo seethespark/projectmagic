@@ -69,6 +69,7 @@ export const CODES = [
 	'item.not_found',
 	'item.read_only',
 	'task.moved',
+	'task.changed',
 	'task.no_status',
 	'task.unreadable',
 	'task.too_large',

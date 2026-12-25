@@ -397,6 +397,8 @@ export const actions: Actions = {
 					base: String(form.get('base') ?? ''),
 					statuses: s.taskStatuses
 				});
+				if (result.kind === 'refused' && result.detail === sayCode('task.changed'))
+					return fail(409, { message: result.detail, changed: true, reauth: false });
 				return respond(result, `/p/${params.repo}`);
 			} catch (e) {
 				return asMessage(e);
