@@ -53,3 +53,7 @@ function fileTitle(title: string): string {
 
 export const newTaskPath = (setup: TaskSetup, id: string, title: string) =>
 	`${setup.dir}/tasks/${id.toLowerCase()} - ${fileTitle(title)}.md`;
+
+/** Where Backlog.md's archive moves a task's file: a done one to `completed/` (§6.4). */
+export const removedPath = (path: string, done: boolean) =>
+	path.replace(/(^|\/)tasks\/([^/]+)$/, done ? '$1completed/$2' : '$1archive/tasks/$2');

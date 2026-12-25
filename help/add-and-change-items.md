@@ -30,7 +30,13 @@ file. The statuses are your team's. If the file changed while you had it open, y
 To add a task, choose **Add item** on the *List*, or raise it from Slack. It gets the next number and your default
 status, in a new file in `tasks/`.
 
-Remove and order tasks in the repository. Finished tasks in the `completed` folder can't be changed here.
+To remove a task, open its edit form and choose **Remove**. As Backlog.md's archive does, this moves its file to
+`archive/tasks/`, or to `completed/` if the task is done.
+
+If two people add a task at the same moment, both can get the same number. Only one is then shown, with a warning. Change
+the other file's id in the repository.
+
+Order tasks in the repository. Finished tasks in the `completed` folder can't be changed here.
 
 ## Leave a comment for an agent
 

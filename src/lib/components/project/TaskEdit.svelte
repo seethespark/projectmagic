@@ -17,6 +17,7 @@
 			taskForm?: { values: TaskValues; base: string };
 			conflict?: { theirs?: DiffLine[] | null; mine?: DiffLine[] | null };
 			openCriteria?: boolean;
+			changed?: boolean;
 			message?: string;
 		} | null;
 	} = $props();
@@ -30,6 +31,7 @@
 		: [opened.values.status, ...opened.statuses];
 	let busy = $state(false);
 	const id = $derived(page.params.id!);
+	let removing = $state(false);
 	const itemHref = $derived(`/p/${page.params.repo}/i/${encodeURIComponent(id)}`);
 </script>
 
@@ -49,7 +51,12 @@
 
 <h2><Words message={m.project_edit_heading} parts={{ name: idName }} /></h2>
 
-{#if form?.message}<p class="error" role="alert">{form.message}</p>{/if}
+{#if form?.message}
+	<p class="error" role="alert">
+		{form.message}
+		{#if form.changed}{@render reopenLink()}{/if}
+	</p>
+{/if}
 
 {#if form?.conflict}
 	<section role="alert">
@@ -122,7 +129,26 @@
 	>
 </form>
 
+<form method="POST" action="?/remove" use:enhance class="remove">
+	<!-- The file as the form opened it, so one changed since is not archived unseen. -->
+	<input type="hidden" name="base" value={opened.base} />
+	{#if !removing}
+		<button type="button" class="button" onclick={() => (removing = true)}
+			>{m.ui_task_remove({ id })}</button
+		>
+	{:else}
+		<p class="small">{m.ui_task_remove_how()}</p>
+		<label class="check"
+			><input type="checkbox" name="confirm" value="yes" required />{m.project_mean_it()}</label
+		>
+		<button class="button">{m.ui_task_remove({ id })}</button>
+	{/if}
+</form>
+
 <style>
+	.remove {
+		margin-top: 1.5rem;
+	}
 	form {
 		display: grid;
 		gap: 0.75rem;

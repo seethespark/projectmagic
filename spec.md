@@ -698,10 +698,13 @@ limits and what is still to build are in `specs/backlog-md.md`.
 A task in `tasks/` can be changed (title, status, assignees, priority, labels, text), moved between Board columns and
 commented on, by the write path of §10.2–§10.3 to its own file (`specs/backlog-md.md` §6.2), always at once, never
 batched. The `projectmagic` branch is read as another branch, so a change waiting to merge is marked and the next edit
-starts from it. Removing, ordering and accepting are not offered.
+starts from it. Ordering and accepting are not offered.
 
 A task is added from the New page or Slack's raise, as a new file in `tasks/` with the team's next number and default
 status (`specs/backlog-md.md` §6.3). It never overwrites a file.
+
+A task is removed as Backlog.md's archive does it, by moving its file to `archive/tasks/`, or `completed/` when done, in
+one commit (`specs/backlog-md.md` §6.4).
 
 For another active branch only the tasks it changed are read, and shown over main's (§7.4).
 
